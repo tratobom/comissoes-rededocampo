@@ -1557,6 +1557,10 @@ async function vFormas() {
   for (let de = 0; ; de += 1000) { let qq = sb.from('vendas_pagto').select('unidade,codigo,data,forma,valor').eq('mes', S.mes).range(de, de + 999);
     if (fu) qq = qq.eq('unidade', fu); if (fc) qq = qq.eq('codigo', fc); const pg = await q(qq).catch(() => []); pgs = pgs.concat(pg); if (pg.length < 1000) break; }
   if (pgs.length) return vFormasPagto({ pgs, fu, fc, codigos, nomeCod });
+  // sem o relatório de formas para este filtro: cai na estimativa pelo vencimento (avisa na tela)
+  const outrasTem = (fu || fc) ? ((await sb.from('vendas_pagto').select('id', { count: 'exact', head: true }).eq('mes', S.mes)).count || 0) > 0 : false;
+  const quemSem = fu && fc ? `${esc(nomeCod[fc] || fc)} em ${curtoUnid(fu)}` : fu ? curtoUnid(fu) : fc ? esc(nomeCod[fc] || fc) : 'Este mês';
+  const avisoSem = `<div class="aviso laranja" style="margin-bottom:16px">${ic('info')}<div><b>${quemSem} ainda não tem o relatório de formas de pagamento de ${mesLabel(S.mes)}.</b>${outrasTem ? ' Por isso esta tela está diferente da outra loja.' : ''} Abaixo vai uma <b>estimativa pelo vencimento das notas</b> do faturamento (à vista × 30, 60 e 90+ dias). Para ver Pix, dinheiro, crédito, débito e a prazo, importe o relatório do Órix com a coluna <b>CONDICAOPAGAMENTO</b>${fu ? ` de ${curtoUnid(fu)}` : ''} em <a href="#/importar">Importação Órix</a>.</div></div>`;
   let notas = [];
   for (let de = 0; ; de += 1000) { let qq = sb.from('vendas_notas').select('unidade,codigo,data,vencimento,valor').eq('mes', S.mes).eq('tipo', 'faturado').range(de, de + 999);
     if (fu) qq = qq.eq('unidade', fu); if (fc) qq = qq.eq('codigo', fc); const pg = await q(qq); notas = notas.concat(pg); if (pg.length < 1000) break; }
@@ -1574,7 +1578,7 @@ async function vFormas() {
   const linhasT = vends.map((v) => `<tr><td><b>${esc(v.nome)}</b></td>${FX_PRAZO.map(([k]) => `<td class="r">${brl(v.x[k])}</td>`).join('')}<td class="r"><b>${brl(v.total)}</b></td><td class="r">${v.total ? Math.round((v.x.vista / v.total) * 100) : 0}%</td></tr>`).join('');
   const nomeF = fc ? nomeCod[fc] || fc : '';
   shell('formas', `${topo('Formas de pagamento', 'Vendas · Pix, dinheiro, cartão e a prazo, do relatório do Órix', `<a class="btn" href="#/importar">${ic('plus', 18)} Importar do Órix</a>`)}
-<div class="card pad filtro-box${fu || fc ? ' ativo' : ''}" style="margin-bottom:16px">
+${avisoSem}<div class="card pad filtro-box${fu || fc ? ' ativo' : ''}" style="margin-bottom:16px">
 ${fu || fc ? `<div class="filtro-ativo">${ic('check', 16)} Mostrando: <b>${fu ? curtoUnid(fu) : 'todas as lojas'}</b> · <b>${fc ? esc(nomeF) : 'todos os vendedores'}</b></div>` : ''}
 <div style="display:flex;flex-wrap:wrap;gap:12px;align-items:flex-end">
 <label class="campo" style="flex:1 1 180px">Loja<select class="inp" id="v-u"><option value="">Todas</option>${S.unidades.map((u) => `<option value="${u.id}" ${fu === u.id ? 'selected' : ''}>${curtoUnid(u.id)}</option>`).join('')}</select></label>
