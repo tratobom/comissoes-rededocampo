@@ -430,3 +430,6 @@ tr[data-vg]:hover td{background:#F3F7EF}
 .rk-pos.top{font-size:22px}
 .rk-nome{flex:1;min-width:0;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .rk-loja{font-size:13px;color:var(--suave)}
+.rk-dir{display:flex;flex-direction:column;align-items:flex-end;line-height:1.2}
+.rk-val{color:var(--g700);font-variant-numeric:tabular-nums;white-space:nowrap}
+.rk-lin .rk-dir .rk-loja{font-size:12px}

@@ -710,16 +710,16 @@ async function vVer() {
   }
   return vMeu(alvo);
 }
-/* Ranking para a equipe: só posição, nome e loja (o banco não devolve nenhum valor) */
+/* Ranking para a equipe: posição, nome, loja e vendido (meta, % e comissão dos outros não aparecem) */
 async function cardRankingEquipe(me, vendo) {
   const rk = await q(sb.rpc('ranking_equipe', { p_mes: S.mes })).catch(() => []);
   if (!rk.length) return '';
   const ehEu = (r) => (vendo ? r.nome === me.nome : r.eu);
   const eu = rk.find(ehEu); const med = ['🥇', '🥈', '🥉'];
-  const linhas = rk.map((r) => `<div class="rk-lin${ehEu(r) ? ' eu' : ''}"><span class="rk-pos${r.pos <= 3 ? ' top' : ''}">${r.pos <= 3 ? med[r.pos - 1] : r.pos + 'º'}</span><b class="rk-nome">${esc(r.nome)}${ehEu(r) ? ' <span class="chip sol">você</span>' : ''}</b><span class="rk-loja">${curtoUnid(r.unidade)}</span></div>`).join('');
+  const linhas = rk.map((r) => `<div class="rk-lin${ehEu(r) ? ' eu' : ''}"><span class="rk-pos${r.pos <= 3 ? ' top' : ''}">${r.pos <= 3 ? med[r.pos - 1] : r.pos + 'º'}</span><b class="rk-nome">${esc(r.nome)}${ehEu(r) ? ' <span class="chip sol">você</span>' : ''}</b><span class="rk-dir"><b class="rk-val">${r.vendido != null ? brl(r.vendido) : ''}</b><span class="rk-loja">${curtoUnid(r.unidade)}</span></span></div>`).join('');
   return `<div class="card pad" style="margin-top:16px"><div style="display:flex;justify-content:space-between;align-items:baseline;gap:10px;flex-wrap:wrap"><h2 style="font-size:23px">Ranking do mês</h2><small style="color:var(--suave)">Quem mais vendeu em ${mesLabel(S.mes)} · as duas lojas</small></div>
 ${eu ? `<div class="rk-voce">Você está em <b>${eu.pos}º lugar</b> de ${rk.length}${eu.pos === 1 ? '. Parabéns, você lidera o mês! 🏆' : eu.pos <= 3 ? '. Você está no pódio, continue assim!' : '. Cada venda pode te fazer subir!'}</div>` : ''}
-<div class="rk-lista">${linhas}</div><small style="display:block;margin-top:10px;color:var(--suave)">Atualiza a cada importação de vendas. Os valores de cada um não aparecem aqui.</small></div>`;
+<div class="rk-lista">${linhas}</div><small style="display:block;margin-top:10px;color:var(--suave)">Valor vendido (faturado) no mês. Atualiza a cada importação de vendas.</small></div>`;
 }
 async function vMeu(alvo) {
   const me = alvo || S.me; const vendo = !!alvo; await D.unidades();
