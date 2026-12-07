@@ -710,6 +710,17 @@ async function vVer() {
   }
   return vMeu(alvo);
 }
+/* Ranking para a equipe: só posição, nome e loja (o banco não devolve nenhum valor) */
+async function cardRankingEquipe(me, vendo) {
+  const rk = await q(sb.rpc('ranking_equipe', { p_mes: S.mes })).catch(() => []);
+  if (!rk.length) return '';
+  const ehEu = (r) => (vendo ? r.nome === me.nome : r.eu);
+  const eu = rk.find(ehEu); const med = ['🥇', '🥈', '🥉'];
+  const linhas = rk.map((r) => `<div class="rk-lin${ehEu(r) ? ' eu' : ''}"><span class="rk-pos${r.pos <= 3 ? ' top' : ''}">${r.pos <= 3 ? med[r.pos - 1] : r.pos + 'º'}</span><b class="rk-nome">${esc(r.nome)}${ehEu(r) ? ' <span class="chip sol">você</span>' : ''}</b><span class="rk-loja">${curtoUnid(r.unidade)}</span></div>`).join('');
+  return `<div class="card pad" style="margin-top:16px"><div style="display:flex;justify-content:space-between;align-items:baseline;gap:10px;flex-wrap:wrap"><h2 style="font-size:23px">Ranking do mês</h2><small style="color:var(--suave)">Quem mais vendeu em ${mesLabel(S.mes)} · as duas lojas</small></div>
+${eu ? `<div class="rk-voce">Você está em <b>${eu.pos}º lugar</b> de ${rk.length}${eu.pos === 1 ? '. Parabéns, você lidera o mês! 🏆' : eu.pos <= 3 ? '. Você está no pódio, continue assim!' : '. Cada venda pode te fazer subir!'}</div>` : ''}
+<div class="rk-lista">${linhas}</div><small style="display:block;margin-top:10px;color:var(--suave)">Atualiza a cada importação de vendas. Os valores de cada um não aparecem aqui.</small></div>`;
+}
 async function vMeu(alvo) {
   const me = alvo || S.me; const vendo = !!alvo; await D.unidades();
   let [hist, m, geral, fa, ocultos] = await Promise.all([me.is_vendedor ? D.meus(me.id) : [], D.mes(S.mes), Number(me.pct_geral) > 0 ? D.geral(S.mes) : [], faixaAvisos(me, vendo), q(sb.from('meses').select('mes').eq('visivel', false)).catch(() => [])]);
@@ -730,6 +741,7 @@ async function vMeu(alvo) {
       : `<div class="card vazio" style="margin-bottom:16px">Os números de ${mesLabel(S.mes)} ${mesOculto ? 'ainda estão em conferência e serão liberados em breve' : 'ainda não foram lançados'}.</div>`;
     html += `<div class="grid"><div class="card pad kpi"><div class="rot"><span class="ico">${ic('coin')}</span>Minha comissão</div><div class="val" style="color:var(--g700)">${l && l.comissao != null ? brl(l.comissao) : '—'}</div><small>${naoBateu(l) ? `<b style="color:var(--alerta-fg)">Meta não batida: sem comissão da Tabela neste mês.</b> ` : ''}${l && Number(l.comissao_especial) ? `Inclui combinado especial de ${brl(l.comissao_especial)}. ` : ''}${l && l.liquidado != null ? 'Sobre ' + brl(l.liquidado) + ' recebidos no mês · ' : ''}${fechado ? 'Mês fechado · pagamento até ' + dataBR(m.prazo || quintoDiaUtil(S.mes)) : 'Em conferência: pode mudar até o fechamento'}</small></div>
 <div class="card pad kpi"><div class="rot"><span class="ico">${ic('trend')}</span>Média dos últimos meses</div><div class="val">${med ? brl(med.media) : '—'}</div><small>${med ? (med.meses < 3 ? (med.meses === 1 ? 'com 1 mês de histórico' : 'com ' + med.meses + ' meses de histórico') : 'últimos 3 meses') : 'ainda sem histórico'}</small></div></div>`;
+    html += await cardRankingEquipe(me, vendo);
     const rows = hist.map((x) => `<tr><td><b>${mesCurto(x.mes)}</b></td><td class="r">${x.meta != null ? brl(x.meta) : '—'}</td><td class="r">${x.vendido != null ? brl(x.vendido) : '—'}</td><td class="c">${chipPct(pctN(x.vendido, x.meta))}</td><td class="r verde">${x.comissao != null ? brl(x.comissao) : '—'}</td></tr>`).join('');
     const mrows = hist.map((x) => `<div class="lin"><div class="t"><b>${mesCurto(x.mes)}</b><small>Vendido ${x.vendido != null ? brl(x.vendido) : '—'}</small></div><div class="v"><b>${x.comissao != null ? brl(x.comissao) : '—'}</b>${chipPct(pctN(x.vendido, x.meta))}</div></div>`).join('');
     html += `<div class="card"><div class="pad"><h2 style="font-size:23px">Meu histórico</h2></div>${hist.length ? `<div class="desk tab-wrap"><table><thead><tr><th>Mês</th><th class="r">Meta</th><th class="r">Vendido</th><th class="c">%</th><th class="r">Comissão</th></tr></thead><tbody>${rows}</tbody></table></div><div class="mob">${mrows}</div>` : '<div class="vazio">Sem lançamentos ainda.</div>'}</div>`;

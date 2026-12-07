@@ -421,3 +421,12 @@ tr[data-vg]:hover td{background:#F3F7EF}
 .hs-txt{flex:1;min-width:0;overflow-wrap:anywhere}
 .hs-top{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:2px}
 .hs-top .chip{font-size:11.5px;padding:2px 8px}
+/* Ranking da equipe (Meu painel) */
+.rk-voce{margin:10px 0 6px;padding:12px 14px;border-radius:12px;background:#FCF3C4;color:#5C4A00;font-size:15px}
+.rk-lista{display:flex;flex-direction:column;margin-top:6px}
+.rk-lin{display:flex;align-items:center;gap:12px;padding:9px 10px;border-bottom:1px solid #F0ECE2;border-radius:10px}
+.rk-lin.eu{background:#F3F7EF;border-bottom-color:transparent;box-shadow:inset 0 0 0 2px var(--g700)}
+.rk-pos{flex:0 0 34px;text-align:center;font-family:'Barlow Condensed';font-weight:700;font-size:18px;color:var(--suave)}
+.rk-pos.top{font-size:22px}
+.rk-nome{flex:1;min-width:0;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.rk-loja{font-size:13px;color:var(--suave)}
