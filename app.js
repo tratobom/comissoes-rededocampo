@@ -1834,14 +1834,15 @@ function msgCobranca(g) {
   const umaData = ts.every((t) => t.vencimento === ts[0].vencimento);
   const doc = (t) => `${/^(TM|NF)$/.test(t.especie || '') ? 'Nota' : 'Título'} ${t.nota || t.numero}${t.parcela && !/^0*1$/.test(t.parcela) ? ' (parc. ' + semZeros(t.parcela) + ')' : ''}`;
   const dCurta = (d) => (d.slice(0, 4) === hoje.slice(0, 4) ? dataBR(d).slice(0, 5) : dataBR(d));
-  const linhas = ts.map((t) => `• ${doc(t)}${umaData && !atraso ? '' : ' · venc. ' + dCurta(t.vencimento)} · *${brl(t.saldo)}*`);
-  const total = ts.reduce((a, t) => a + Number(t.saldo), 0);
+  const vt = (t) => (t.v != null ? t.v : Number(t.saldo)); const comJuros = ts.some((t) => vt(t) > Number(t.saldo) + 0.005);
+  const linhas = ts.map((t) => `• ${doc(t)}${umaData && !atraso ? '' : ' · venc. ' + dCurta(t.vencimento)} · *${brl(vt(t))}*`);
+  const total = ts.reduce((a, t) => a + vt(t), 0);
   const extra = linhas.length > 12 ? linhas.splice(12).length : 0; if (extra) linhas.push(`• e mais ${extra} título${extra > 1 ? 's' : ''}`);
   const abre = atraso ? `Passando para lembrar que ${ts.length > 1 ? 'constam em aberto' : 'consta em aberto'} em nosso sistema:`
     : soHoje ? `Passando para lembrar que *hoje (${dataBR(hoje).slice(0, 5)})* é dia de pagamento:`
     : soAmanha ? `Passando para lembrar que *amanhã (${dataBR(amanha).slice(0, 5)})* é dia de pagamento:`
     : umaData ? `Passando para lembrar que no dia *${dataBR(ts[0].vencimento).slice(0, 5)}* é dia de pagamento:` : 'Passando para lembrar dos seus próximos vencimentos:';
-  return [`Olá, *${nomeSaudacao(g.cliente)}*! Tudo bem? 😊`, 'Aqui é da *Rede do Campo - Trato Bom*.', '', abre, ...linhas, ts.length > 1 ? `*Total: ${brl(total)}*` : '', '',
+  return [`Olá, *${nomeSaudacao(g.cliente)}*! Tudo bem? 😊`, 'Aqui é da *Rede do Campo - Trato Bom*.', '', abre, ...linhas, ts.length > 1 ? `*Total: ${brl(total)}*` : '', comJuros ? '_Valores já com juros._' : '', '',
     atraso ? 'Se você já fez o pagamento, por favor desconsidere esta mensagem 🙏. Se precisar, podemos combinar a melhor forma de pagamento.' : 'Qualquer dúvida, estamos à disposição. Obrigado pela preferência!', '🌱 Rede do Campo - Trato Bom']
     .filter((l, i, a) => !(l === '' && (a[i - 1] === '' || i === 0))).join('\n');
 }
@@ -1865,7 +1866,9 @@ async function vReceber() {
   const ultImp = {}; imps.forEach((i) => { if (!ultImp[i.unidade]) ultImp[i.unidade] = i; });
   const hoje = hojeISO(), amanha = addDiaISO(hoje, 1);
   const pos = tit.filter((t) => Number(t.saldo) > 0), creditos = tit.filter((t) => Number(t.saldo) < 0);
-  const soma = (l) => l.reduce((a, t) => a + Number(t.saldo), 0);
+  const juros = F.juros !== false; // com juros: vencidos pelo "Saldo atual" do Órix (juros calculados na data do relatório)
+  pos.forEach((t) => (t.v = juros && t.saldo_juros != null && t.vencimento < hoje ? Math.max(Number(t.saldo), Number(t.saldo_juros)) : Number(t.saldo)));
+  const soma = (l) => l.reduce((a, t) => a + (t.v != null ? t.v : Number(t.saldo)), 0);
   const dentro = (t, [de, ate]) => (!de || t.vencimento >= de) && (!ate || t.vencimento <= ate);
   const kpi = (per) => { const l = pos.filter((t) => dentro(t, rcFaixa(per))); return { n: l.length, v: soma(l), cli: new Set(l.map((t) => t.unidade + '|' + t.cliente_cod)).size }; };
   const vends = [...new Map(pos.filter((t) => t.vendedor).map((t) => [t.vendedor, t.vendedor_nome || t.vendedor])).entries()].sort((a, b) => a[1].localeCompare(b[1]));
@@ -1881,7 +1884,7 @@ async function vReceber() {
   const LIM = 120 + F.mais * 120; const vis = grupos.slice(0, LIM);
   const atrasoDias = (d) => Math.round((Date.parse(hoje) - Date.parse(d)) / 86400000);
   const linhaT = (t) => { const venc = t.vencimento < hoje ? `<span class="rc-atr">venc. ${dataBR(t.vencimento)} · ${atrasoDias(t.vencimento)} dia${atrasoDias(t.vencimento) > 1 ? 's' : ''}</span>` : t.vencimento === hoje ? '<b class="rc-hoje">vence hoje</b>' : t.vencimento === amanha ? '<b>vence amanhã</b>' : `venc. ${dataBR(t.vencimento)}`;
-    return `<div class="rc-t"><span>${/^(TM|NF)$/.test(t.especie || '') ? 'Nota' : 'Título'} <b>${esc(t.nota || t.numero)}</b>${t.parcela && !/^0*1$/.test(t.parcela) ? ` · parc. ${esc(semZeros(t.parcela))}` : ''} · ${venc}${t.vendedor_nome ? ` · <small>${esc(t.vendedor_nome.split(' ')[0])}</small>` : ''}</span><b>${brl(t.saldo)}</b></div>`; };
+    return `<div class="rc-t"><span>${/^(TM|NF)$/.test(t.especie || '') ? 'Nota' : 'Título'} <b>${esc(t.nota || t.numero)}</b>${t.parcela && !/^0*1$/.test(t.parcela) ? ` · parc. ${esc(semZeros(t.parcela))}` : ''} · ${venc}${t.vendedor_nome ? ` · <small>${esc(t.vendedor_nome.split(' ')[0])}</small>` : ''}</span><b class="rc-v">${brl(t.v)}${t.v > Number(t.saldo) + 0.005 ? `<small>${brl(t.saldo)} + juros</small>` : ''}</b></div>`; };
   let ultDia = '';
   const cards = vis.map((g, i) => { const cel = CEL[g.ck]; let cab = '';
     if (porDia && g.dia !== ultDia) { ultDia = g.dia; const doDia = grupos.filter((x) => x.dia === g.dia); cab = `<div class="rc-dia"><span>${g.dia === hoje ? 'Hoje · ' : g.dia === amanha ? 'Amanhã · ' : ''}${new Date(g.dia + 'T12:00:00').toLocaleDateString('pt-BR', { weekday: 'long', day: '2-digit', month: '2-digit' }).replace(/^./, (c) => c.toUpperCase())}</span><b>${brl(doDia.reduce((a, x) => a + x.total, 0))}</b></div>`; }
@@ -1911,6 +1914,7 @@ ${F.aba === 'recebidos' ? `<div class="card pad">${recebHTML}</div>` : !tit.leng
 <div class="rc-ks">${cardK('vencidos', 'Vencido', 'al')}${cardK('hoje', 'Hoje', 'hj')}${cardK('amanha', 'Amanhã', '')}${cardK('semana', 'Próximos 7 dias', '')}${cardK('mes', 'Até o fim do mês', '')}</div>
 <div class="card pad" style="margin-bottom:14px;display:flex;flex-direction:column;gap:12px">
 <div style="display:flex;flex-wrap:wrap;gap:8px">${RC_PER.map(([k, l]) => `<button class="chip-btn ${F.per === k ? 'on' : ''}" data-per="${k}">${l}</button>`).join('')}</div>
+<div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center"><small style="color:var(--suave);font-weight:700">VENCIDOS:</small><button class="chip-btn ${juros ? 'on' : ''}" data-juros="1">Com juros</button><button class="chip-btn ${juros ? '' : 'on'}" data-juros="0">Sem juros</button><small style="color:var(--suave)">${juros ? 'juros do Órix (3% ao mês), calculados na data do relatório importado' : 'só o saldo do título'}</small></div>
 <div class="hs-filtros"><label class="campo">Vendedor<select class="inp" id="rc-vend"><option value="">Todos</option>${vends.map(([c, n]) => `<option value="${esc(c)}" ${F.vend === c ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select></label>
 <label class="campo">Procurar cliente ou nota<input class="inp" id="rc-busca" placeholder="Nome do cliente ou número da nota" value="${esc(F.busca)}"></label></div></div>
 <div class="card pad">
@@ -1923,6 +1927,7 @@ ${creditos.length ? `<details class="card pad" style="margin-top:14px"><summary 
   const ir = (m) => { Object.assign(F, m); render(); };
   $app.querySelectorAll('[data-per]').forEach((b) => (b.onclick = () => ir({ per: b.dataset.per, mais: 0 })));
   $app.querySelectorAll('[data-u]').forEach((b) => (b.onclick = () => ir({ u: b.dataset.u, vend: '', mais: 0 })));
+  $app.querySelectorAll('[data-juros]').forEach((b) => (b.onclick = () => ir({ juros: b.dataset.juros === '1' })));
   $app.querySelectorAll('[data-aba]').forEach((b) => (b.onclick = () => ir({ aba: b.dataset.aba })));
   const vs = document.getElementById('rc-vend'); if (vs) vs.onchange = () => ir({ vend: vs.value, mais: 0 });
   const bu = document.getElementById('rc-busca'); if (bu) { let tm; bu.oninput = () => { clearTimeout(tm); tm = setTimeout(() => ir({ busca: bu.value, mais: 0 }), 400); }; if (F.busca) { bu.focus(); bu.setSelectionRange(bu.value.length, bu.value.length); } }
