@@ -710,6 +710,18 @@ async function vVer() {
   }
   return vMeu(alvo);
 }
+/* Até quando vão as vendas importadas (faturamento) da loja da pessoa — para saber se está atualizado */
+async function faixaAtualizacao(me) {
+  const ua = await q(sb.rpc('ultima_atualizacao', { p_mes: S.mes })).catch(() => []);
+  if (!ua.length) return `<div class="atualiz nao-print">${ic('clock', 18)}<div>As vendas de ${mesLabel(S.mes)} ainda não foram importadas.</div></div>`;
+  const doMeu = ua.filter((u) => u.unidade === me.unidade); const lista = doMeu.length ? doMeu : ua;
+  const hoje = hojeISO(), mesAtual = hoje.slice(0, 7) === S.mes.slice(0, 7);
+  const txt = lista.map((u) => { const quando = new Date(u.em); const d = quando.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' }), h = quando.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+    return `${lista.length > 1 || !doMeu.length ? `<b>${curtoUnid(u.unidade)}:</b> ` : ''}vendas até <b>${u.ate ? dataBR(u.ate).slice(0, 5) : '—'}</b> · atualizado em ${d} às ${h}`; }).join('<br>');
+  const ate = lista.map((u) => u.ate).filter(Boolean).sort()[0];
+  const velho = mesAtual && ate && Math.round((Date.parse(hoje) - Date.parse(ate)) / 86400000) >= 2;
+  return `<div class="atualiz nao-print${velho ? ' velho' : ''}">${ic('clock', 18)}<div>${txt}${velho ? '<br><small>Os números podem estar desatualizados: as vendas dos últimos dias ainda não foram importadas.</small>' : ''}</div></div>`;
+}
 /* Ranking para a equipe: posição, nome, loja e vendido (meta, % e comissão dos outros não aparecem) */
 async function cardRankingEquipe(me, vendo) {
   const rk = await q(sb.rpc('ranking_equipe', { p_mes: S.mes })).catch(() => []);
@@ -730,7 +742,7 @@ async function vMeu(alvo) {
   const l = hist.find((x) => x.mes === S.mes); const fechado = m.status === 'fechado';
   const med = medias(hist, S.mes)[me.id];
   let html = (vendo ? `<div class="aviso amarelo nao-print">${ic('eye')}<div style="flex:1"><b>Você está vendo o painel de ${esc(me.nome)}</b>, exatamente como ${esc(me.nome.split(' ')[0])} vê. Somente leitura.</div><a class="btn sec" href="#/ver" style="min-height:38px">${ic('back', 16)} Outra pessoa</a></div>` : '')
-    + topo('Olá, ' + esc(me.nome), 'Seus números de ' + mesLabel(S.mes)) + fa.html;
+    + topo('Olá, ' + esc(me.nome), 'Seus números de ' + mesLabel(S.mes)) + fa.html + (me.is_vendedor ? await faixaAtualizacao(me) : '');
   if (me.is_vendedor && me.sem_comissao) {
     html += l && l.vendido != null ? `<div class="hero"><small>Vendido no mês</small><div class="big">${brl(l.vendido)}</div><div style="color:#CFE3CF;font-size:14px;margin-top:6px">Suas vendas entram no total da loja ${curtoUnid(me.unidade)}.</div></div>`
       : `<div class="card vazio" style="margin-bottom:16px">Os números de ${mesLabel(S.mes)} ${mesOculto ? 'ainda estão em conferência e serão liberados em breve' : 'ainda não foram lançados'}.</div>`;
@@ -1426,7 +1438,7 @@ function editarPessoa(p0) {
   const w = document.createElement('div'); w.className = 'modal-fundo';
   w.innerHTML = `<form class="modal" style="display:flex;flex-direction:column;gap:14px"><h2 style="font-size:26px">${novo ? 'Cadastrar pessoa' : 'Editar pessoa'}</h2>
 <label class="campo">Nome<input class="inp" name="nome" value="${esc(p.nome)}" required></label>
-<label class="campo">E-mail<input class="inp" type="email" name="email" value="${esc(p.email)}" required ${p.auth_id ? 'readonly' : ''}>${p.auth_id ? '<small style="font-weight:400;color:var(--suave)">Já tem conta criada com este e-mail.</small>' : ''}</label>
+<label class="campo">E-mail<input class="inp" type="email" name="email" value="${esc(p.email)}" required>${p.auth_id ? '<small style="font-weight:400;color:var(--suave)">Já tem conta criada com este e-mail. Se trocar, muda também o e-mail de entrar no sistema (a senha continua a mesma).</small>' : ''}</label>
 <label class="campo">Unidade<select class="inp" name="unidade">${opt(p.unidade)}</select></label>
 ${novo ? '' : `<fieldset style="border:1px solid var(--linha);border-radius:12px;padding:12px;display:flex;flex-wrap:wrap;gap:10px"><legend style="font-weight:700;color:var(--madeira)">Dados pessoais</legend><small style="flex:1 1 100%;color:var(--suave)">${p.cadastro_ok_em ? 'Informados pela pessoa em ' + new Date(p.cadastro_ok_em).toLocaleDateString('pt-BR') + '.' : 'A pessoa preenche ao entrar no sistema pela primeira vez.'}</small>
 <label class="campo" style="flex:1 1 100%">Nome completo<input class="inp" name="nome_completo" maxlength="120" value="${esc(p.nome_completo || '')}"></label>
@@ -1454,14 +1466,17 @@ ${novo ? '' : `<label style="display:flex;gap:10px;align-items:center"><input ty
     if (pctTxt && (!isFinite(pct) || pct < 0 || pct > 100)) { toast('Percentual inválido.'); return; }
     if (pct && !f.get('base_geral')) { toast('Escolha a unidade da comissão geral.'); return; }
     const up = { nome: String(f.get('nome')).trim(), unidade: f.get('unidade') || null, inicio: f.get('inicio') || null, is_vendedor: !!f.get('is_vendedor'), sem_comissao: !!f.get('is_vendedor') && !!f.get('sem_comissao'), is_financeiro: !!f.get('is_financeiro'), pct_geral: pct || null, base_geral: pct ? f.get('base_geral') : null };
-    if (!p.auth_id) up.email = String(f.get('email')).trim().toLowerCase();
+    const emailNovo = String(f.get('email')).trim().toLowerCase(); const trocaLogin = !novo && p.auth_id && emailNovo !== String(p.email || '').toLowerCase();
+    if (!p.auth_id) up.email = emailNovo;
+    if (trocaLogin && !confirm(`Trocar o e-mail de ${p.nome}?\n\nDe: ${p.email}\nPara: ${emailNovo}\n\nA partir de agora, ${p.nome.split(' ')[0]} entra no sistema com o e-mail novo (a senha continua a mesma).`)) return;
     if (!novo && 'cadastro_ok_em' in p) { up.nome_completo = String(f.get('nome_completo') || '').trim() || null; up.nascimento = f.get('nascimento') || null; up.celular = String(f.get('celular') || '').replace(/\D/g, '') || null; }
     if (!eu) { up.is_admin = !!f.get('is_admin'); up.is_leitura = !up.is_admin && !!f.get('is_leitura'); if (!novo) up.ativo = !!f.get('ativo'); }
     if (up.is_vendedor && !up.unidade) { toast('Vendedor precisa de uma unidade.'); return; }
     try {
+      if (trocaLogin) await q(sb.rpc('trocar_email', { p_pessoa: p.id, p_email: emailNovo }));
       if (novo) await q(sb.from('pessoas').insert(up)); else await q(sb.from('pessoas').update(up).eq('id', p.id));
-      w.remove(); toast(novo ? 'Pessoa cadastrada! Agora copie o convite.' : 'Salvo!'); render();
-    } catch (err) { if (/duplicate|unique/i.test(err.message || '')) toast('Já existe alguém com este e-mail.', 4000); else erro(err); }
+      w.remove(); toast(novo ? 'Pessoa cadastrada! Agora copie o convite.' : trocaLogin ? `Salvo! ${p.nome.split(' ')[0]} agora entra com ${emailNovo}.` : 'Salvo!', 4500); render();
+    } catch (err) { const m = err.message || ''; if (/duplicate|unique|EMAIL_JA_USADO/i.test(m)) toast('Já existe alguém com este e-mail.', 4000); else if (/EMAIL_INVALIDO/.test(m)) toast('E-mail inválido. Confira e tente de novo.', 4000); else erro(err); }
   };
 }
 
