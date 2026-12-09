@@ -717,7 +717,7 @@ async function faixaAtualizacao(me) {
   const doMeu = ua.filter((u) => u.unidade === me.unidade); const lista = doMeu.length ? doMeu : ua;
   const hoje = hojeISO(), mesAtual = hoje.slice(0, 7) === S.mes.slice(0, 7);
   const txt = lista.map((u) => { const quando = new Date(u.em); const d = quando.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' }), h = quando.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
-    return `${lista.length > 1 || !doMeu.length ? `<b>${curtoUnid(u.unidade)}:</b> ` : ''}vendas até <b>${u.ate ? dataBR(u.ate).slice(0, 5) : '—'}</b> · atualizado em ${d} às ${h}`; }).join('<br>');
+    return `${lista.length > 1 || !doMeu.length ? `<b>${curtoUnid(u.unidade)}:</b> ` : ''}Vendas até <b>${u.ate ? dataBR(u.ate).slice(0, 5) : '—'}</b> · atualizado em ${d} às ${h}`; }).join('<br>');
   const ate = lista.map((u) => u.ate).filter(Boolean).sort()[0];
   const velho = mesAtual && ate && Math.round((Date.parse(hoje) - Date.parse(ate)) / 86400000) >= 2;
   return `<div class="atualiz nao-print${velho ? ' velho' : ''}">${ic('clock', 18)}<div>${txt}${velho ? '<br><small>Os números podem estar desatualizados: as vendas dos últimos dias ainda não foram importadas.</small>' : ''}</div></div>`;
