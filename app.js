@@ -92,14 +92,14 @@ function param(n) { const m = location.hash.match(new RegExp('[?&]' + n + '=([^&
 /* ---------------- estrutura ---------------- */
 function menu() {
   const me = S.me; const it = [];
-  if (me.is_admin) it.push(['painel', 'home', 'Painel', 'Painel'], ['lancar', 'plus', 'Lançar comissões', 'Lançar'], ['fechamento', 'chart', 'Relatórios e fechamento', 'Fechamento'], ['metas', 'cal', 'Metas do ano', 'Metas'], ['tabela', 'coin', 'Tabela de comissão', 'Tabela'], ['geral', 'shop', 'Comissão geral', 'Geral'], ['pagar', 'coin', 'Comissões a pagar', 'A pagar'], ['importar', 'plus', 'Importação Órix', 'Importar'], ['faturamento', 'trend', 'Faturamento', 'Faturamento'], ['liquidado', 'check', 'Liquidado', 'Liquidado'], ['formas', 'coin', 'Formas de pagamento', 'Formas'], ['pessoas', 'users', 'Pessoas e permissões', 'Pessoas'], ['avisos', 'bell', 'Avisos', 'Avisos'], ['historico', 'clock', 'Histórico do sistema', 'Histórico'], ['backup', 'lock', 'Backup dos dados', 'Backup']);
-  else if (me.is_financeiro) it.push(['pagar', 'coin', 'Comissões a pagar', 'A pagar']);
+  if (me.is_admin) it.push(['painel', 'home', 'Painel', 'Painel'], ['lancar', 'plus', 'Lançar comissões', 'Lançar'], ['fechamento', 'chart', 'Relatórios e fechamento', 'Fechamento'], ['metas', 'cal', 'Metas do ano', 'Metas'], ['tabela', 'coin', 'Tabela de comissão', 'Tabela'], ['geral', 'shop', 'Comissão geral', 'Geral'], ['pagar', 'coin', 'Comissões a pagar', 'A pagar'], ['importar', 'plus', 'Importação Órix', 'Importar'], ['faturamento', 'trend', 'Faturamento', 'Faturamento'], ['liquidado', 'check', 'Liquidado', 'Liquidado'], ['formas', 'coin', 'Formas de pagamento', 'Formas'], ['receber', 'cal', 'Contas a receber', 'Receber'], ['pessoas', 'users', 'Pessoas e permissões', 'Pessoas'], ['avisos', 'bell', 'Avisos', 'Avisos'], ['historico', 'clock', 'Histórico do sistema', 'Histórico'], ['backup', 'lock', 'Backup dos dados', 'Backup']);
+  else if (me.is_financeiro) it.push(['pagar', 'coin', 'Comissões a pagar', 'A pagar'], ['receber', 'cal', 'Contas a receber', 'Receber']);
   if (!me.is_admin && (me.is_vendedor || Number(me.pct_geral) > 0)) it.push(['meu', 'home', 'Meu painel', 'Início']);
   return me.soLeitura ? it.filter((x) => x[0] !== 'importar') : it; // somente leitura não importa
 }
 /* Áreas do sistema: cada tela pertence a uma. Área nova = uma linha em GRUPOS + as telas em GRUPO_DA. */
-const GRUPOS = [['com', 'coin', 'Comissões'], ['ven', 'trend', 'Vendas'], ['adm', 'users', 'Administração']];
-const GRUPO_DA = { painel: 'com', lancar: 'com', fechamento: 'com', metas: 'com', tabela: 'com', geral: 'com', pagar: 'com', meu: 'com', vendas: 'ven', importar: 'ven', faturamento: 'ven', liquidado: 'ven', formas: 'ven', pessoas: 'adm', avisos: 'adm', historico: 'adm', backup: 'adm' };
+const GRUPOS = [['com', 'coin', 'Comissões'], ['ven', 'trend', 'Vendas'], ['fin', 'cal', 'Financeiro'], ['adm', 'users', 'Administração']];
+const GRUPO_DA = { painel: 'com', lancar: 'com', fechamento: 'com', metas: 'com', tabela: 'com', geral: 'com', pagar: 'com', meu: 'com', vendas: 'ven', importar: 'ven', faturamento: 'ven', liquidado: 'ven', formas: 'ven', receber: 'fin', pessoas: 'adm', avisos: 'adm', historico: 'adm', backup: 'adm' };
 const gruposMenu = (it) => GRUPOS.map(([id, i, l]) => ({ id, i, l, itens: it.filter((x) => (GRUPO_DA[x[0]] || 'com') === id) })).filter((g) => g.itens.length);
 function gruposAbertos() { try { return new Set(JSON.parse(localStorage.getItem('menu-aberto') || '[]')); } catch (e) { return new Set(); } }
 function salvaAbertos(s) { try { localStorage.setItem('menu-aberto', JSON.stringify([...s])); } catch (e) {} }
@@ -1732,7 +1732,7 @@ ${vends.map((v) => `<div class="pv-l" data-tip="${esc(v.nome + ' · ' + SER.filt
 }
 const ROTAS_ESCRITA = new Set(['importar']);
 /* ---------------- Histórico: tudo o que foi feito no sistema, por quem e quando ---------------- */
-const AREAS_HIST = ['Pagamentos', 'Lançamentos', 'Metas', 'Fechamento', 'Tabela de comissão', 'Importação', 'Pessoas', 'Avisos', 'E-mails', 'Acesso', 'Outros'];
+const AREAS_HIST = ['Pagamentos', 'Contas a receber', 'Lançamentos', 'Metas', 'Fechamento', 'Tabela de comissão', 'Importação', 'Pessoas', 'Avisos', 'E-mails', 'Acesso', 'Outros'];
 const COR_AREA = { Pagamentos: 'ok', 'Lançamentos': 'sol', Metas: 'sol', Fechamento: 'al', 'Tabela de comissão': 'cinza', 'Importação': 'cinza', Pessoas: 'ok', Avisos: 'cinza', 'E-mails': 'cinza', Acesso: 'cinza', Outros: 'cinza' };
 const POR_PAG_HIST = 100;
 function filtroHist(qb, F) {
@@ -1793,7 +1793,188 @@ ${pags > 1 ? `<div style="display:flex;gap:8px;justify-content:center;margin-top
     X.writeFile(wb, `historico-${new Date().toISOString().slice(0, 10)}.xlsx`);
   } catch (e) { erro(e); } xb.disabled = false; };
 }
-const ROTAS = { historico: vHistorico, painel: vPainel, lancar: vLancar, fechamento: vFechamento, metas: vMetas, avisos: vAvisos, vendas: () => { location.hash = '#/faturamento'; }, faturamento: () => { S._vt = 'faturado'; return vVendas(); }, liquidado: () => { S._vt = 'liquidado'; return vVendas(); }, formas: () => vFormas(), importar: vImportar, tabela: vTabela, geral: vGeral, pagar: vPagar, pessoas: vPessoas, backup: vBackup, meu: () => vMeu(), ver: vVer };
+/* ---------------- Contas a receber ----------------
+   Relatório "contas a receber" do Órix (títulos em aberto), uma loja por arquivo. Guardamos vencimentos
+   de 2023 em diante. Importar de novo substitui a lista da loja: o que sumiu = recebido (o banco dá a baixa).
+   Mensagem pronta por cliente (Copiar / WhatsApp). Celular digitado aqui, uma vez por cliente. */
+const RC_DESDE = '2023-01-01';
+const xlsData = (v) => { const n = Number(v); return v !== '' && v != null && isFinite(n) && n > 20000 ? new Date(Date.UTC(1899, 11, 30) + Math.round(n) * 86400000).toISOString().slice(0, 10) : null; };
+const semZeros = (s) => String(s || '').replace(/^0+(?=\d)/, '');
+const tituloCase = (s) => String(s || '').toLowerCase().replace(/(^|[\s/.-])(\p{L})/gu, (m, a, b) => a + b.toUpperCase()).replace(/\b(De|Da|Do|Das|Dos|E)\b/g, (w) => w.toLowerCase());
+const EMPRESA_RX = /\b(LTDA|ME|EIRELI|S\/?A|EPP|AGRO|AGROPECUARIA|DISTRIBUIDORA|COMERCIO|COMÉRCIO|FAZENDA|GRANJA|SITIO|SÍTIO|LATICINIO|LATICÍNIO|PREFEITURA|ASSOCIACAO|ASSOCIAÇÃO|COOPERATIVA|MERCADO|SUPERMERCADO|IGREJA|CONDOMINIO|INDUSTRIA|INDÚSTRIA|PET|CLINICA|CLÍNICA|HARAS|TRANSPORTES?)\b/i;
+const nomeSaudacao = (c) => (EMPRESA_RX.test(c) ? tituloCase(c) : tituloCase(String(c).trim().split(/\s+/)[0]));
+const celFmtRc = (c) => (c && c.length === 11 ? `(${c.slice(0, 2)}) ${c.slice(2, 7)}-${c.slice(7)}` : c && c.length === 10 ? `(${c.slice(0, 2)}) ${c.slice(2, 6)}-${c.slice(6)}` : c || '');
+const podeEditarRc = () => (S.me.is_admin && !S.me.soLeitura) || !!S.me.is_financeiro;
+
+function receberDoArquivo(linhas) {
+  const ih = linhas.findIndex((r) => String(r.L || '').trim() === 'Nome' && String(r.I || '').trim() === 'Vencimento' && String(r.K || '').trim() === 'Saldo');
+  if (ih < 0) throw new Error('Este arquivo não parece o relatório de contas a receber do Órix (não achei as colunas Nome, Vencimento e Saldo).');
+  const out = [], vistos = new Set(); let antigos = 0, zerados = 0;
+  for (const r of linhas.slice(ih + 1)) {
+    const venc = xlsData(r.I); if (!venc) continue;
+    if (venc < RC_DESDE) { antigos++; continue; }
+    const saldo = Math.round(Number(r.K || 0) * 100) / 100; if (!saldo) { zerados++; continue; }
+    const base = [r.D, r.E, r.F, r.G, r.M].map((x) => String(x || '').trim()).join('|'); let chave = base; for (let k = 2; vistos.has(chave); k++) chave = base + '#' + k; vistos.add(chave); // adiantamentos repetem o número
+    let cliente = String(r.L || '').trim(); if (/^\d+$/.test(cliente) && r.AA) cliente = String(r.AA).trim();
+    const vend = String(r.Z || '').match(/^\s*(\d+)\s*-\s*(.*)$/);
+    out.push({ chave, especie: String(r.D || '').trim(), serie: String(r.E || '').trim(), numero: semZeros(r.F), parcela: String(r.G || '').trim(),
+      nota: semZeros(r.Q) !== '0' && r.Q ? semZeros(r.Q) : semZeros(r.F), cliente_cod: String(r.M || '').trim() || cliente, cliente: cliente || 'Sem nome',
+      emissao: xlsData(r.H), vencimento: venc, saldo, saldo_juros: r.AO !== undefined && r.AO !== '' ? Math.round(Number(r.AO) * 100) / 100 : null,
+      valor_original: r.Y !== undefined && r.Y !== '' ? Math.round(Number(r.Y) * 100) / 100 : null,
+      vendedor: vend ? vend[1] : null, vendedor_nome: vend ? tituloCase(vend[2].trim()) : null,
+      carteira: String(r.R || '').replace(/\s*-\s*[A-Z]{3}$/, '').trim() || null, historico: String(r.AA || '').trim() || null });
+  }
+  return { titulos: out, antigos, zerados };
+}
+
+/* mensagem para o cliente (WhatsApp: *negrito*) */
+function msgCobranca(g) {
+  const hoje = hojeISO(), amanha = addDiaISO(hoje, 1); const ts = g.ts.slice().sort((a, b) => a.vencimento.localeCompare(b.vencimento));
+  const atraso = ts.every((t) => t.vencimento < hoje), soHoje = ts.every((t) => t.vencimento === hoje), soAmanha = ts.every((t) => t.vencimento === amanha);
+  const umaData = ts.every((t) => t.vencimento === ts[0].vencimento);
+  const doc = (t) => `${/^(TM|NF)$/.test(t.especie || '') ? 'Nota' : 'Título'} ${t.nota || t.numero}${t.parcela && !/^0*1$/.test(t.parcela) ? ' (parc. ' + semZeros(t.parcela) + ')' : ''}`;
+  const dCurta = (d) => (d.slice(0, 4) === hoje.slice(0, 4) ? dataBR(d).slice(0, 5) : dataBR(d));
+  const linhas = ts.map((t) => `• ${doc(t)}${umaData && !atraso ? '' : ' · venc. ' + dCurta(t.vencimento)} · *${brl(t.saldo)}*`);
+  const total = ts.reduce((a, t) => a + Number(t.saldo), 0);
+  const extra = linhas.length > 12 ? linhas.splice(12).length : 0; if (extra) linhas.push(`• e mais ${extra} título${extra > 1 ? 's' : ''}`);
+  const abre = atraso ? `Passando para lembrar que ${ts.length > 1 ? 'constam em aberto' : 'consta em aberto'} em nosso sistema:`
+    : soHoje ? `Passando para lembrar que *hoje (${dataBR(hoje).slice(0, 5)})* é dia de pagamento:`
+    : soAmanha ? `Passando para lembrar que *amanhã (${dataBR(amanha).slice(0, 5)})* é dia de pagamento:`
+    : umaData ? `Passando para lembrar que no dia *${dataBR(ts[0].vencimento).slice(0, 5)}* é dia de pagamento:` : 'Passando para lembrar dos seus próximos vencimentos:';
+  return [`Olá, *${nomeSaudacao(g.cliente)}*! Tudo bem? 😊`, 'Aqui é da *Rede do Campo - Trato Bom*.', '', abre, ...linhas, ts.length > 1 ? `*Total: ${brl(total)}*` : '', '',
+    atraso ? 'Se você já fez o pagamento, por favor desconsidere esta mensagem 🙏. Se precisar, podemos combinar a melhor forma de pagamento.' : 'Qualquer dúvida, estamos à disposição. Obrigado pela preferência!', '🌱 Rede do Campo - Trato Bom']
+    .filter((l, i, a) => !(l === '' && (a[i - 1] === '' || i === 0))).join('\n');
+}
+
+const RC_PER = [['vencidos', 'Vencidos'], ['hoje', 'Hoje'], ['amanha', 'Amanhã'], ['semana', 'Próx. 7 dias'], ['mes', 'Até o fim do mês'], ['proximo', 'Próximo mês'], ['todos', 'Todos em aberto']];
+function rcFaixa(per) {
+  const h = hojeISO(); const pm = addMes(h.slice(0, 8) + '01', 1);
+  return per === 'vencidos' ? [null, addDiaISO(h, -1)] : per === 'hoje' ? [h, h] : per === 'amanha' ? [addDiaISO(h, 1), addDiaISO(h, 1)] : per === 'semana' ? [h, addDiaISO(h, 6)]
+    : per === 'mes' ? [h, fimMes(h)] : per === 'proximo' ? [pm, fimMes(pm)] : [null, null];
+}
+async function lerTudo(qb) { let out = []; for (let de = 0; ; de += 1000) { const pg = await q(qb().range(de, de + 999)); out = out.concat(pg); if (pg.length < 1000) break; } return out; }
+
+async function vReceber() {
+  await D.unidades();
+  const F = S._rf || (S._rf = { u: '', per: 'hoje', vend: '', busca: '', aba: 'abertos', mais: 0 });
+  const [tit, cont, imps] = await Promise.all([
+    lerTudo(() => { let qb = sb.from('receber_titulos').select('id,unidade,especie,serie,numero,parcela,nota,cliente_cod,cliente,emissao,vencimento,saldo,saldo_juros,vendedor,vendedor_nome,carteira').eq('aberto', true).order('vencimento'); return F.u ? qb.eq('unidade', F.u) : qb; }),
+    lerTudo(() => sb.from('clientes_contato').select('unidade,codigo,celular')),
+    q(sb.from('receber_importacoes').select('unidade,em,titulos,total,recebidos,valor_recebido,parciais,valor_parcial,novos').order('em', { ascending: false }).limit(40))]);
+  const CEL = {}; cont.forEach((c) => { if (c.celular) CEL[c.unidade + '|' + c.codigo] = c.celular; });
+  const ultImp = {}; imps.forEach((i) => { if (!ultImp[i.unidade]) ultImp[i.unidade] = i; });
+  const hoje = hojeISO(), amanha = addDiaISO(hoje, 1);
+  const pos = tit.filter((t) => Number(t.saldo) > 0), creditos = tit.filter((t) => Number(t.saldo) < 0);
+  const soma = (l) => l.reduce((a, t) => a + Number(t.saldo), 0);
+  const dentro = (t, [de, ate]) => (!de || t.vencimento >= de) && (!ate || t.vencimento <= ate);
+  const kpi = (per) => { const l = pos.filter((t) => dentro(t, rcFaixa(per))); return { n: l.length, v: soma(l), cli: new Set(l.map((t) => t.unidade + '|' + t.cliente_cod)).size }; };
+  const vends = [...new Map(pos.filter((t) => t.vendedor).map((t) => [t.vendedor, t.vendedor_nome || t.vendedor])).entries()].sort((a, b) => a[1].localeCompare(b[1]));
+  const busca = F.busca.trim().toLowerCase();
+  const lista = pos.filter((t) => dentro(t, rcFaixa(F.per)) && (!F.vend || t.vendedor === F.vend) && (!busca || t.cliente.toLowerCase().includes(busca) || String(t.nota).includes(busca) || String(t.numero).includes(busca)));
+  // agrupa por cliente (e por dia, nos períodos futuros)
+  const porDia = ['semana', 'mes', 'proximo'].includes(F.per);
+  const G = new Map(); lista.forEach((t) => { const k = (porDia ? t.vencimento + '#' : '') + t.unidade + '|' + t.cliente_cod;
+    if (!G.has(k)) G.set(k, { k, ck: t.unidade + '|' + t.cliente_cod, unidade: t.unidade, cod: t.cliente_cod, cliente: t.cliente, dia: porDia ? t.vencimento : null, ts: [] }); G.get(k).ts.push(t); });
+  const grupos = [...G.values()].map((g) => ({ ...g, total: soma(g.ts), maisAntigo: g.ts.reduce((a, t) => (t.vencimento < a ? t.vencimento : a), '9999') }));
+  if (porDia) grupos.sort((a, b) => a.dia.localeCompare(b.dia) || b.total - a.total); else grupos.sort((a, b) => b.total - a.total);
+  const enviadosKey = 'rc-env-' + hoje; let ENV = {}; try { ENV = JSON.parse(localStorage.getItem(enviadosKey) || '{}'); } catch (e) {}
+  const LIM = 120 + F.mais * 120; const vis = grupos.slice(0, LIM);
+  const atrasoDias = (d) => Math.round((Date.parse(hoje) - Date.parse(d)) / 86400000);
+  const linhaT = (t) => { const venc = t.vencimento < hoje ? `<span class="rc-atr">venc. ${dataBR(t.vencimento)} · ${atrasoDias(t.vencimento)} dia${atrasoDias(t.vencimento) > 1 ? 's' : ''}</span>` : t.vencimento === hoje ? '<b class="rc-hoje">vence hoje</b>' : t.vencimento === amanha ? '<b>vence amanhã</b>' : `venc. ${dataBR(t.vencimento)}`;
+    return `<div class="rc-t"><span>${/^(TM|NF)$/.test(t.especie || '') ? 'Nota' : 'Título'} <b>${esc(t.nota || t.numero)}</b>${t.parcela && !/^0*1$/.test(t.parcela) ? ` · parc. ${esc(semZeros(t.parcela))}` : ''} · ${venc}${t.vendedor_nome ? ` · <small>${esc(t.vendedor_nome.split(' ')[0])}</small>` : ''}</span><b>${brl(t.saldo)}</b></div>`; };
+  let ultDia = '';
+  const cards = vis.map((g, i) => { const cel = CEL[g.ck]; let cab = '';
+    if (porDia && g.dia !== ultDia) { ultDia = g.dia; const doDia = grupos.filter((x) => x.dia === g.dia); cab = `<div class="rc-dia"><span>${g.dia === hoje ? 'Hoje · ' : g.dia === amanha ? 'Amanhã · ' : ''}${new Date(g.dia + 'T12:00:00').toLocaleDateString('pt-BR', { weekday: 'long', day: '2-digit', month: '2-digit' }).replace(/^./, (c) => c.toUpperCase())}</span><b>${brl(doDia.reduce((a, x) => a + x.total, 0))}</b></div>`; }
+    return `${cab}<div class="rc-cli${ENV[g.k] ? ' env' : ''}"><div class="rc-cab"><div class="rc-nome"><b>${esc(tituloCase(g.cliente))}</b><span class="rc-info">${F.u ? '' : curtoUnid(g.unidade) + ' · '}${cel ? `<a href="tel:${cel}">${celFmtRc(cel)}</a>` : 'sem celular'}${podeEditarRc() ? ` · <button class="lnk" data-cel="${i}">${cel ? 'trocar' : '+ celular'}</button>` : ''}</span></div>
+<div class="rc-tot"><b>${brl(g.total)}</b><small>${g.ts.length} título${g.ts.length > 1 ? 's' : ''}</small></div></div>
+${g.ts.slice(0, 4).map(linhaT).join('')}${g.ts.length > 4 ? `<details class="rc-mais"><summary>ver os outros ${g.ts.length - 4} títulos</summary>${g.ts.slice(4).map(linhaT).join('')}</details>` : ''}
+<div class="rc-acoes">${ENV[g.k] ? `<span class="chip ok">${ic('check', 12)} mensagem enviada hoje</span>` : ''}<button class="btn" data-cp="${i}" style="min-height:36px">Copiar mensagem</button>${cel ? `<button class="btn sec" data-zap="${i}" style="min-height:36px">WhatsApp</button>` : ''}</div></div>`; }).join('');
+  const K = { vencidos: kpi('vencidos'), hoje: kpi('hoje'), amanha: kpi('amanha'), semana: kpi('semana'), mes: kpi('mes') };
+  const cardK = (per, rot, cls) => `<button class="rc-k ${cls}${F.per === per ? ' on' : ''}" data-per="${per}"><small>${rot}</small><b>${brl(K[per].v)}</b><span>${K[per].cli} cliente${K[per].cli === 1 ? '' : 's'} · ${K[per].n} título${K[per].n === 1 ? '' : 's'}</span></button>`;
+  const infoImp = S.unidades.map((u) => { const i = ultImp[u.id]; return `<span><b>${curtoUnid(u.id)}:</b> ${i ? `atualizado em ${new Date(i.em).toLocaleDateString('pt-BR')} às ${new Date(i.em).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}` : 'ainda não importado'}</span>`; }).join(' · ');
+  // aba Recebidos
+  let recebHTML = '';
+  if (F.aba === 'recebidos') {
+    const desde = addDiaISO(hoje, -60);
+    const bx = await lerTudo(() => { let qb = sb.from('receber_baixas').select('em,valor,tipo,unidade,receber_titulos(cliente,nota,numero,parcela,vencimento,especie)').gte('em', desde).order('em', { ascending: false }); return F.u ? qb.eq('unidade', F.u) : qb; });
+    const dias = {}; bx.forEach((b) => (dias[b.em] = dias[b.em] || []).push(b));
+    recebHTML = Object.keys(dias).sort().reverse().map((d) => `<div class="rc-dia"><span>${new Date(d + 'T12:00:00').toLocaleDateString('pt-BR', { weekday: 'long', day: '2-digit', month: '2-digit' }).replace(/^./, (c) => c.toUpperCase())} · ${dias[d].length} baixa${dias[d].length > 1 ? 's' : ''}</span><b>${brl(dias[d].reduce((a, b) => a + Number(b.valor), 0))}</b></div>
+${dias[d].map((b) => { const t = b.receber_titulos || {}; return `<div class="rc-t" style="padding:8px 4px"><span><b>${esc(tituloCase(t.cliente || ''))}</b> · ${/^(TM|NF)$/.test(t.especie || '') ? 'nota' : 'título'} ${esc(t.nota || t.numero || '')}${t.parcela && !/^0*1$/.test(t.parcela) ? ' · parc. ' + esc(semZeros(t.parcela)) : ''} · venc. ${dataBR(t.vencimento)}${F.u ? '' : ' · ' + curtoUnid(b.unidade)} ${b.tipo === 'parcial' ? '<span class="chip sol">parcial</span>' : ''}</span><b style="color:var(--ok-fg)">${brl(b.valor)}</b></div>`; }).join('')}`).join('')
+      || '<div class="vazio" style="padding:24px 0;text-align:center;color:var(--suave)">Nenhuma baixa nos últimos 60 dias. As baixas aparecem quando você importa o relatório de novo e um título sumiu da lista (foi recebido) ou o saldo diminuiu.</div>';
+  }
+  shell('receber', `${topo('Contas a receber', 'Títulos em aberto do Órix (vencimentos de 2023 em diante) e mensagem pronta para cada cliente', `${podeEditarRc() ? `<button class="btn" id="rc-imp">${ic('plus', 18)} Importar relatório</button>` : ''}<button class="btn sec" id="rc-xls">${ic('print', 18)} Baixar Excel</button>`, false)}
+<div id="rc-imp-box"></div>
+<div class="rc-upd">${ic('clock', 16)}<div>${infoImp}</div></div>
+<div class="abas" role="tablist" style="margin:0 0 14px"><button role="tab" data-aba="abertos" class="${F.aba === 'abertos' ? 'on' : ''}">Em aberto</button><button role="tab" data-aba="recebidos" class="${F.aba === 'recebidos' ? 'on' : ''}">Recebidos</button></div>
+<div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px"><button class="chip-btn ${!F.u ? 'on' : ''}" data-u="">Todas as lojas</button>${S.unidades.map((u) => `<button class="chip-btn ${F.u === u.id ? 'on' : ''}" data-u="${u.id}">${curtoUnid(u.id)}</button>`).join('')}</div>
+${F.aba === 'recebidos' ? `<div class="card pad">${recebHTML}</div>` : !tit.length ? `<div class="card vazio" style="padding:30px;text-align:center">${ic('info', 28)}<p><b>Nenhum título importado${F.u ? ' de ' + curtoUnid(F.u) : ''} ainda.</b><br>Tire no Órix o relatório de <b>contas a receber</b> (títulos em aberto) de uma loja e clique em <b>Importar relatório</b>.</p></div>` : `
+<div class="rc-ks">${cardK('vencidos', 'Vencido', 'al')}${cardK('hoje', 'Hoje', 'hj')}${cardK('amanha', 'Amanhã', '')}${cardK('semana', 'Próximos 7 dias', '')}${cardK('mes', 'Até o fim do mês', '')}</div>
+<div class="card pad" style="margin-bottom:14px;display:flex;flex-direction:column;gap:12px">
+<div style="display:flex;flex-wrap:wrap;gap:8px">${RC_PER.map(([k, l]) => `<button class="chip-btn ${F.per === k ? 'on' : ''}" data-per="${k}">${l}</button>`).join('')}</div>
+<div class="hs-filtros"><label class="campo">Vendedor<select class="inp" id="rc-vend"><option value="">Todos</option>${vends.map(([c, n]) => `<option value="${esc(c)}" ${F.vend === c ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select></label>
+<label class="campo">Procurar cliente ou nota<input class="inp" id="rc-busca" placeholder="Nome do cliente ou número da nota" value="${esc(F.busca)}"></label></div></div>
+<div class="card pad">
+<div style="display:flex;justify-content:space-between;align-items:baseline;gap:10px;flex-wrap:wrap;margin-bottom:6px"><h2 style="font-size:22px">${esc((RC_PER.find((p) => p[0] === F.per) || [0, ''])[1])}</h2><b style="font-family:'Barlow Condensed';font-size:22px;color:var(--g700)">${brl(soma(lista))}</b></div>
+<small style="color:var(--suave)">${grupos.length} cliente${grupos.length === 1 ? '' : 's'} · ${lista.length} título${lista.length === 1 ? '' : 's'}${F.per === 'vencidos' ? ' · do maior valor para o menor' : ''}. Clique em <b>Copiar mensagem</b> e cole no WhatsApp do cliente.</small>
+${cards || '<div class="vazio" style="padding:24px 0;text-align:center;color:var(--suave)">Nada neste período.</div>'}
+${grupos.length > LIM ? `<div style="text-align:center;margin-top:14px"><button class="btn sec" id="rc-mais">Mostrar mais (${grupos.length - LIM} clientes)</button></div>` : ''}
+</div>
+${creditos.length ? `<details class="card pad" style="margin-top:14px"><summary style="cursor:pointer"><b>Créditos de clientes (adiantamentos)</b> · ${creditos.length} · ${brl(-soma(creditos))} <small style="color:var(--suave)">não entram no total a receber</small></summary>${creditos.map((t) => `<div class="rc-t"><span><b>${esc(tituloCase(t.cliente))}</b> · ${dataBR(t.vencimento)}${F.u ? '' : ' · ' + curtoUnid(t.unidade)}</span><b>${brl(-t.saldo)}</b></div>`).join('')}</details>` : ''}`}`);
+  const ir = (m) => { Object.assign(F, m); render(); };
+  $app.querySelectorAll('[data-per]').forEach((b) => (b.onclick = () => ir({ per: b.dataset.per, mais: 0 })));
+  $app.querySelectorAll('[data-u]').forEach((b) => (b.onclick = () => ir({ u: b.dataset.u, vend: '', mais: 0 })));
+  $app.querySelectorAll('[data-aba]').forEach((b) => (b.onclick = () => ir({ aba: b.dataset.aba })));
+  const vs = document.getElementById('rc-vend'); if (vs) vs.onchange = () => ir({ vend: vs.value, mais: 0 });
+  const bu = document.getElementById('rc-busca'); if (bu) { let tm; bu.oninput = () => { clearTimeout(tm); tm = setTimeout(() => ir({ busca: bu.value, mais: 0 }), 400); }; if (F.busca) { bu.focus(); bu.setSelectionRange(bu.value.length, bu.value.length); } }
+  const mm = document.getElementById('rc-mais'); if (mm) mm.onclick = () => ir({ mais: F.mais + 1 });
+  const marca = (g) => { ENV[g.k] = 1; try { localStorage.setItem(enviadosKey, JSON.stringify(ENV)); Object.keys(localStorage).filter((k) => k.startsWith('rc-env-') && k !== enviadosKey).forEach((k) => localStorage.removeItem(k)); } catch (e) {} };
+  $app.querySelectorAll('[data-cp]').forEach((b) => (b.onclick = async () => { const g = vis[+b.dataset.cp]; const t = msgCobranca(g);
+    try { await navigator.clipboard.writeText(t); toast(`Mensagem de ${nomeSaudacao(g.cliente)} copiada. Cole no WhatsApp.`); } catch (e) { window.prompt('Copie a mensagem:', t); }
+    marca(g); const c = b.closest('.rc-cli'); c.classList.add('env'); if (!c.querySelector('.chip.ok')) b.insertAdjacentHTML('beforebegin', `<span class="chip ok">${ic('check', 12)} mensagem enviada hoje</span>`); }));
+  $app.querySelectorAll('[data-zap]').forEach((b) => (b.onclick = () => { const g = vis[+b.dataset.zap];
+    window.open(`https://wa.me/55${CEL[g.ck]}?text=${encodeURIComponent(msgCobranca(g))}`, '_blank', 'noopener'); marca(g); b.closest('.rc-cli').classList.add('env'); }));
+  $app.querySelectorAll('[data-cel]').forEach((b) => (b.onclick = async () => { const g = vis[+b.dataset.cel];
+    const v = window.prompt(`Celular de ${tituloCase(g.cliente)} (com DDD). Deixe vazio para apagar.`, CEL[g.ck] ? celFmtRc(CEL[g.ck]) : ''); if (v === null) return;
+    try { await q(sb.rpc('salvar_celular_cliente', { p_unidade: g.unidade, p_codigo: g.cod, p_nome: g.cliente, p_celular: v })); toast(v.trim() ? 'Celular salvo.' : 'Celular apagado.'); render(); }
+    catch (e) { /CELULAR_INVALIDO/.test(e.message || '') ? toast('Celular inválido: use DDD + número (10 ou 11 dígitos).', 4000) : erro(e); } }));
+  document.getElementById('rc-xls').onclick = async (ev) => { const bt = ev.currentTarget; bt.disabled = true; try {
+    await carregaScript('https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js'); const X = window.XLSX, wb = X.utils.book_new();
+    const fonte = F.aba === 'abertos' ? lista : pos;
+    const ws = X.utils.aoa_to_sheet([['Loja', 'Cliente', 'Código', 'Celular', 'Nota/Título', 'Parcela', 'Emissão', 'Vencimento', 'Dias de atraso', 'Saldo', 'Saldo com juros (Órix)', 'Vendedor', 'Carteira'],
+      ...fonte.map((t) => [curtoUnid(t.unidade), tituloCase(t.cliente), t.cliente_cod, celFmtRc(CEL[t.unidade + '|' + t.cliente_cod] || ''), t.nota || t.numero, semZeros(t.parcela), t.emissao ? dataBR(t.emissao) : '', dataBR(t.vencimento),
+        t.vencimento < hoje ? atrasoDias(t.vencimento) : 0, Number(t.saldo), t.saldo_juros != null ? Number(t.saldo_juros) : '', t.vendedor_nome || '', t.carteira || ''])]);
+    ws['!cols'] = [{ wch: 11 }, { wch: 36 }, { wch: 8 }, { wch: 16 }, { wch: 12 }, { wch: 8 }, { wch: 11 }, { wch: 11 }, { wch: 8 }, { wch: 12 }, { wch: 14 }, { wch: 22 }, { wch: 22 }];
+    X.utils.book_append_sheet(wb, ws, 'Contas a receber'); X.writeFile(wb, `contas-a-receber-${F.per}-${hoje}${F.u ? '-' + F.u : ''}.xlsx`);
+  } catch (e) { erro(e); } bt.disabled = false; };
+  const bi = document.getElementById('rc-imp'); if (bi) bi.onclick = () => abrirImportReceber();
+}
+
+function abrirImportReceber() {
+  const box = document.getElementById('rc-imp-box'); if (!box) return;
+  box.innerHTML = `<div class="card pad" style="margin-bottom:14px;display:flex;flex-direction:column;gap:12px;border:2px solid var(--g700)"><h2 style="font-size:22px">Importar contas a receber</h2>
+<small style="color:var(--suave)">Relatório do Órix com os títulos <b>em aberto</b> de <b>uma loja</b>. Entram só os vencimentos de 2023 em diante. A lista da loja é substituída: o que sumiu do relatório é dado como <b>recebido</b>. Antes de gravar, o sistema mostra o que vai mudar.</small>
+<div class="hs-filtros"><label class="campo">De qual loja é este relatório?<select class="inp" id="rci-u"><option value="">Escolha…</option>${S.unidades.map((u) => `<option value="${u.id}">${esc(u.nome)}</option>`).join('')}</select></label>
+<label class="campo">Arquivo (.xlsx)<input class="inp" type="file" id="rci-arq" accept=".xlsx" style="padding-top:10px"></label></div>
+<div id="rci-res"></div><div class="acoes"><button class="btn sec" id="rci-x">Cancelar</button></div></div>`;
+  box.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  const res = document.getElementById('rci-res'); document.getElementById('rci-x').onclick = () => (box.innerHTML = '');
+  const go = async () => { const u = document.getElementById('rci-u').value, f = document.getElementById('rci-arq').files[0]; if (!u || !f) return;
+    res.innerHTML = '<p style="color:var(--suave)">Lendo o arquivo…</p>';
+    try { const L = await lerXlsx(f); const R = receberDoArquivo(L); if (!R.titulos.length) throw new Error('Não encontrei títulos com vencimento de 2023 em diante neste arquivo.');
+      const sim = await q(sb.rpc('importar_receber', { p_unidade: u, p_arquivo: f.name, p_titulos: R.titulos, p_simular: true }));
+      const muito = sim.abertos_antes > 20 && sim.recebidos > sim.abertos_antes * 0.4;
+      res.innerHTML = `<div class="aviso ${muito ? 'laranja' : ''}" style="margin:0">${ic('info')}<div><b>${curtoUnid(u)}: ${sim.titulos.toLocaleString('pt-BR')} títulos em aberto · ${brl(sim.total)}</b><br>
+${sim.abertos_antes ? `O que muda desde a última importação: <b>${sim.novos}</b> novos · <b>${sim.recebidos}</b> recebidos (${brl(sim.valor_recebido)}) · <b>${sim.parciais}</b> pagos em parte (${brl(sim.valor_parcial)})${sim.reabertos ? ` · <b>${sim.reabertos}</b> reabertos` : ''}.` : 'Primeira importação desta loja.'}
+<br><small>Ignorados: ${R.antigos.toLocaleString('pt-BR')} com vencimento antes de 2023 e ${R.zerados} com saldo zero.</small>
+${muito ? `<br><b>Atenção: muitos títulos sumiram (${sim.recebidos} de ${sim.abertos_antes}). Confira se escolheu a loja certa antes de gravar.</b>` : ''}</div></div>
+<div class="acoes" style="margin-top:10px"><button class="btn" id="rci-ok">${ic('check', 18)} Gravar importação</button></div>`;
+      document.getElementById('rci-ok').onclick = async (ev) => { ev.currentTarget.disabled = true;
+        try { const r = await q(sb.rpc('importar_receber', { p_unidade: u, p_arquivo: f.name, p_titulos: R.titulos, p_simular: false }));
+          toast(`Importado! ${r.titulos} títulos em aberto${r.recebidos ? ` · ${r.recebidos} recebidos` : ''}.`, 4500); S._rf.u = u; render(); } catch (e) { erro(e); ev.currentTarget.disabled = false; } };
+    } catch (e) { res.innerHTML = `<div class="aviso laranja" style="margin:0">${ic('info')}<div>${esc(e.message || String(e))}</div></div>`; } };
+  document.getElementById('rci-u').onchange = go; document.getElementById('rci-arq').onchange = go;
+}
+const ROTAS = { historico: vHistorico, receber: vReceber, painel: vPainel, lancar: vLancar, fechamento: vFechamento, metas: vMetas, avisos: vAvisos, vendas: () => { location.hash = '#/faturamento'; }, faturamento: () => { S._vt = 'faturado'; return vVendas(); }, liquidado: () => { S._vt = 'liquidado'; return vVendas(); }, formas: () => vFormas(), importar: vImportar, tabela: vTabela, geral: vGeral, pagar: vPagar, pessoas: vPessoas, backup: vBackup, meu: () => vMeu(), ver: vVer };
 async function render() {
   if (S.recuperando) return vLogin('recuperar');
   if (!S.session) return vLogin();
