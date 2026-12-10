@@ -235,10 +235,10 @@ async function carregarMes(mes, comHist = true) {
 }
 
 // Bloco "à vista × a prazo + tabela por forma" (usado no Painel e em Vendas › Formas de pagamento)
-function blocoFormas({ T, Q, rotulo, extraEsq = '' }) {
+function blocoFormas({ T, Q, rotulo, extraEsq = '', dev = null }) {
   const tot = Object.values(T).reduce((a, x) => a + x, 0), notas = Object.values(Q).reduce((a, x) => a + x, 0);
-  const prazo = T['A prazo'] || 0, vista = tot - prazo, pc = (v) => (tot ? Math.round((v / tot) * 1000) / 10 : 0), pcTxtF = (v) => String(pc(v)).replace('.', ',') + '%';
-  const vistaF = Object.keys(T).filter((f) => f !== 'A prazo' && Q[f]).sort((a, b) => T[b] - T[a]);
+  const prazo = somaPrazo(T), vista = tot - prazo, pc = (v) => (tot ? Math.round((v / tot) * 1000) / 10 : 0), pcTxtF = (v) => String(pc(v)).replace('.', ',') + '%';
+  const vistaF = Object.keys(T).filter((f) => !ePrazo(f) && Q[f]).sort((a, b) => T[b] - T[a]);
   const max = Math.max(1, ...Object.values(T)), tk = (f) => brl(T[f] / Q[f]);
   const linha = (f) => `<div class="vh-l" data-forma="${esc(f)}" title="Ver só ${esc(f)}"><span class="vh-f"><i style="background:${corForma(f)}"></i>${esc(f)}</span><span class="vh-b"><i style="width:${Math.max(2, (T[f] / max) * 100)}%;background:${corForma(f)}"></i></span><b class="vh-v">${brl(T[f])}</b><span class="vh-p">${pcTxtF(T[f])}</span><span class="vh-n">${Q[f]}</span><span class="vh-t">${tk(f)}</span>
 <small class="vh-m">${pcTxtF(T[f])} · ${Q[f]} nota${Q[f] > 1 ? 's' : ''} · ticket ${tk(f)}</small></div>`;
@@ -249,7 +249,10 @@ function blocoFormas({ T, Q, rotulo, extraEsq = '' }) {
 ${extraEsq}</div>
 <div class="vh-dir"><div class="vh-l vh-h"><span class="vh-f">Forma</span><span class="vh-b"></span><span class="vh-v">Valor</span><span class="vh-p">%</span><span class="vh-n">Notas</span><span class="vh-t">Ticket médio</span></div>
 ${vistaF.length ? `<div class="vh-g" style="color:var(--g700)">À vista</div>${vistaF.map(linha).join('')}` : ''}
-${prazo > 0 ? `<div class="vh-g vh-gp" style="color:var(--alerta-fg)">A prazo</div>${linha('A prazo')}` : ''}</div></div>`;
+${prazo > 0 ? `<div class="vh-g vh-gp" style="color:var(--alerta-fg)">A prazo</div>${FORMAS_PRAZO.filter((f) => Q[f]).map(linha).join('')}` : ''}
+${dev && dev.n ? `<div class="vh-g vh-gd">Devoluções</div><div class="vh-l vh-dev" title="Notas de devolução do faturamento importado, no mesmo período"><span class="vh-f"><i style="background:#B23B3B"></i>Devoluções</span><span class="vh-b"><i style="width:${Math.max(2, (Math.abs(dev.v) / max) * 100)}%;background:#B23B3B"></i></span><b class="vh-v">${brl(dev.v)}</b><span class="vh-p">${pcTxtF(Math.abs(dev.v))}</span><span class="vh-n">${dev.n}</span><span class="vh-t"></span>
+<small class="vh-m">${dev.n} nota${dev.n > 1 ? 's' : ''} de devolução</small></div>
+<div class="vh-l vh-liq"><span class="vh-f"><b>Líquido</b></span><span class="vh-b"><small>vendido − devoluções</small></span><b class="vh-v">${brl(tot + dev.v)}</b><span class="vh-p"></span><span class="vh-n"></span><span class="vh-t"></span></div>` : ''}</div></div>`;
 }
 // Painel: card "Vendas de hoje" (último dia importado do mês, do relatório de formas de pagamento do Órix)
 const COR_VISTA = '#2E6B33', COR_PRAZO = '#D08A36';
@@ -950,10 +953,11 @@ function lerOrix(linhas, liq = false, faixas = null) {
 }
 
 /* Relatório do Órix com CONDICAOPAGAMENTO (uma linha por item). Junta por nota: forma + valor da nota. */
-const FORMAS = [['Dinheiro', '#2E6B33'], ['Pix', '#5E9C52'], ['Crédito', '#94BD7E'], ['Débito', '#C5DCB3'], ['A prazo', '#D08A36']];
+const FORMAS = [['Dinheiro', '#2E6B33'], ['Pix', '#5E9C52'], ['Crédito', '#94BD7E'], ['Débito', '#C5DCB3'], ['A prazo', '#D08A36'], ['Boleto', '#B5652A'], ['Cheque', '#7A5A9E']];
+const FORMAS_PRAZO = ['A prazo', 'Boleto', 'Cheque']; const ePrazo = (f) => FORMAS_PRAZO.includes(f); const somaPrazo = (o) => FORMAS_PRAZO.reduce((a, f) => a + (o[f] || 0), 0);
 const corForma = (f) => (FORMAS.find(([n]) => n === f) || [0, '#8A8176'])[1];
 const formaDe = (t) => { const x = String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase();
-  return /PIX/.test(x) ? 'Pix' : /DEBITO/.test(x) ? 'Débito' : /CREDITO/.test(x) ? 'Crédito' : /PRAZO/.test(x) ? 'A prazo' : /VISTA|DINHEIRO/.test(x) ? 'Dinheiro'
+  return /PIX/.test(x) ? 'Pix' : /BOLETO|BOLET|DUPLICATA/.test(x) ? 'Boleto' : /CHEQUE|\bCHQ\b/.test(x) ? 'Cheque' : /DEBITO/.test(x) ? 'Débito' : /CREDITO/.test(x) ? 'Crédito' : /PRAZO/.test(x) ? 'A prazo' : /VISTA|DINHEIRO/.test(x) ? 'Dinheiro'
     : String(t || 'Outras').replace(/-\d+$/, '').trim().toLowerCase().replace(/^./, (c) => c.toUpperCase()); };
 function lerCondPgto(linhas) {
   const iH = linhas.findIndex((l) => Object.values(l).includes('CONDICAOPAGAMENTO') && Object.values(l).includes('NOTA'));
@@ -1672,15 +1676,21 @@ async function vFormasPagto({ pgs: todos, fu, fc, codigos, nomeCod }) {
   const dias = Object.keys(porDia).sort().map((d) => ({ rotulo: d.slice(8, 10), data: d, valores: porDia[d], total: Object.values(porDia[d]).reduce((a, x) => a + x, 0) }));
   const vends = Object.entries(porV).map(([c, x]) => ({ c, nome: nomeCod[c] || c, x, total: Object.values(x).reduce((a, y) => a + y, 0) })).sort((a, b) => b.total - a.total);
   const lojas = [...new Set(pgs.map((x) => x.unidade))].map(curtoUnid).join(' e ');
+  // devoluções: notas de devolução do faturamento importado, nos mesmos dias do relatório de formas
+  let devs = []; if (!ff || ff === 'Devoluções') { const dIni = fd || diasDisp[0], dFim = fd || diasDisp[diasDisp.length - 1];
+    for (let de = 0; ; de += 1000) { let qq = sb.from('vendas_notas').select('unidade,codigo,data,valor').eq('mes', S.mes).eq('tipo', 'faturado').eq('devolucao', true).gte('data', dIni).lte('data', dFim).range(de, de + 999);
+      if (fu) qq = qq.eq('unidade', fu); if (fc) qq = qq.eq('codigo', fc); const pg = await q(qq).catch(() => []); devs = devs.concat(pg); if (pg.length < 1000) break; }
+    devs = devs.filter((d) => todos.some((x) => x.unidade === d.unidade)); }
+  const DEV = { v: devs.reduce((a, d) => a + Number(d.valor), 0), n: devs.length }; const devV = {}; devs.forEach((d) => (devV[d.codigo || '—'] = (devV[d.codigo || '—'] || 0) + Number(d.valor)));
   const ds = Object.keys(porDia).sort(); const nomeF = fc ? nomeCod[fc] || fc : '';
   const leg = `<div class="leg">${SER.map(([, n, cor]) => `<span><i style="background:${cor}"></i>${esc(n)}</span>`).join('')}</div>`;
   const VM = {}; hist.forEach((x) => { const m = (VM[x.mes] = VM[x.mes] || {}); m[x.forma] = (m[x.forma] || 0) + Number(x.valor); }); const mesesH = Object.keys(VM).sort();
-  const linhaVP = (rot, sub, vals, total, attrs, on) => { const pr = vals['A prazo'] || 0, vi = total - pr; // uma barra à vista × a prazo
+  const linhaVP = (rot, sub, vals, total, attrs, on) => { const pr = somaPrazo(vals), vi = total - pr; // uma barra à vista × a prazo
     return `<div class="dm-l${on ? ' on' : ''}" ${attrs} style="cursor:pointer"><span class="dm-r">${rot}${sub ? ` <small>${sub}</small>` : ''}</span><span class="dm-b">${vi > 0 ? `<i style="flex:${vi};background:${COR_VISTA}"></i>` : ''}${pr > 0 ? `<i style="flex:${pr};background:${COR_PRAZO}"></i>` : ''}</span><b class="r">${brl(total)}</b></div>`; };
   const maxV = Math.max(1, ...vends.map((v) => v.total));
   const barrasV = vends.map((v) => `<div class="bv" data-tip="${esc(v.nome + ' · ' + SER.filter(([k]) => v.x[k]).map(([k, n]) => `${n}: ${brl(v.x[k])}`).join(' · '))}"><div class="bv-n">${esc(v.nome)}</div><div class="bv-b"><div style="width:${Math.max(1, (v.total / maxV) * 100)}%;display:flex;gap:2px">${SER.map(([k, , cor]) => (v.x[k] > 0 ? `<i style="flex:${v.x[k]};background:${cor}"></i>` : '')).join('')}</div></div><div class="bv-v">${brl(v.total)}<small>${ff ? esc(ff) : (v.total ? Math.round(((v.x['Pix'] || 0) / v.total) * 100) : 0) + '% no Pix'}</small></div></div>`).join('');
   const tip = (l) => `${dataBR(l.data)} · ${SER.filter(([k]) => l.valores[k]).map(([k, n]) => `${n}: ${brl(l.valores[k])}`).join(' · ')} · Total ${brl(l.total)}`;
-  const rows = vends.map((v) => `<tr><td><b>${esc(v.nome)}</b></td>${SER.map(([k]) => `<td class="r">${v.x[k] ? brl(v.x[k]) : '—'}</td>`).join('')}<td class="r"><b>${brl(v.total)}</b></td><td class="r">${v.total ? Math.round(((v.x['A prazo'] || 0) / v.total) * 100) : 0}%</td></tr>`).join('');
+  const rows = vends.map((v) => `<tr><td><b>${esc(v.nome)}</b></td>${SER.map(([k]) => `<td class="r">${v.x[k] ? brl(v.x[k]) : '—'}</td>`).join('')}<td class="r"><b>${brl(v.total)}</b></td>${DEV.n ? `<td class="r">${devV[v.c] ? brl(devV[v.c]) : '—'}</td><td class="r">${brl(v.total + (devV[v.c] || 0))}</td>` : ''}<td class="r">${v.total ? Math.round((somaPrazo(v.x) / v.total) * 100) : 0}%</td></tr>`).join('');
   shell('formas', `${topo('Formas de pagamento', 'Vendas · Pix, dinheiro, cartão e a prazo, do relatório do Órix', `<a class="btn" href="#/importar">${ic('plus', 18)} Importar do Órix</a>`)}
 <div class="card pad filtro-box${fu || fc ? ' ativo' : ''}" style="margin-bottom:16px">
 ${fu || fc || fd || ff ? `<div class="filtro-ativo">${ic('check', 16)} Mostrando: <b>${fu ? curtoUnid(fu) : 'todas as lojas'}</b> · <b>${fc ? esc(nomeF) : 'todos os vendedores'}</b> · <b>${fd ? dataBR(fd) : 'todos os dias'}</b>${ff ? ` · <b>só ${esc(ff)}</b>` : ''}</div>` : ''}
@@ -1694,7 +1704,7 @@ ${fu || fc || fd || ff ? `<div class="filtro-ativo">${ic('check', 16)} Mostrando
 <div class="card pad vh" style="margin-bottom:16px">
 <div class="vh-cab"><h2 style="font-size:26px">${fd ? (fd === hoje ? 'Hoje' : fd === ontem ? 'Ontem' : 'Dia ' + dataBR(fd).slice(0, 5)) + ' · ' + semana(fd) : mesLabel(S.mes) + ' · até ' + dataBR(ds[ds.length - 1]).slice(0, 5)}${ff ? ' · só ' + esc(ff) : ''}</h2><small>${fu ? curtoUnid(fu) : 'Todas as lojas'} · ${nomeF ? esc(nomeF) : 'todos os vendedores'} · ${fd ? dataBR(fd) : 'todos os dias'}</small></div>
 <div class="fp-formas" role="tablist" aria-label="Forma de pagamento"><button class="chip-btn ${!ff ? 'on' : ''}" data-forma="">Todas as formas</button>${SER_TODAS.filter(([k]) => formasDisp.includes(k)).map(([k, n, cor]) => `<button class="chip-btn ${ff === k ? 'on' : ''}" data-forma="${esc(k)}"><i style="background:${cor}"></i>${esc(n)}</button>`).join('')}</div>
-${blocoFormas({ T, Q: qtd, rotulo: fd ? 'Vendido no dia' : 'Vendido no mês' })}</div>
+${blocoFormas({ T, Q: qtd, rotulo: fd ? 'Vendido no dia' : 'Vendido no mês', dev: DEV })}</div>
 <div class="dm-grid">
 <div class="card pad"><div class="vh-cab"><h2 style="font-size:22px">Dia a dia</h2><small>${dias.length} dia${dias.length > 1 ? 's' : ''} importado${dias.length > 1 ? 's' : ''}${fd ? ' · clique em outro dia ou em "Todos os dias"' : ''}</small></div>
 ${dias.slice().reverse().map((l) => linhaVP(l.data === fd ? `<b>${dataBR(l.data).slice(0, 5)}</b>` : dataBR(l.data).slice(0, 5), semana(l.data), l.valores, l.total, `data-d="${l.data}" data-tip="${esc(tip(l))}"`, l.data === fd)).join('')}
@@ -1704,10 +1714,10 @@ ${mesesH.slice().reverse().map((m) => linhaVP(mesCurto(m).replace(/^./, (c) => c
 <small class="dm-leg">${mesesH.length === 1 ? 'Os outros meses aparecem aqui quando forem importados.' : 'Verde = à vista · laranja = a prazo'}</small></div></div>
 <div class="card pad" style="margin-bottom:16px"><div style="display:flex;flex-wrap:wrap;gap:10px;justify-content:space-between;align-items:center"><h2 style="font-size:23px">Por vendedor${fd ? ' · ' + dataBR(fd).slice(0, 5) : ''}</h2><div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">${leg}<button class="btn sec" id="fp-excel">${ic('print', 18)} Baixar Excel</button></div></div>
 <div class="pv-h"><span>Vendedor</span><span></span><span class="r">Total</span><span class="r">% a prazo</span></div>
-${vends.map((v) => `<div class="pv-l" data-tip="${esc(v.nome + ' · ' + SER.filter(([k]) => v.x[k]).map(([k, n]) => `${n}: ${brl(v.x[k])}`).join(' · '))}"><b>${esc(v.nome)}</b><span class="pv-b"><span style="width:${Math.max(1, (v.total / maxV) * 100)}%">${SER.map(([k, , cor]) => (v.x[k] > 0 ? `<i style="flex:${v.x[k]};background:${cor}"></i>` : '')).join('')}</span></span><b class="r">${brl(v.total)}</b><span class="r pv-p">${v.total ? Math.round(((v.x['A prazo'] || 0) / v.total) * 100) : 0}%</span></div>`).join('')}
+${vends.map((v) => `<div class="pv-l" data-tip="${esc(v.nome + ' · ' + SER.filter(([k]) => v.x[k]).map(([k, n]) => `${n}: ${brl(v.x[k])}`).join(' · '))}"><b>${esc(v.nome)}</b><span class="pv-b"><span style="width:${Math.max(1, (v.total / maxV) * 100)}%">${SER.map(([k, , cor]) => (v.x[k] > 0 ? `<i style="flex:${v.x[k]};background:${cor}"></i>` : '')).join('')}</span></span><b class="r">${brl(v.total)}</b><span class="r pv-p">${v.total ? Math.round((somaPrazo(v.x) / v.total) * 100) : 0}%</span></div>`).join('')}
 <details class="pv-det"><summary>Ver tabela com os valores de cada forma</summary>
-<div class="tab-wrap" style="margin-top:10px"><table><thead><tr><th>Vendedor</th>${SER.map(([, n]) => `<th class="r">${esc(n)}</th>`).join('')}<th class="r">Total</th><th class="r">% a prazo</th></tr></thead><tbody>${rows}</tbody>
-<tfoot><tr><td>Total</td>${SER.map(([k]) => `<td class="r">${brl(T[k])}</td>`).join('')}<td class="r">${brl(tot)}</td><td class="r">${tot ? Math.round(((T['A prazo'] || 0) / tot) * 100) : 0}%</td></tr></tfoot></table></div></details></div>
+<div class="tab-wrap" style="margin-top:10px"><table><thead><tr><th>Vendedor</th>${SER.map(([, n]) => `<th class="r">${esc(n)}</th>`).join('')}<th class="r">Total</th>${DEV.n ? '<th class="r">Devoluções</th><th class="r">Líquido</th>' : ''}<th class="r">% a prazo</th></tr></thead><tbody>${rows}</tbody>
+<tfoot><tr><td>Total</td>${SER.map(([k]) => `<td class="r">${brl(T[k])}</td>`).join('')}<td class="r">${brl(tot)}</td>${DEV.n ? `<td class="r">${brl(DEV.v)}</td><td class="r">${brl(tot + DEV.v)}</td>` : ''}<td class="r">${tot ? Math.round((somaPrazo(T) / tot) * 100) : 0}%</td></tr></tfoot></table></div></details></div>
 <div id="fp-tip" class="fp-tip" hidden></div>`);
   ligaMes();
   const vu = document.getElementById('v-u'), vc = document.getElementById('v-c'), vok = document.getElementById('v-ok');
@@ -1725,7 +1735,7 @@ ${vends.map((v) => `<div class="pv-l" data-tip="${esc(v.nome + ' · ' + SER.filt
   const xb = document.getElementById('fp-excel');
   if (xb) xb.onclick = async () => { xb.disabled = true; try { await carregaScript('https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js'); const X = window.XLSX, wb = X.utils.book_new();
       const cab = [[`Rede do Campo · Formas de pagamento · ${mesLabel(S.mes)}${fd ? ' · dia ' + dataBR(fd) : ''}`], [`Loja: ${fu ? curtoUnid(fu) : 'todas'} · Vendedor: ${nomeF || 'todos'}`], []]; const tit = SER.map(([, n]) => n);
-      X.utils.book_append_sheet(wb, X.utils.aoa_to_sheet(cab.concat([['Vendedor', ...tit, 'Total', '% a prazo']], vends.map((v) => [v.nome, ...SER.map(([k]) => Math.round(v.x[k] * 100) / 100), Math.round(v.total * 100) / 100, v.total ? Math.round(((v.x['A prazo'] || 0) / v.total) * 1000) / 10 : 0]))), 'Por vendedor');
+      X.utils.book_append_sheet(wb, X.utils.aoa_to_sheet(cab.concat([['Vendedor', ...tit, 'Total', 'Devoluções', 'Líquido', '% a prazo']], vends.map((v) => [v.nome, ...SER.map(([k]) => Math.round(v.x[k] * 100) / 100), Math.round(v.total * 100) / 100, Math.round((devV[v.c] || 0) * 100) / 100, Math.round((v.total + (devV[v.c] || 0)) * 100) / 100, v.total ? Math.round((somaPrazo(v.x) / v.total) * 1000) / 10 : 0]))), 'Por vendedor');
       X.utils.book_append_sheet(wb, X.utils.aoa_to_sheet(cab.concat([['Dia', ...tit, 'Total']], dias.map((d) => [dataBR(d.data), ...SER.map(([k]) => Math.round((d.valores[k] || 0) * 100) / 100), Math.round(d.total * 100) / 100]))), 'Dia a dia');
       X.writeFile(wb, `formas-pagamento-${S.mes.slice(0, 7)}${fu ? '-' + fu : ''}.xlsx`);
     } catch (err) { toast('Não foi possível gerar o Excel: ' + (err.message || err), 5000); } xb.disabled = false; };

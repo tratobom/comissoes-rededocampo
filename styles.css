@@ -470,3 +470,8 @@ tr[data-vg]:hover td{background:#F3F7EF}
 .rc-mais summary{cursor:pointer;color:var(--g700);font-weight:700;font-size:13.5px;padding:6px 0;border-top:1px dashed #EEE9DD}
 .rc-v{text-align:right}
 .rc-v small{display:block;font-weight:500;font-size:11.5px;color:var(--suave)}
+.vh-gd{border-top:1px solid var(--linha);margin-top:4px;color:#B23B3B}
+.vh-dev .vh-v{color:#B23B3B}
+.vh-dev{cursor:default}
+.vh-liq{border-top:2px solid var(--linha)!important}
+.vh-liq .vh-b small{color:var(--suave)}
