@@ -87,19 +87,208 @@ const ativoNoMes = (p, mes) => p.ativo && (!p.inicio || p.inicio <= fimMes(mes))
 // (sem_comissao) só soma no total da loja: sem meta, sem comissão, fora do ranking.
 const comissionado = (p) => !!p.is_vendedor && !p.sem_comissao;
 const chipSemCom = '<span class="chip cinza" title="Vende, mas não é comissionado">sem comissão</span>';
+/* ---------------- Contas a pagar (relatório "contas a pagar" do Órix, mesmo formato do receber) ----------------
+   Importar de novo substitui a lista da loja: o que sumiu = pago (o banco dá a baixa).
+   "Marcar como pago" aqui: sai da lista na hora e fica aguardando a baixa no Órix.
+   Dados de pagamento do fornecedor (Pix, banco, observação) digitados aqui, uma vez por fornecedor. */
+const CP_FORMAS = ['Pix', 'Boleto', 'Transferência', 'Dinheiro', 'Cheque', 'Sangria do caixa', 'Cartão', 'Outro'];
+const cnpjFmt = (s) => { const d = String(s || '').replace(/\D/g, ''); if (!d || /^0+$/.test(d)) return '';
+  return d.length === 14 ? d.replace(/^(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})$/, '$1.$2.$3/$4-$5') : d.length === 11 ? d.replace(/^(\d{3})(\d{3})(\d{3})(\d{2})$/, '$1.$2.$3-$4') : String(s).trim(); };
+const categoriaCurta = (c) => String(c || '').replace(/^\d+\s*-\s*/, '').replace(/Forncedores/, 'Fornecedores').trim();
+
+function pagarDoArquivo(linhas) {
+  const ih = linhas.findIndex((r) => String(r.L || '').trim() === 'Nome' && String(r.I || '').trim() === 'Vencimento' && String(r.K || '').trim() === 'Saldo');
+  if (ih < 0) throw new Error('Este arquivo não parece o relatório de contas a pagar do Órix (não achei as colunas Nome, Vencimento e Saldo).');
+  const out = [], vistos = new Set(); let zerados = 0;
+  for (const r of linhas.slice(ih + 1)) {
+    const venc = xlsData(r.I); if (!venc) continue;
+    const saldo = Math.round(Number(r.K || 0) * 100) / 100; if (!saldo) { zerados++; continue; }
+    const base = [r.D, r.E, r.F, r.G, r.M].map((x) => String(x || '').trim()).join('|'); let chave = base; for (let k = 2; vistos.has(chave); k++) chave = base + '#' + k; vistos.add(chave);
+    let forn = String(r.L || '').trim(); if (!forn || /^0+$/.test(forn)) forn = String(r.AA || '').trim() || 'Sem nome';
+    const cod = String(r.M || '').trim(); const n = (v) => (v !== undefined && v !== '' ? Math.round(Number(v) * 100) / 100 : null);
+    out.push({ chave, especie: String(r.D || '').trim(), serie: String(r.E || '').trim(), numero: semZeros(r.F), parcela: String(r.G || '').trim(),
+      nota: semZeros(r.Q) !== '0' && r.Q ? semZeros(r.Q) : semZeros(r.F), fornecedor_cod: cod && !/^0+$/.test(cod) ? cod : forn, fornecedor: forn,
+      cnpj: cnpjFmt(r.N) || null, emissao: xlsData(r.H), vencimento: venc, saldo, saldo_juros: n(r.AO), valor_original: n(r.Y),
+      categoria: String(r.AR || '').trim() || null, historico: [r.AA, r.AB].map((x) => String(x || '').trim()).filter(Boolean).join(' ') || null });
+  }
+  return { titulos: out, zerados };
+}
+
+const CP_PER = [['vencidos', 'Vencidos'], ['hoje', 'Hoje'], ['amanha', 'Amanhã'], ['semana', 'Próx. 7 dias'], ['mes', 'Até o fim do mês'], ['proximo', 'Próximo mês'], ['antigos', 'Antigos (+1 ano)'], ['todos', 'Todos em aberto']];
+function cpFaixa(per) { const h = hojeISO(), ano = addDiaISO(h, -365); return per === 'vencidos' ? [ano, addDiaISO(h, -1)] : per === 'antigos' ? [null, addDiaISO(ano, -1)] : rcFaixa(per); }
+
+async function vContasPagar() {
+  await D.unidades();
+  const F = S._cpf || (S._cpf = { u: '', per: 'semana', cat: '', busca: '', aba: 'abertos', mais: 0 });
+  const [tit, forn, imps] = await Promise.all([
+    lerTudo(() => { let qb = sb.from('pagar_titulos').select('id,unidade,especie,serie,numero,parcela,nota,fornecedor_cod,fornecedor,cnpj,emissao,vencimento,saldo,saldo_juros,valor_original,categoria,historico,pago_em,pago_como,pago_obs').eq('aberto', true).order('vencimento'); return F.u ? qb.eq('unidade', F.u) : qb; }),
+    lerTudo(() => sb.from('fornecedores_pagto').select('unidade,codigo,pix,banco,obs')),
+    q(sb.from('pagar_importacoes').select('unidade,em,titulos,total,pagos,valor_pago').order('em', { ascending: false }).limit(40))]);
+  const FP = {}; forn.forEach((f) => (FP[f.unidade + '|' + f.codigo] = f));
+  const ultImp = {}; imps.forEach((i) => { if (!ultImp[i.unidade]) ultImp[i.unidade] = i; });
+  const hoje = hojeISO(), amanha = addDiaISO(hoje, 1), pode = podeEditarRc();
+  const marcados = tit.filter((t) => t.pago_em), abertos = tit.filter((t) => !t.pago_em);
+  const pos = abertos.filter((t) => Number(t.saldo) > 0), creditos = abertos.filter((t) => Number(t.saldo) < 0);
+  const soma = (l) => l.reduce((a, t) => a + Number(t.saldo), 0);
+  const dentro = (t, [de, ate]) => (!de || t.vencimento >= de) && (!ate || t.vencimento <= ate);
+  const kpi = (per) => { const l = pos.filter((t) => dentro(t, cpFaixa(per))); return { n: l.length, v: soma(l), f: new Set(l.map((t) => t.unidade + '|' + t.fornecedor_cod)).size }; };
+  const cats = [...new Set(pos.map((t) => t.categoria).filter(Boolean))].sort();
+  const busca = F.busca.trim().toLowerCase();
+  const lista = pos.filter((t) => dentro(t, cpFaixa(F.per)) && (!F.cat || t.categoria === F.cat)
+    && (!busca || t.fornecedor.toLowerCase().includes(busca) || String(t.nota).includes(busca) || String(t.numero).includes(busca) || String(t.historico || '').toLowerCase().includes(busca)));
+  const porDia = ['hoje', 'amanha', 'semana', 'mes', 'proximo'].includes(F.per);
+  const G = new Map(); lista.forEach((t) => { const k = (porDia ? t.vencimento + '#' : '') + t.unidade + '|' + t.fornecedor_cod;
+    if (!G.has(k)) G.set(k, { k, fk: t.unidade + '|' + t.fornecedor_cod, unidade: t.unidade, cod: t.fornecedor_cod, fornecedor: t.fornecedor, cnpj: t.cnpj, dia: porDia ? t.vencimento : null, ts: [] }); G.get(k).ts.push(t); });
+  const grupos = [...G.values()].map((g) => ({ ...g, total: soma(g.ts) }));
+  if (porDia) grupos.sort((a, b) => a.dia.localeCompare(b.dia) || b.total - a.total); else grupos.sort((a, b) => b.total - a.total);
+  const LIM = 120 + F.mais * 120; const vis = grupos.slice(0, LIM);
+  const atrasoDias = (d) => Math.round((Date.parse(hoje) - Date.parse(d)) / 86400000);
+  const docT = (t) => `${/^(TM|NF)$/.test(t.especie || '') || t.nota ? 'Nota' : 'Título'} <b>${esc(t.nota || t.numero)}</b>${t.parcela && !/^0*1$/.test(t.parcela) ? ` · parc. ${esc(semZeros(t.parcela))}` : ''}`;
+  const linhaT = (t, gi) => { const venc = t.vencimento < hoje ? `<span class="rc-atr">venc. ${dataBR(t.vencimento)} · ${atrasoDias(t.vencimento)} dia${atrasoDias(t.vencimento) > 1 ? 's' : ''}</span>` : t.vencimento === hoje ? '<b class="rc-hoje">vence hoje</b>' : t.vencimento === amanha ? '<b>vence amanhã</b>' : `venc. ${dataBR(t.vencimento)}`;
+    return `<label class="rc-t cp-t">${pode ? `<input type="checkbox" data-sel="${gi}" value="${t.id}" checked>` : ''}<span>${docT(t)} · ${venc}${t.categoria && !/^21001/.test(t.categoria) ? ` · <small class="chip cinza">${esc(categoriaCurta(t.categoria))}</small>` : ''}${t.historico ? `<small class="cp-hist">${esc(t.historico)}</small>` : ''}</span><b>${brl(t.saldo)}</b></label>`; };
+  const dadosF = (fp) => (fp ? `<div class="cp-dados">${fp.pix ? `<span><b>Pix:</b> ${esc(fp.pix)} <button class="lnk" data-cpix="${esc(fp.pix)}">copiar</button></span>` : ''}${fp.banco ? `<span><b>Banco:</b> ${esc(fp.banco)}</span>` : ''}${fp.obs ? `<span><b>Obs.:</b> ${esc(fp.obs)}</span>` : ''}</div>` : '');
+  let ultDia = '';
+  const cards = vis.map((g, i) => { const fp = FP[g.fk]; let cab = '';
+    if (porDia && g.dia !== ultDia) { ultDia = g.dia; const doDia = grupos.filter((x) => x.dia === g.dia); cab = `<div class="rc-dia"><span>${g.dia === hoje ? 'Hoje · ' : g.dia === amanha ? 'Amanhã · ' : ''}${new Date(g.dia + 'T12:00:00').toLocaleDateString('pt-BR', { weekday: 'long', day: '2-digit', month: '2-digit' }).replace(/^./, (c) => c.toUpperCase())}</span><b>${brl(doDia.reduce((a, x) => a + x.total, 0))}</b></div>`; }
+    return `${cab}<div class="rc-cli" data-g="${i}"><div class="rc-cab"><div class="rc-nome"><b>${esc(tituloCase(g.fornecedor))}</b><span class="rc-info">${F.u ? '' : curtoUnid(g.unidade) + ' · '}${g.cnpj ? 'CNPJ/CPF ' + esc(g.cnpj) : 'sem CNPJ'}${pode ? ` · <button class="lnk" data-df="${i}">${fp ? 'editar dados de pagamento' : '+ Pix / banco'}</button>` : ''}</span></div>
+<div class="rc-tot"><b>${brl(g.total)}</b><small>${g.ts.length} título${g.ts.length > 1 ? 's' : ''}</small></div></div>${dadosF(fp)}
+${g.ts.slice(0, 5).map((t) => linhaT(t, i)).join('')}${g.ts.length > 5 ? `<details class="rc-mais"><summary>ver os outros ${g.ts.length - 5} títulos</summary>${g.ts.slice(5).map((t) => linhaT(t, i)).join('')}</details>` : ''}
+${pode ? `<div class="rc-acoes"><button class="btn" data-pg="${i}" style="min-height:36px">${ic('check', 16)} Marcar como pago</button></div>` : ''}</div>`; }).join('');
+  const K = Object.fromEntries(['vencidos', 'hoje', 'amanha', 'semana', 'mes', 'antigos'].map((p) => [p, kpi(p)]));
+  const cardK = (per, rot, cls) => `<button class="rc-k ${cls}${F.per === per ? ' on' : ''}" data-per="${per}"><small>${rot}</small><b>${brl(K[per].v)}</b><span>${K[per].f} fornecedor${K[per].f === 1 ? '' : 'es'} · ${K[per].n} título${K[per].n === 1 ? '' : 's'}</span></button>`;
+  const infoImp = S.unidades.map((u) => { const i = ultImp[u.id]; return `<span><b>${curtoUnid(u.id)}:</b> ${i ? `atualizado em ${new Date(i.em).toLocaleDateString('pt-BR')} às ${new Date(i.em).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}` : 'ainda não importado'}</span>`; }).join(' · ');
+  // aba Pagos: marcados aqui (aguardando o Órix) + baixas das importações (60 dias)
+  let pagosHTML = '';
+  if (F.aba === 'pagos') {
+    const desde = addDiaISO(hoje, -60);
+    const bx = await lerTudo(() => { let qb = sb.from('pagar_baixas').select('em,valor,tipo,unidade,pagar_titulos(fornecedor,nota,numero,parcela,vencimento,especie,pago_como)').gte('em', desde).order('em', { ascending: false }); return F.u ? qb.eq('unidade', F.u) : qb; });
+    const dias = {}; bx.forEach((b) => (dias[b.em] = dias[b.em] || []).push(b));
+    pagosHTML = `${marcados.length ? `<h2 style="font-size:21px">Marcados como pagos aqui · aguardando baixa no Órix</h2><small style="color:var(--suave)">Somem desta lista quando o título sair do relatório do Órix na próxima importação.</small>
+${marcados.map((t) => `<div class="rc-t" style="padding:8px 4px"><span><b>${esc(tituloCase(t.fornecedor))}</b> · ${docT(t)} · venc. ${dataBR(t.vencimento)}${F.u ? '' : ' · ' + curtoUnid(t.unidade)}<small class="cp-hist">Pago em ${dataBR(t.pago_em)} · ${esc(t.pago_como || '')}${t.pago_obs ? ' · ' + esc(t.pago_obs) : ''}${pode ? ` · <button class="lnk" data-desf="${t.id}">desfazer</button>` : ''}</small></span><b style="color:var(--ok-fg)">${brl(t.saldo)}</b></div>`).join('')}
+<div style="height:18px"></div>` : ''}<h2 style="font-size:21px">Baixados no Órix (últimos 60 dias)</h2>
+${Object.keys(dias).sort().reverse().map((d) => `<div class="rc-dia"><span>${new Date(d + 'T12:00:00').toLocaleDateString('pt-BR', { weekday: 'long', day: '2-digit', month: '2-digit' }).replace(/^./, (c) => c.toUpperCase())} · ${dias[d].length} baixa${dias[d].length > 1 ? 's' : ''}</span><b>${brl(dias[d].reduce((a, b) => a + Number(b.valor), 0))}</b></div>
+${dias[d].map((b) => { const t = b.pagar_titulos || {}; return `<div class="rc-t" style="padding:8px 4px"><span><b>${esc(tituloCase(t.fornecedor || ''))}</b> · ${esc(t.nota || t.numero || '')}${t.parcela && !/^0*1$/.test(t.parcela) ? ' · parc. ' + esc(semZeros(t.parcela)) : ''} · venc. ${dataBR(t.vencimento)}${F.u ? '' : ' · ' + curtoUnid(b.unidade)}${t.pago_como ? ' · ' + esc(t.pago_como) : ''} ${b.tipo === 'parcial' ? '<span class="chip sol">parcial</span>' : ''}</span><b style="color:var(--ok-fg)">${brl(b.valor)}</b></div>`; }).join('')}`).join('')
+      || '<div class="vazio" style="padding:18px 0;color:var(--suave)">Nenhuma baixa ainda. Aparecem quando você importa o relatório de novo e um título sumiu da lista (foi pago no Órix) ou o saldo diminuiu.</div>'}`;
+  }
+  shell('contas', `${topo('Contas a pagar', 'Títulos em aberto do Órix com tudo para pagar: vencimento, fornecedor, CNPJ, Pix e observações', `${pode ? `<button class="btn" id="cp-imp">${ic('plus', 18)} Importar relatório</button>` : ''}<button class="btn sec" id="cp-xls">${ic('print', 18)} Baixar Excel</button>`, false)}
+<div id="cp-imp-box"></div>
+<div class="rc-upd">${ic('clock', 16)}<div>${infoImp}</div></div>
+<div class="abas" role="tablist" style="margin:0 0 14px"><button role="tab" data-aba="abertos" class="${F.aba === 'abertos' ? 'on' : ''}">A pagar</button><button role="tab" data-aba="pagos" class="${F.aba === 'pagos' ? 'on' : ''}">Pagos${marcados.length ? ` (${marcados.length} aguardando o Órix)` : ''}</button></div>
+<div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px"><button class="chip-btn ${!F.u ? 'on' : ''}" data-u="">Todas as lojas</button>${S.unidades.map((u) => `<button class="chip-btn ${F.u === u.id ? 'on' : ''}" data-u="${u.id}">${curtoUnid(u.id)}</button>`).join('')}</div>
+${F.aba === 'pagos' ? `<div class="card pad">${pagosHTML}</div>` : !tit.length ? `<div class="card vazio" style="padding:30px;text-align:center">${ic('info', 28)}<p><b>Nenhum título importado${F.u ? ' de ' + curtoUnid(F.u) : ''} ainda.</b><br>Tire no Órix o relatório de <b>contas a pagar</b> (títulos em aberto) de uma loja e clique em <b>Importar relatório</b>.</p></div>` : `
+<div class="rc-ks">${cardK('vencidos', 'Vencido', 'al')}${cardK('hoje', 'Hoje', 'hj')}${cardK('amanha', 'Amanhã', '')}${cardK('semana', 'Próximos 7 dias', '')}${cardK('mes', 'Até o fim do mês', '')}</div>
+${K.antigos.n ? `<div class="aviso laranja" style="margin-bottom:14px">${ic('info')}<div><b>${K.antigos.n} títulos vencidos há mais de 1 ano (${brl(K.antigos.v)})</b> ainda constam em aberto no Órix. Muitos devem já ter sido pagos sem baixa (ex.: "pago com sangria"). <button class="lnk" data-per="antigos">Ver a lista</button> para conferir e dar baixa no Órix. Eles não entram no total "Vencido".</div></div>` : ''}
+<div class="card pad" style="margin-bottom:14px;display:flex;flex-direction:column;gap:12px">
+<div style="display:flex;flex-wrap:wrap;gap:8px">${CP_PER.map(([k, l]) => `<button class="chip-btn ${F.per === k ? 'on' : ''}" data-per="${k}">${l}</button>`).join('')}</div>
+<div class="hs-filtros"><label class="campo">Categoria<select class="inp" id="cp-cat"><option value="">Todas</option>${cats.map((c) => `<option value="${esc(c)}" ${F.cat === c ? 'selected' : ''}>${esc(categoriaCurta(c))}</option>`).join('')}</select></label>
+<label class="campo">Procurar fornecedor, nota ou observação<input class="inp" id="cp-busca" placeholder="Nome do fornecedor, número da nota…" value="${esc(F.busca)}"></label></div></div>
+<div class="card pad">
+<div style="display:flex;justify-content:space-between;align-items:baseline;gap:10px;flex-wrap:wrap;margin-bottom:6px"><h2 style="font-size:22px">${esc((CP_PER.find((p) => p[0] === F.per) || [0, ''])[1])}</h2><b style="font-family:'Barlow Condensed';font-size:22px;color:var(--g700)">${brl(soma(lista))}</b></div>
+<small style="color:var(--suave)">${grupos.length} fornecedor${grupos.length === 1 ? '' : 'es'} · ${lista.length} título${lista.length === 1 ? '' : 's'}${porDia ? ' · por dia de vencimento' : ' · do maior valor para o menor'}.${pode ? ' Depois de pagar, clique em <b>Marcar como pago</b> (desmarque os títulos que não pagou).' : ''}</small>
+${cards || '<div class="vazio" style="padding:24px 0;text-align:center;color:var(--suave)">Nada para pagar neste período.</div>'}
+${grupos.length > LIM ? `<div style="text-align:center;margin-top:14px"><button class="btn sec" id="cp-mais">Mostrar mais (${grupos.length - LIM} fornecedores)</button></div>` : ''}
+</div>
+${creditos.length ? `<details class="card pad" style="margin-top:14px"><summary style="cursor:pointer"><b>Créditos com fornecedores</b> · ${creditos.length} · ${brl(-soma(creditos))} <small style="color:var(--suave)">saldo negativo no Órix, não entra no total a pagar</small></summary>${creditos.map((t) => `<div class="rc-t"><span><b>${esc(tituloCase(t.fornecedor))}</b> · ${dataBR(t.vencimento)}${F.u ? '' : ' · ' + curtoUnid(t.unidade)}${t.historico ? ` <small class="cp-hist">${esc(t.historico)}</small>` : ''}</span><b>${brl(-t.saldo)}</b></div>`).join('')}</details>` : ''}`}`);
+  const ir = (m) => { Object.assign(F, m); render(); };
+  $app.querySelectorAll('[data-per]').forEach((b) => (b.onclick = () => ir({ per: b.dataset.per, mais: 0 })));
+  $app.querySelectorAll('[data-u]').forEach((b) => (b.onclick = () => ir({ u: b.dataset.u, cat: '', mais: 0 })));
+  $app.querySelectorAll('[data-aba]').forEach((b) => (b.onclick = () => ir({ aba: b.dataset.aba })));
+  const cs = document.getElementById('cp-cat'); if (cs) cs.onchange = () => ir({ cat: cs.value, mais: 0 });
+  const bu = document.getElementById('cp-busca'); if (bu) { let tm; bu.oninput = () => { clearTimeout(tm); tm = setTimeout(() => ir({ busca: bu.value, mais: 0 }), 400); }; if (F.busca) { bu.focus(); bu.setSelectionRange(bu.value.length, bu.value.length); } }
+  const mm = document.getElementById('cp-mais'); if (mm) mm.onclick = () => ir({ mais: F.mais + 1 });
+  $app.querySelectorAll('[data-cpix]').forEach((b) => (b.onclick = async (e) => { e.preventDefault(); try { await navigator.clipboard.writeText(b.dataset.cpix); toast('Chave Pix copiada.'); } catch (er) { window.prompt('Copie a chave Pix:', b.dataset.cpix); } }));
+  // atualiza o botão com o total dos títulos marcados no cartão
+  $app.querySelectorAll('[data-sel]').forEach((c) => (c.onchange = () => { const i = c.dataset.sel, g = vis[+i], b = $app.querySelector(`[data-pg="${i}"]`);
+    const sel = [...$app.querySelectorAll(`[data-sel="${i}"]:checked`)].map((x) => +x.value); const v = g.ts.filter((t) => sel.includes(t.id)).reduce((a, t) => a + Number(t.saldo), 0);
+    b.disabled = !sel.length; b.innerHTML = `${ic('check', 16)} ${sel.length === g.ts.length ? 'Marcar como pago' : `Marcar ${sel.length} como pago${sel.length > 1 ? 's' : ''} · ${brl(v)}`}`; }));
+  $app.querySelectorAll('[data-pg]').forEach((b) => (b.onclick = () => { const g = vis[+b.dataset.pg]; const sel = [...$app.querySelectorAll(`[data-sel="${b.dataset.pg}"]:checked`)].map((x) => +x.value);
+    const ts = g.ts.filter((t) => sel.includes(t.id)); if (ts.length) dialogoPago(g, ts, FP[g.fk]); }));
+  $app.querySelectorAll('[data-df]').forEach((b) => (b.onclick = () => { const g = vis[+b.dataset.df]; dialogoFornecedor(g, FP[g.fk]); }));
+  $app.querySelectorAll('[data-desf]').forEach((b) => (b.onclick = async () => { if (!confirm('Desfazer o pagamento? O título volta para a lista a pagar.')) return;
+    try { await q(sb.rpc('desmarcar_pago', { p_id: +b.dataset.desf })); toast('Pagamento desfeito.'); render(); } catch (e) { erro(e); } }));
+  document.getElementById('cp-xls').onclick = async (ev) => { const bt = ev.currentTarget; bt.disabled = true; try {
+    await carregaScript('https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js'); const X = window.XLSX, wb = X.utils.book_new();
+    const fonte = F.aba === 'abertos' ? lista : pos; const fp = (t) => FP[t.unidade + '|' + t.fornecedor_cod] || {};
+    const ws = X.utils.aoa_to_sheet([['Loja', 'Fornecedor', 'CNPJ/CPF', 'Nota/Título', 'Parcela', 'Emissão', 'Vencimento', 'Dias de atraso', 'Saldo', 'Categoria', 'Observação (Órix)', 'Pix', 'Banco', 'Obs. de pagamento'],
+      ...fonte.map((t) => [curtoUnid(t.unidade), tituloCase(t.fornecedor), t.cnpj || '', t.nota || t.numero, semZeros(t.parcela), t.emissao ? dataBR(t.emissao) : '', dataBR(t.vencimento),
+        t.vencimento < hoje ? atrasoDias(t.vencimento) : 0, Number(t.saldo), categoriaCurta(t.categoria), t.historico || '', fp(t).pix || '', fp(t).banco || '', fp(t).obs || ''])]);
+    ws['!cols'] = [{ wch: 11 }, { wch: 36 }, { wch: 19 }, { wch: 12 }, { wch: 8 }, { wch: 11 }, { wch: 11 }, { wch: 8 }, { wch: 12 }, { wch: 24 }, { wch: 40 }, { wch: 24 }, { wch: 24 }, { wch: 30 }];
+    X.utils.book_append_sheet(wb, ws, 'Contas a pagar'); X.writeFile(wb, `contas-a-pagar-${F.aba === 'abertos' ? F.per : 'todos'}-${hoje}${F.u ? '-' + F.u : ''}.xlsx`);
+  } catch (e) { erro(e); } bt.disabled = false; };
+  const bi = document.getElementById('cp-imp'); if (bi) bi.onclick = () => abrirImportPagar();
+}
+
+function dialogoPago(g, ts, fp) {
+  const w = document.createElement('div'); w.className = 'modal-fundo'; const v = ts.reduce((a, t) => a + Number(t.saldo), 0);
+  const sug = fp && fp.pix ? 'Pix' : '';
+  w.innerHTML = `<form class="modal" style="display:flex;flex-direction:column;gap:12px"><h2 style="font-size:24px">Marcar como pago</h2>
+<p style="margin:0"><b>${esc(tituloCase(g.fornecedor))}</b> · ${ts.length} título${ts.length > 1 ? 's' : ''} · <b>${brl(v)}</b></p>
+<div class="hs-filtros"><label class="campo">Como foi pago<select class="inp" name="como" required><option value="">Escolha…</option>${CP_FORMAS.map((f) => `<option ${f === sug ? 'selected' : ''}>${f}</option>`).join('')}</select></label>
+<label class="campo">Data do pagamento<input class="inp" type="date" name="em" value="${hojeISO()}" required></label></div>
+<label class="campo">Observação (opcional)<input class="inp" name="obs" placeholder="ex.: pago pelo Jayme, comprovante no WhatsApp"></label>
+<small style="color:var(--suave)">O título sai da lista a pagar agora e fica em "Pagos", aguardando a baixa no Órix. Lembre de dar a baixa lá também.</small>
+<div class="acoes" style="justify-content:flex-end"><button type="button" class="btn sec" data-x>Cancelar</button><button class="btn" type="submit">${ic('check', 18)} Confirmar pagamento</button></div></form>`;
+  document.body.appendChild(w); const fm = w.querySelector('form');
+  w.querySelector('[data-x]').onclick = () => w.remove(); w.onclick = (e) => { if (e.target === w) w.remove(); };
+  fm.onsubmit = async (e) => { e.preventDefault(); const bt = fm.querySelector('[type=submit]'); bt.disabled = true;
+    try { const n = await q(sb.rpc('marcar_pago', { p_ids: ts.map((t) => t.id), p_em: fm.em.value, p_como: fm.como.value, p_obs: fm.obs.value }));
+      w.remove(); toast(`${n} título${n > 1 ? 's' : ''} marcado${n > 1 ? 's' : ''} como pago${n > 1 ? 's' : ''}.`); render(); } catch (er) { erro(er); bt.disabled = false; } };
+}
+function dialogoFornecedor(g, fp) {
+  fp = fp || {}; const w = document.createElement('div'); w.className = 'modal-fundo';
+  w.innerHTML = `<form class="modal" style="display:flex;flex-direction:column;gap:12px"><h2 style="font-size:24px">Dados de pagamento</h2>
+<p style="margin:0"><b>${esc(tituloCase(g.fornecedor))}</b> · ${curtoUnid(g.unidade)}${g.cnpj ? ' · ' + esc(g.cnpj) : ''}</p>
+<label class="campo">Chave Pix<input class="inp" name="pix" value="${esc(fp.pix || '')}" placeholder="CNPJ, e-mail, celular ou chave aleatória"></label>
+<label class="campo">Banco / agência / conta<input class="inp" name="banco" value="${esc(fp.banco || '')}" placeholder="ex.: Sicoob · ag. 1234 · cc 56789-0"></label>
+<label class="campo">Observação<input class="inp" name="obs" value="${esc(fp.obs || '')}" placeholder="ex.: boleto chega por e-mail; falar com Fulano"></label>
+<small style="color:var(--suave)">Fica salvo para este fornecedor nesta loja e aparece em todos os títulos dele. Deixe tudo vazio para apagar.</small>
+<div class="acoes" style="justify-content:flex-end"><button type="button" class="btn sec" data-x>Cancelar</button><button class="btn" type="submit">${ic('check', 18)} Salvar</button></div></form>`;
+  document.body.appendChild(w); const fm = w.querySelector('form');
+  w.querySelector('[data-x]').onclick = () => w.remove(); w.onclick = (e) => { if (e.target === w) w.remove(); };
+  fm.onsubmit = async (e) => { e.preventDefault(); const bt = fm.querySelector('[type=submit]'); bt.disabled = true;
+    try { await q(sb.rpc('salvar_fornecedor_pagto', { p_unidade: g.unidade, p_codigo: g.cod, p_nome: g.fornecedor, p_pix: fm.pix.value, p_banco: fm.banco.value, p_obs: fm.obs.value }));
+      w.remove(); toast('Dados do fornecedor salvos.'); render(); } catch (er) { erro(er); bt.disabled = false; } };
+}
+
+function abrirImportPagar() {
+  const box = document.getElementById('cp-imp-box'); if (!box) return;
+  box.innerHTML = `<div class="card pad" style="margin-bottom:14px;display:flex;flex-direction:column;gap:12px;border:2px solid var(--g700)"><h2 style="font-size:22px">Importar contas a pagar</h2>
+<small style="color:var(--suave)">Relatório do Órix com os títulos <b>em aberto</b> de <b>uma loja</b>. A lista da loja é substituída: o que sumiu do relatório é dado como <b>pago</b>. Antes de gravar, o sistema mostra o que vai mudar.</small>
+<div class="hs-filtros"><label class="campo">De qual loja é este relatório?<select class="inp" id="cpi-u"><option value="">Escolha…</option>${S.unidades.map((u) => `<option value="${u.id}">${esc(u.nome)}</option>`).join('')}</select></label>
+<label class="campo">Arquivo (.xlsx)<input class="inp" type="file" id="cpi-arq" accept=".xlsx" style="padding-top:10px"></label></div>
+<div id="cpi-res"></div><div class="acoes"><button class="btn sec" id="cpi-x">Cancelar</button></div></div>`;
+  box.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  const res = document.getElementById('cpi-res'); document.getElementById('cpi-x').onclick = () => (box.innerHTML = '');
+  const go = async () => { const u = document.getElementById('cpi-u').value, f = document.getElementById('cpi-arq').files[0]; if (!u || !f) return;
+    res.innerHTML = '<p style="color:var(--suave)">Lendo o arquivo…</p>';
+    try { const L = await lerXlsx(f); if (L.some((r) => String(r.Z || '').match(/^\s*\d+\s*-\s*\S/)) && !L.some((r) => /Forn?cedores|Despesas/i.test(String(r.AR || '')))) throw new Error('Este arquivo parece o contas a RECEBER (tem vendedor nos títulos). Para ele, use a tela Contas a receber.');
+      const R = pagarDoArquivo(L); if (!R.titulos.length) throw new Error('Não encontrei títulos em aberto neste arquivo.');
+      const sim = await q(sb.rpc('importar_pagar', { p_unidade: u, p_arquivo: f.name, p_titulos: R.titulos, p_simular: true }));
+      const muito = sim.abertos_antes > 20 && sim.pagos > sim.abertos_antes * 0.4;
+      res.innerHTML = `<div class="aviso ${muito ? 'laranja' : ''}" style="margin:0">${ic('info')}<div><b>${curtoUnid(u)}: ${sim.titulos.toLocaleString('pt-BR')} títulos em aberto · ${brl(sim.total)}</b><br>
+${sim.abertos_antes ? `O que muda desde a última importação: <b>${sim.novos}</b> novos · <b>${sim.pagos}</b> pagos (${brl(sim.valor_pago)}) · <b>${sim.parciais}</b> pagos em parte (${brl(sim.valor_parcial)})${sim.reabertos ? ` · <b>${sim.reabertos}</b> reabertos` : ''}.` : 'Primeira importação desta loja.'}
+${R.zerados ? `<br><small>Ignorados: ${R.zerados} com saldo zero.</small>` : ''}
+${muito ? `<br><b>Atenção: muitos títulos sumiram (${sim.pagos} de ${sim.abertos_antes}). Confira se escolheu a loja certa antes de gravar.</b>` : ''}</div></div>
+<div class="acoes" style="margin-top:10px"><button class="btn" id="cpi-ok">${ic('check', 18)} Gravar importação</button></div>`;
+      document.getElementById('cpi-ok').onclick = async (ev) => { ev.currentTarget.disabled = true;
+        try { const r = await q(sb.rpc('importar_pagar', { p_unidade: u, p_arquivo: f.name, p_titulos: R.titulos, p_simular: false }));
+          toast(`Importado! ${r.titulos} títulos em aberto${r.pagos ? ` · ${r.pagos} pagos` : ''}.`, 4500); S._cpf.u = u; render(); } catch (e) { erro(e); ev.currentTarget.disabled = false; } };
+    } catch (e) { res.innerHTML = `<div class="aviso laranja" style="margin:0">${ic('info')}<div>${esc(e.message || String(e))}</div></div>`; } };
+  document.getElementById('cpi-u').onchange = go; document.getElementById('cpi-arq').onchange = go;
+}
 function param(n) { const m = location.hash.match(new RegExp('[?&]' + n + '=([^&]+)')); return m ? decodeURIComponent(m[1]) : null; }
 
 /* ---------------- estrutura ---------------- */
 function menu() {
   const me = S.me; const it = [];
-  if (me.is_admin) it.push(['painel', 'home', 'Painel', 'Painel'], ['lancar', 'plus', 'Lançar comissões', 'Lançar'], ['fechamento', 'chart', 'Relatórios e fechamento', 'Fechamento'], ['metas', 'cal', 'Metas do ano', 'Metas'], ['tabela', 'coin', 'Tabela de comissão', 'Tabela'], ['geral', 'shop', 'Comissão geral', 'Geral'], ['pagar', 'coin', 'Comissões a pagar', 'A pagar'], ['importar', 'plus', 'Importação Órix', 'Importar'], ['faturamento', 'trend', 'Faturamento', 'Faturamento'], ['liquidado', 'check', 'Liquidado', 'Liquidado'], ['formas', 'coin', 'Formas de pagamento', 'Formas'], ['receber', 'cal', 'Contas a receber', 'Receber'], ['pessoas', 'users', 'Pessoas e permissões', 'Pessoas'], ['avisos', 'bell', 'Avisos', 'Avisos'], ['historico', 'clock', 'Histórico do sistema', 'Histórico'], ['backup', 'lock', 'Backup dos dados', 'Backup']);
-  else if (me.is_financeiro) it.push(['pagar', 'coin', 'Comissões a pagar', 'A pagar'], ['receber', 'cal', 'Contas a receber', 'Receber']);
+  if (me.is_admin) it.push(['painel', 'home', 'Painel', 'Painel'], ['lancar', 'plus', 'Lançar comissões', 'Lançar'], ['fechamento', 'chart', 'Relatórios e fechamento', 'Fechamento'], ['metas', 'cal', 'Metas do ano', 'Metas'], ['tabela', 'coin', 'Tabela de comissão', 'Tabela'], ['geral', 'shop', 'Comissão geral', 'Geral'], ['pagar', 'coin', 'Comissões a pagar', 'A pagar'], ['importar', 'plus', 'Importação Órix', 'Importar'], ['faturamento', 'trend', 'Faturamento', 'Faturamento'], ['liquidado', 'check', 'Liquidado', 'Liquidado'], ['formas', 'coin', 'Formas de pagamento', 'Formas'], ['receber', 'cal', 'Contas a receber', 'Receber'], ['contas', 'coin', 'Contas a pagar', 'Pagar contas'], ['pessoas', 'users', 'Pessoas e permissões', 'Pessoas'], ['avisos', 'bell', 'Avisos', 'Avisos'], ['historico', 'clock', 'Histórico do sistema', 'Histórico'], ['backup', 'lock', 'Backup dos dados', 'Backup']);
+  else if (me.is_financeiro) it.push(['pagar', 'coin', 'Comissões a pagar', 'A pagar'], ['receber', 'cal', 'Contas a receber', 'Receber'], ['contas', 'coin', 'Contas a pagar', 'Pagar contas']);
   if (!me.is_admin && (me.is_vendedor || Number(me.pct_geral) > 0)) it.push(['meu', 'home', 'Meu painel', 'Início']);
   return me.soLeitura ? it.filter((x) => x[0] !== 'importar') : it; // somente leitura não importa
 }
 /* Áreas do sistema: cada tela pertence a uma. Área nova = uma linha em GRUPOS + as telas em GRUPO_DA. */
 const GRUPOS = [['com', 'coin', 'Comissões'], ['ven', 'trend', 'Vendas'], ['fin', 'cal', 'Financeiro'], ['adm', 'users', 'Administração']];
-const GRUPO_DA = { painel: 'com', lancar: 'com', fechamento: 'com', metas: 'com', tabela: 'com', geral: 'com', pagar: 'com', meu: 'com', vendas: 'ven', importar: 'ven', faturamento: 'ven', liquidado: 'ven', formas: 'ven', receber: 'fin', pessoas: 'adm', avisos: 'adm', historico: 'adm', backup: 'adm' };
+const GRUPO_DA = { painel: 'com', lancar: 'com', fechamento: 'com', metas: 'com', tabela: 'com', geral: 'com', pagar: 'com', meu: 'com', vendas: 'ven', importar: 'ven', faturamento: 'ven', liquidado: 'ven', formas: 'ven', receber: 'fin', contas: 'fin', pessoas: 'adm', avisos: 'adm', historico: 'adm', backup: 'adm' };
 const gruposMenu = (it) => GRUPOS.map(([id, i, l]) => ({ id, i, l, itens: it.filter((x) => (GRUPO_DA[x[0]] || 'com') === id) })).filter((g) => g.itens.length);
 function gruposAbertos() { try { return new Set(JSON.parse(localStorage.getItem('menu-aberto') || '[]')); } catch (e) { return new Set(); } }
 function salvaAbertos(s) { try { localStorage.setItem('menu-aberto', JSON.stringify([...s])); } catch (e) {} }
@@ -1742,7 +1931,7 @@ ${vends.map((v) => `<div class="pv-l" data-tip="${esc(v.nome + ' · ' + SER.filt
 }
 const ROTAS_ESCRITA = new Set(['importar']);
 /* ---------------- Histórico: tudo o que foi feito no sistema, por quem e quando ---------------- */
-const AREAS_HIST = ['Pagamentos', 'Contas a receber', 'Lançamentos', 'Metas', 'Fechamento', 'Tabela de comissão', 'Importação', 'Pessoas', 'Avisos', 'E-mails', 'Acesso', 'Outros'];
+const AREAS_HIST = ['Pagamentos', 'Contas a receber', 'Contas a pagar', 'Lançamentos', 'Metas', 'Fechamento', 'Tabela de comissão', 'Importação', 'Pessoas', 'Avisos', 'E-mails', 'Acesso', 'Outros'];
 const COR_AREA = { Pagamentos: 'ok', 'Lançamentos': 'sol', Metas: 'sol', Fechamento: 'al', 'Tabela de comissão': 'cinza', 'Importação': 'cinza', Pessoas: 'ok', Avisos: 'cinza', 'E-mails': 'cinza', Acesso: 'cinza', Outros: 'cinza' };
 const POR_PAG_HIST = 100;
 function filtroHist(qb, F) {
@@ -1975,7 +2164,7 @@ function abrirImportReceber() {
   const res = document.getElementById('rci-res'); document.getElementById('rci-x').onclick = () => (box.innerHTML = '');
   const go = async () => { const u = document.getElementById('rci-u').value, f = document.getElementById('rci-arq').files[0]; if (!u || !f) return;
     res.innerHTML = '<p style="color:var(--suave)">Lendo o arquivo…</p>';
-    try { const L = await lerXlsx(f); const R = receberDoArquivo(L); if (!R.titulos.length) throw new Error('Não encontrei títulos com vencimento de 2023 em diante neste arquivo.');
+    try { const L = await lerXlsx(f); if (L.some((r) => /Pagamento de Forn?cedores/i.test(String(r.AR || '')))) throw new Error('Este arquivo parece o contas a PAGAR (títulos de fornecedores). Para ele, use a tela Contas a pagar.'); const R = receberDoArquivo(L); if (!R.titulos.length) throw new Error('Não encontrei títulos com vencimento de 2023 em diante neste arquivo.');
       const sim = await q(sb.rpc('importar_receber', { p_unidade: u, p_arquivo: f.name, p_titulos: R.titulos, p_simular: true }));
       const muito = sim.abertos_antes > 20 && sim.recebidos > sim.abertos_antes * 0.4;
       res.innerHTML = `<div class="aviso ${muito ? 'laranja' : ''}" style="margin:0">${ic('info')}<div><b>${curtoUnid(u)}: ${sim.titulos.toLocaleString('pt-BR')} títulos em aberto · ${brl(sim.total)}</b><br>
@@ -1989,7 +2178,7 @@ ${muito ? `<br><b>Atenção: muitos títulos sumiram (${sim.recebidos} de ${sim.
     } catch (e) { res.innerHTML = `<div class="aviso laranja" style="margin:0">${ic('info')}<div>${esc(e.message || String(e))}</div></div>`; } };
   document.getElementById('rci-u').onchange = go; document.getElementById('rci-arq').onchange = go;
 }
-const ROTAS = { historico: vHistorico, receber: vReceber, painel: vPainel, lancar: vLancar, fechamento: vFechamento, metas: vMetas, avisos: vAvisos, vendas: () => { location.hash = '#/faturamento'; }, faturamento: () => { S._vt = 'faturado'; return vVendas(); }, liquidado: () => { S._vt = 'liquidado'; return vVendas(); }, formas: () => vFormas(), importar: vImportar, tabela: vTabela, geral: vGeral, pagar: vPagar, pessoas: vPessoas, backup: vBackup, meu: () => vMeu(), ver: vVer };
+const ROTAS = { historico: vHistorico, receber: vReceber, contas: vContasPagar, painel: vPainel, lancar: vLancar, fechamento: vFechamento, metas: vMetas, avisos: vAvisos, vendas: () => { location.hash = '#/faturamento'; }, faturamento: () => { S._vt = 'faturado'; return vVendas(); }, liquidado: () => { S._vt = 'liquidado'; return vVendas(); }, formas: () => vFormas(), importar: vImportar, tabela: vTabela, geral: vGeral, pagar: vPagar, pessoas: vPessoas, backup: vBackup, meu: () => vMeu(), ver: vVer };
 async function render() {
   if (S.recuperando) return vLogin('recuperar');
   if (!S.session) return vLogin();

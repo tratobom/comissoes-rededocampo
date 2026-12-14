@@ -475,3 +475,9 @@ tr[data-vg]:hover td{background:#F3F7EF}
 .vh-dev{cursor:default}
 .vh-liq{border-top:2px solid var(--linha)!important}
 .vh-liq .vh-b small{color:var(--suave)}
+.cp-t{cursor:pointer;align-items:flex-start}
+.cp-t input{margin:3px 8px 0 0;width:17px;height:17px;accent-color:var(--g700);flex:0 0 auto}
+.cp-t span{flex:1}
+.cp-hist{display:block;color:var(--suave);font-size:12.5px;font-style:italic}
+.cp-dados{display:flex;flex-wrap:wrap;gap:4px 14px;background:#F3F7EF;border-radius:10px;padding:7px 10px;margin:4px 0 6px;font-size:13.5px}
+.cp-dados span{overflow-wrap:anywhere}
