@@ -2029,7 +2029,7 @@ function receberDoArquivo(linhas) {
 /* mensagem para o cliente (WhatsApp: *negrito*) */
 function msgCobranca(g) {
   const hoje = hojeISO(), amanha = addDiaISO(hoje, 1); const ts = g.ts.slice().sort((a, b) => a.vencimento.localeCompare(b.vencimento));
-  const atraso = ts.every((t) => t.vencimento < hoje), soHoje = ts.every((t) => t.vencimento === hoje), soAmanha = ts.every((t) => t.vencimento === amanha);
+  const ontem = addDiaISO(hoje, -1), soOntem = ts.every((t) => t.vencimento === ontem); const atraso = ts.every((t) => t.vencimento < hoje), soHoje = ts.every((t) => t.vencimento === hoje), soAmanha = ts.every((t) => t.vencimento === amanha);
   const umaData = ts.every((t) => t.vencimento === ts[0].vencimento);
   const doc = (t) => `${/^(TM|NF)$/.test(t.especie || '') ? 'Nota' : 'Título'} ${t.nota || t.numero}${t.parcela && !/^0*1$/.test(t.parcela) ? ' (parc. ' + semZeros(t.parcela) + ')' : ''}`;
   const dCurta = (d) => (d.slice(0, 4) === hoje.slice(0, 4) ? dataBR(d).slice(0, 5) : dataBR(d));
@@ -2037,7 +2037,7 @@ function msgCobranca(g) {
   const linhas = ts.map((t) => `• ${doc(t)}${umaData && !atraso ? '' : ' · venc. ' + dCurta(t.vencimento)} · *${brl(vt(t))}*`);
   const total = ts.reduce((a, t) => a + vt(t), 0);
   const extra = linhas.length > 12 ? linhas.splice(12).length : 0; if (extra) linhas.push(`• e mais ${extra} título${extra > 1 ? 's' : ''}`);
-  const abre = atraso ? `Passando para lembrar que ${ts.length > 1 ? 'constam em aberto' : 'consta em aberto'} em nosso sistema:`
+  const abre = soOntem ? `Passando para lembrar que ${ts.length > 1 ? 'venceram' : 'venceu'} *ontem (${dataBR(ontem).slice(0, 5)})*:` : atraso ? `Passando para lembrar que ${ts.length > 1 ? 'constam em aberto' : 'consta em aberto'} em nosso sistema:`
     : soHoje ? `Passando para lembrar que *hoje (${dataBR(hoje).slice(0, 5)})* é dia de pagamento:`
     : soAmanha ? `Passando para lembrar que *amanhã (${dataBR(amanha).slice(0, 5)})* é dia de pagamento:`
     : umaData ? `Passando para lembrar que no dia *${dataBR(ts[0].vencimento).slice(0, 5)}* é dia de pagamento:` : 'Passando para lembrar dos seus próximos vencimentos:';
@@ -2046,10 +2046,10 @@ function msgCobranca(g) {
     .filter((l, i, a) => !(l === '' && (a[i - 1] === '' || i === 0))).join('\n');
 }
 
-const RC_PER = [['vencidos', 'Vencidos'], ['hoje', 'Hoje'], ['amanha', 'Amanhã'], ['semana', 'Próx. 7 dias'], ['mes', 'Até o fim do mês'], ['proximo', 'Próximo mês'], ['todos', 'Todos em aberto']];
+const RC_PER = [['vencidos', 'Vencidos'], ['ontem', 'Ontem'], ['hoje', 'Hoje'], ['amanha', 'Amanhã'], ['semana', 'Próx. 7 dias'], ['mes', 'Até o fim do mês'], ['proximo', 'Próximo mês'], ['todos', 'Todos em aberto']];
 function rcFaixa(per) {
   const h = hojeISO(); const pm = addMes(h.slice(0, 8) + '01', 1);
-  return per === 'vencidos' ? [null, addDiaISO(h, -1)] : per === 'hoje' ? [h, h] : per === 'amanha' ? [addDiaISO(h, 1), addDiaISO(h, 1)] : per === 'semana' ? [h, addDiaISO(h, 6)]
+  return per === 'vencidos' ? [null, addDiaISO(h, -1)] : per === 'ontem' ? [addDiaISO(h, -1), addDiaISO(h, -1)] : per === 'hoje' ? [h, h] : per === 'amanha' ? [addDiaISO(h, 1), addDiaISO(h, 1)] : per === 'semana' ? [h, addDiaISO(h, 6)]
     : per === 'mes' ? [h, fimMes(h)] : per === 'proximo' ? [pm, fimMes(pm)] : [null, null];
 }
 async function lerTudo(qb) { let out = []; for (let de = 0; ; de += 1000) { const pg = await q(qb().range(de, de + 999)); out = out.concat(pg); if (pg.length < 1000) break; } return out; }
@@ -2091,7 +2091,7 @@ async function vReceber() {
 <div class="rc-tot"><b>${brl(g.total)}</b><small>${g.ts.length} título${g.ts.length > 1 ? 's' : ''}</small></div></div>
 ${g.ts.slice(0, 4).map(linhaT).join('')}${g.ts.length > 4 ? `<details class="rc-mais"><summary>ver os outros ${g.ts.length - 4} títulos</summary>${g.ts.slice(4).map(linhaT).join('')}</details>` : ''}
 <div class="rc-acoes">${ENV[g.k] ? `<span class="chip ok">${ic('check', 12)} mensagem enviada hoje</span>` : ''}<button class="btn" data-cp="${i}" style="min-height:36px">Copiar mensagem</button>${cel ? `<button class="btn sec" data-zap="${i}" style="min-height:36px">WhatsApp</button>` : ''}</div></div>`; }).join('');
-  const K = { vencidos: kpi('vencidos'), hoje: kpi('hoje'), amanha: kpi('amanha'), semana: kpi('semana'), mes: kpi('mes') };
+  const K = { vencidos: kpi('vencidos'), ontem: kpi('ontem'), hoje: kpi('hoje'), amanha: kpi('amanha'), semana: kpi('semana'), mes: kpi('mes') };
   const cardK = (per, rot, cls) => `<button class="rc-k ${cls}${F.per === per ? ' on' : ''}" data-per="${per}"><small>${rot}</small><b>${brl(K[per].v)}</b><span>${K[per].cli} cliente${K[per].cli === 1 ? '' : 's'} · ${K[per].n} título${K[per].n === 1 ? '' : 's'}</span></button>`;
   const infoImp = S.unidades.map((u) => { const i = ultImp[u.id]; return `<span><b>${curtoUnid(u.id)}:</b> ${i ? `atualizado em ${new Date(i.em).toLocaleDateString('pt-BR')} às ${new Date(i.em).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}` : 'ainda não importado'}</span>`; }).join(' · ');
   // aba Recebidos
@@ -2110,7 +2110,7 @@ ${dias[d].map((b) => { const t = b.receber_titulos || {}; return `<div class="rc
 <div class="abas" role="tablist" style="margin:0 0 14px"><button role="tab" data-aba="abertos" class="${F.aba === 'abertos' ? 'on' : ''}">Em aberto</button><button role="tab" data-aba="recebidos" class="${F.aba === 'recebidos' ? 'on' : ''}">Recebidos</button></div>
 <div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px"><button class="chip-btn ${!F.u ? 'on' : ''}" data-u="">Todas as lojas</button>${S.unidades.map((u) => `<button class="chip-btn ${F.u === u.id ? 'on' : ''}" data-u="${u.id}">${curtoUnid(u.id)}</button>`).join('')}</div>
 ${F.aba === 'recebidos' ? `<div class="card pad">${recebHTML}</div>` : !tit.length ? `<div class="card vazio" style="padding:30px;text-align:center">${ic('info', 28)}<p><b>Nenhum título importado${F.u ? ' de ' + curtoUnid(F.u) : ''} ainda.</b><br>Tire no Órix o relatório de <b>contas a receber</b> (títulos em aberto) de uma loja e clique em <b>Importar relatório</b>.</p></div>` : `
-<div class="rc-ks">${cardK('vencidos', 'Vencido', 'al')}${cardK('hoje', 'Hoje', 'hj')}${cardK('amanha', 'Amanhã', '')}${cardK('semana', 'Próximos 7 dias', '')}${cardK('mes', 'Até o fim do mês', '')}</div>
+<div class="rc-ks">${cardK('vencidos', 'Vencido', 'al')}${cardK('ontem', 'Venceu ontem', 'al')}${cardK('hoje', 'Hoje', 'hj')}${cardK('amanha', 'Amanhã', '')}${cardK('semana', 'Próximos 7 dias', '')}${cardK('mes', 'Até o fim do mês', '')}</div>
 <div class="card pad" style="margin-bottom:14px;display:flex;flex-direction:column;gap:12px">
 <div style="display:flex;flex-wrap:wrap;gap:8px">${RC_PER.map(([k, l]) => `<button class="chip-btn ${F.per === k ? 'on' : ''}" data-per="${k}">${l}</button>`).join('')}</div>
 <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center"><small style="color:var(--suave);font-weight:700">VENCIDOS:</small><button class="chip-btn ${juros ? 'on' : ''}" data-juros="1">Com juros</button><button class="chip-btn ${juros ? '' : 'on'}" data-juros="0">Sem juros</button><small style="color:var(--suave)">${juros ? 'juros do Órix (3% ao mês), calculados na data do relatório importado' : 'só o saldo do título'}</small></div>
