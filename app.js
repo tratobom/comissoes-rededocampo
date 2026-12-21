@@ -299,7 +299,7 @@ function abreLista(titulo, itens) {
   w.onclick = (ev) => { if (ev.target === w || ev.target.closest('[data-x]') || ev.target.closest('a')) fecha(); };
 }
 // somente leitura: trava tudo que grava; deixa navegar, filtrar, abrir detalhes, imprimir e baixar
-const LIVRE = '.mes-pick button, [role=tab], [data-vt], [data-vc], [data-vg], [data-itn], [data-excel], [data-copia], [data-lido], [data-rk], [data-aba], [data-sem], [data-ir], [data-aniv-x], #imprimir, #v-ok, #v-limpa, #v-u, #v-c, #v-g, #sel-ano, #bk-ok';
+const LIVRE = '.mes-pick button, [role=tab], [data-vt], [data-vc], [data-vg], [data-itn], [data-excel], [data-copia], [data-lido], [data-rk], [data-aba], [data-sem], [data-ir], [data-aniv-x], [data-per], [data-u], [data-juros], [data-cp], [data-zap], [data-cpix], [data-forma], [data-dia], [id^=hs-], #rc-vend, #rc-busca, #rc-mais, #rc-xls, #cp-cat, #cp-busca, #cp-mais, #cp-xls, #fp-excel, #imprimir, #v-ok, #v-limpa, #v-u, #v-c, #v-g, #sel-ano, #bk-ok';
 function travaLeitura() {
   const trava = () => $app.querySelectorAll('main button, main input, main select, main textarea').forEach((el) => {
     if (el.matches(LIVRE) || el.closest('.mes-pick, .filtro-box')) return; el.disabled = true; el.title = 'Somente leitura'; });
@@ -323,12 +323,13 @@ function shell(rota, html) {
       : `<a href="#" data-area="${g.id}" class="${ativo(g) ? 'on' : ''}"><span class="i">${ic(g.i, 22)}</span>${g.l}</a>`).join('')
     : it.map(([r, i, , c]) => `<a href="#/${r}" class="${r === rota ? 'on' : ''}"><span class="i">${ic(i, 22)}</span>${c}</a>`).join('');
   $app.innerHTML = `<div class="shell">
-<header class="mtop"><img src="simbolo.png" alt="Rede do Campo"><div style="display:flex;align-items:center;gap:6px"><span class="avatar" title="${esc(me.nome)}">${ini}</span><button class="icon-btn" data-sair aria-label="Sair">${ic('logout')}</button></div></header>
-<aside class="side"><div class="logo"><img src="logo.png" alt="Rede do Campo · Trato Bom"></div>${agrupar ? '' : '<div class="rot">Comissões</div>'}<nav${agrupar ? ' class="agrupado"' : ''}>${side}</nav>
+<header class="mtop"><img src="simbolo.png" alt="Rede do Campo"><div style="display:flex;align-items:center;gap:6px"><button class="icon-btn sino" data-sino aria-label="Notificações">${ic('bell', 22)}<i class="sino-n" hidden></i></button><span class="avatar" title="${esc(me.nome)}">${ini}</span><button class="icon-btn" data-sair aria-label="Sair">${ic('logout')}</button></div></header>
+<aside class="side"><div class="logo"><img src="logo.png" alt="Rede do Campo · Trato Bom"></div><button type="button" class="sino sino-d" data-sino>${ic('bell')}<span>Notificações</span><i class="sino-n" hidden></i></button>${agrupar ? '' : '<div class="rot">Comissões</div>'}<nav${agrupar ? ' class="agrupado"' : ''}>${side}</nav>
 <div class="eu"><span class="avatar">${ini}</span><div class="nm">${esc(me.nome)}<small>${papel}</small></div><button class="icon-btn" data-sair aria-label="Sair" style="color:#B8D4B9">${ic('logout', 18)}</button></div></aside>
 <main class="main"><div class="wrap">${me.soLeitura ? `<div class="aviso nao-print" style="margin-bottom:14px">${ic('eye')}<div><b>Modo somente leitura.</b> Você vê tudo, mas não consegue alterar nada.</div></div>` : ''}${faixaAniversario()}${html}</div></main>
 ${it.length > 1 ? `<nav class="mnav" aria-label="Menu">${mob}</nav>` : ''}</div>`;
   $app.querySelectorAll('[data-sair]').forEach((b) => (b.onclick = async () => { await sb.auth.signOut(); }));
+  ligaSino();
   if (me.soLeitura) travaLeitura();
   const fx = $app.querySelector('[data-aniv-x]'); if (fx) fx.onclick = () => { const f = fx.closest('[data-aniv]'); try { localStorage.setItem('aniv-visto', f.dataset.aniv); } catch (e) {} f.remove(); };
   $app.querySelectorAll('[data-grp]').forEach((b) => (b.onclick = () => {
@@ -2215,6 +2216,46 @@ function cardProxAniversarios() {
   return `<div class="card pad" style="margin-bottom:18px"><h2 style="font-size:21px;margin-bottom:6px">🎂 Próximos aniversários</h2><small style="color:var(--suave)">Nos próximos 7 dias. No dia, a pessoa recebe um e-mail de parabéns às 8h e todo mundo vê o aviso no sistema.</small>
 <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:10px">${prox.map((a) => `<span class="chip sol">${dataCurta(a.dia)} · ${esc(a.nome)}${a.unidade ? ' · ' + curtoUnid(a.unidade) : ''}</span>`).join('')}</div></div>`;
 }
+/* ---------------- Sininho: cada um recebe só o que é da sua área (calculado no banco: minhas_notificacoes) ---------------- */
+async function buscaSino(forca) {
+  if (!S.session || !S.me || !S.me.ativo) return;
+  if (!forca && S._sinoEm && Date.now() - S._sinoEm < 60000) return;
+  S._sinoEm = Date.now(); const de = S.me.id;
+  try { const r = await q(sb.rpc('minhas_notificacoes')); if (!S.me || S.me.id !== de || !r || !r.itens) return; S.sino = r; S._sinoDe = de; pintaSino(); } catch (e) { console.warn('sininho', e); }
+}
+function pintaSino() {
+  const n = S.sino && S.me && S._sinoDe === S.me.id ? S.sino.novas : 0;
+  $app.querySelectorAll('.sino-n').forEach((i) => { i.hidden = !n; i.textContent = n > 9 ? '9+' : n; });
+  $app.querySelectorAll('[data-sino]').forEach((b) => b.setAttribute('aria-label', n ? `Notificações: ${n} nova${n > 1 ? 's' : ''}` : 'Notificações'));
+}
+function ligaSino() { $app.querySelectorAll('[data-sino]').forEach((b) => (b.onclick = abreSino)); pintaSino(); buscaSino(); }
+function quandoSino(em) { const d = new Date(em), dia = d.toLocaleDateString('sv-SE'), h = hojeISO();
+  return dia === h ? 'hoje' : dia === addDiaISO(h, -1) ? 'ontem' : d.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' }); }
+async function abreSino() {
+  const velho = document.querySelector('.sino-fundo'); if (velho) { velho.remove(); return; }
+  const w = document.createElement('div'); w.className = 'sino-fundo nao-print';
+  const fecha = () => { w.remove(); document.removeEventListener('keydown', tecla); window.removeEventListener('hashchange', fecha); }; const tecla = (e) => { if (e.key === 'Escape') fecha(); };
+  w.innerHTML = '<div class="sino-cx" role="dialog" aria-label="Notificações"><div class="sino-cab"><h2>Notificações</h2><button class="icon-btn" data-x aria-label="Fechar">✕</button></div><div class="sino-l"><p class="vazio">Carregando…</p></div></div>';
+  document.body.appendChild(w); document.addEventListener('keydown', tecla); window.addEventListener('hashchange', fecha);
+  w.onclick = (e) => { if (e.target === w) fecha(); }; w.querySelector('[data-x]').onclick = fecha;
+  await buscaSino(true); if (!w.isConnected) return;
+  const its = (S.sino && S._sinoDe === S.me.id && S.sino.itens) || [];
+  const rotas = menu().map((x) => x[0]);
+  const lin = (n, i) => { const vai = n.rota && rotas.includes(n.rota);
+    return `<${vai ? 'button type="button"' : 'div'} class="sino-i${n.nova ? ' nova' : ''}${n.alerta ? ' al' : ''}" ${vai ? `data-n="${i}"` : ''}><span class="si">${ic(n.ico || 'bell', 18)}</span><span class="st"><b>${esc(n.t)}</b>${n.d ? `<span>${msgHTML(n.d)}</span>` : ''}<small>${quandoSino(n.em)}</small></span></${vai ? 'button' : 'div'}>`; };
+  const idx = its.map((n, i) => [n, i]), nov = idx.filter(([n]) => n.nova), ant = idx.filter(([n]) => !n.nova);
+  w.querySelector('.sino-l').innerHTML = its.length ? (nov.length ? `<div class="sino-g">Novas</div>${nov.map(([n, i]) => lin(n, i)).join('')}` : '') + (ant.length ? `<div class="sino-g">Anteriores</div>${ant.map(([n, i]) => lin(n, i)).join('')}` : '')
+    : '<p class="vazio">Nenhuma notificação por enquanto.</p>';
+  w.querySelectorAll('[data-n]').forEach((b) => (b.onclick = () => { const n = its[+b.dataset.n]; fecha();
+    if (n.mes) { S.mes = n.mes; try { localStorage.setItem('mes', n.mes); } catch (e) {} }
+    if (n.per && n.rota === 'contas') S._cpf = { u: '', per: n.per, cat: '', busca: '', aba: 'abertos', mais: 0 };
+    if (n.per && n.rota === 'receber') S._rf = { u: '', per: n.per, vend: '', busca: '', aba: 'abertos', mais: 0 };
+    if (location.hash === '#/' + n.rota) render(); else location.hash = '#/' + n.rota; }));
+  if (nov.length) { try { await q(sb.rpc('marcar_notificacoes_vistas')); if (S.sino) S.sino.novas = 0; pintaSino(); } catch (e) { console.warn('sininho', e); } }
+}
+setInterval(() => { if (!document.hidden) buscaSino(); }, 300000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) buscaSino(); });
+
 async function boot() {
   const { data } = await sb.auth.getSession(); S.session = data.session;
   if (S.session) await carregarMe();
