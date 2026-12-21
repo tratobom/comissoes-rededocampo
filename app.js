@@ -52,6 +52,7 @@ const I = {
   print: '<path d="M6 9V3h12v6"/><rect x="3" y="9" width="18" height="8" rx="2"/><path d="M6 14h12v7H6z"/>', info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/>',
   check: '<path d="M5 12.5l4.5 4.5L19 7"/>', edit: '<path d="M4 20h4L19 9l-4-4L4 16v4z"/>', clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>', user: '<circle cx="12" cy="8" r="4"/><path d="M4 21c.8-4 4-6 8-6s7.2 2 8 6"/>',
   eye: '<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>', cal: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>',
+  box: '<path d="M3 8l9-5 9 5v8l-9 5-9-5V8z"/><path d="M3 8l9 5 9-5M12 13v8"/>',
   bell: '<path d="M6 16V11a6 6 0 0112 0v5l2 2H4l2-2z"/><path d="M10 20a2 2 0 004 0"/>', down: '<path d="m6 9 6 6 6-6"/>', pin: '<path d="M9 3h6l-1 6 4 4H6l4-4-1-6z"/><path d="M12 13v8"/>',
   more: '<circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/>', back: '<path d="M15 6l-6 6 6 6"/>',
 };
@@ -276,19 +277,167 @@ ${muito ? `<br><b>Atenção: muitos títulos sumiram (${sim.pagos} de ${sim.aber
     } catch (e) { res.innerHTML = `<div class="aviso laranja" style="margin:0">${ic('info')}<div>${esc(e.message || String(e))}</div></div>`; } };
   document.getElementById('cpi-u').onchange = go; document.getElementById('cpi-arq').onchange = go;
 }
+/* ---------------- Estoque e projeção de compras (relatório "giro" do Órix, uma loja por arquivo) ----------------
+   Levantamento do que falta para durar N meses, somando as lojas. Precisa = venda por dia × dias − estoque (negativo conta como zero)
+   − o que já foi pedido (à receber) + o que falta entregar (à faturar). Menos de meia unidade não entra. */
+const ES_MESES = [1, 2, 3, 4, 6, 12]; const esDias = (m) => (m === 12 ? 365 : m * 30);
+const ES_VER = [['comprar', 'Precisa comprar'], ['acabando', 'Acaba em até 15 dias'], ['falta', 'Zerados'], ['negativo', 'Estoque negativo'], ['todos', 'Todos os produtos']];
+const ES_POR = [['fabricante', 'Fabricante'], ['grupo', 'Grupo'], ['lista', 'Lista única']];
+const nq = (v, c = 0) => Number(v || 0).toLocaleString('pt-BR', { maximumFractionDigits: c });
+
+function giroDoArquivo(linhas) {
+  const ih = linhas.findIndex((r) => { const v = Object.values(r).map((x) => String(x).trim()); return v.includes('Tempo Giro (dias)') && v.includes('Em Estoque') && v.includes('Vendido'); });
+  if (ih < 0) throw new Error('Este arquivo não parece o relatório de giro do Órix (não achei as colunas Vendido, Tempo Giro e Em Estoque).');
+  const H = {}; Object.entries(linhas[ih]).forEach(([c, n]) => { const k = String(n).trim(); if (!(k in H)) H[k] = c; });
+  const g = (r, n) => (H[n] ? r[H[n]] : undefined), num = (r, n) => { const v = Number(g(r, n)); return isFinite(v) ? v : 0; }, nomeDe = (v) => String(v || '').trim().replace(/-\d+$/, '').trim() || null;
+  const itens = [], cont = {};
+  for (const r of linhas.slice(ih + 1)) { const codigo = String(g(r, 'Código') || '').trim(), nome = String(g(r, 'Descrição') || '').trim(); if (!codigo || !nome) continue;
+    const d = Math.round(num(r, 'Giro') * num(r, 'Tempo Giro (dias)')); if (d > 0) cont[d] = (cont[d] || 0) + 1; // giro × tempo de giro = dias do período
+    itens.push({ codigo, nome, un: String(g(r, 'Unid.') || '').trim() || null, grupo: nomeDe(g(r, 'Grupo')), fabricante: nomeDe(g(r, 'Fabricante')), cod_fabrica: String(g(r, 'Nº Fábrica') || '').trim() || null,
+      estoque: num(r, 'Em Estoque'), a_receber: num(r, 'à Receber'), a_faturar: num(r, 'à Faturar'), vendido: num(r, 'Vendido') }); }
+  const dias = +(Object.entries(cont).sort((a, b) => b[1] - a[1])[0] || [0])[0];
+  if (!itens.length) throw new Error('Não encontrei produtos neste arquivo.');
+  if (!dias) throw new Error('Não consegui descobrir o período de vendas deste relatório (coluna Tempo Giro vazia).');
+  if (dias > 800) { const ano = Math.round(new Date().getFullYear() - dias / 365.2425);
+    throw new Error(`O período deste relatório está errado: as vendas cobrem ${dias.toLocaleString('pt-BR')} dias${ano < 1990 ? ` (a data inicial saiu com o ano ${String(Math.max(0, ano)).padStart(4, '0')})` : ''}. Tire de novo no Órix, conferindo a data inicial com 4 números no ano.`); }
+  if (dias < 14) throw new Error(`O período deste relatório é muito curto (${dias + 1} dias) para fazer uma média. Use 4 meses ou 1 ano.`);
+  return { itens, dias: dias + 1 };
+}
+
+// junta as lojas e calcula a projeção de cada produto
+function projetaEstoque(linhas, { u, base, meses, unidades }) {
+  const M = new Map(), alvo = esDias(meses);
+  linhas.forEach((l) => { if (!M.has(l.codigo)) M.set(l.codigo, { cod: l.codigo, nome: l.nome, un: l.un || '', grupo: l.grupo || 'SEM GRUPO', fabricante: l.fabricante || 'SEM FABRICANTE', cf: l.cod_fabrica || '', L: {} });
+    const v = base === 'rec' ? l.vendido_rec : l.vendido_ano, d = base === 'rec' ? l.dias_rec : l.dias_ano; const est = Number(l.estoque);
+    const dia = v != null && d ? Math.max(0, Number(v)) / d : 0;
+    M.get(l.codigo).L[l.unidade] = { est, rec: Number(l.a_receber || 0), fat: Number(l.a_faturar || 0), disp: Math.max(0, est) + Number(l.a_receber || 0) - Number(l.a_faturar || 0), vend: Number(v || 0), dia, pos: l.posicao_em }; });
+  const us = u ? [u] : unidades;
+  return [...M.values()].filter((p) => us.some((x) => p.L[x])).map((p) => { const ls = us.map((x) => p.L[x]).filter(Boolean); const s = (k) => ls.reduce((a, l) => a + l[k], 0);
+    p.est = s('est'); p.fisico = ls.reduce((a, l) => a + Math.max(0, l.est), 0); p.disp = Math.max(0, s('disp')); p.rec = s('rec'); p.fat = s('fat'); p.vend = s('vend'); p.dia = s('dia'); p.precisa = p.dia * alvo;
+    const f = p.precisa - s('disp'); p.comprar = f >= 0.5 ? Math.ceil(f - 1e-6) : 0; p.dura = p.dia > 0 ? p.disp / p.dia : null; p.neg = ls.some((l) => l.est < 0);
+    const pos = ls.map((l) => l.pos).sort()[0]; p.acaba = p.dura != null && p.dura < 730 ? new Date(Date.parse(pos) + p.dura * 86400000).toLocaleDateString('sv-SE') : null;
+    p.transf = null; if (!u) us.forEach((a) => us.forEach((b) => { const A = p.L[a], B = p.L[b]; if (a === b || !B) return; const fa = (A ? A.dia * alvo - A.disp : 0), sb2 = B.disp - B.dia * alvo; const n = Math.floor(Math.min(Math.ceil(fa - 1e-6), sb2)); if (fa >= 0.5 && n >= 1) p.transf = { de: b, para: a, n }; }));
+    return p; });
+}
+const esFiltro = { comprar: (p) => p.comprar > 0, acabando: (p) => p.dura != null && p.dia * 30 >= 1 && p.dura <= 15, falta: (p) => p.fisico <= 0, negativo: (p) => p.neg, todos: () => true };
+
+async function vEstoque() {
+  await D.unidades();
+  const F = S._es || (S._es = { u: '', meses: 4, base: 'ano', ver: 'comprar', por: 'fabricante', grupo: '', fab: '', busca: '', mais: 0, fora: new Set(), ab: new Set() });
+  const [linhas, imps] = await Promise.all([
+    lerTudo(() => sb.from('estoque_itens').select('unidade,codigo,nome,un,grupo,fabricante,cod_fabrica,estoque,a_receber,a_faturar,vendido_ano,dias_ano,vendido_rec,dias_rec,posicao_em').eq('ativo', true).order('codigo').order('unidade')),
+    q(sb.from('estoque_importacoes').select('unidade,em,base,dias,produtos,grupos').order('em', { ascending: false }).limit(200))]);
+  const pode = podeEditarRc(), us = S.unidades.map((u) => u.id);
+  const temAno = linhas.some((l) => l.dias_ano), temRec = linhas.some((l) => l.dias_rec); if (F.base === 'ano' && !temAno && temRec) F.base = 'rec'; if (F.base === 'rec' && !temRec) F.base = 'ano';
+  const campoD = F.base === 'rec' ? 'dias_rec' : 'dias_ano';
+  const todos = projetaEstoque(linhas, { u: F.u, base: F.base, meses: F.meses, unidades: us });
+  const ord = (a) => [...new Set(a)].sort((x, y) => x.localeCompare(y)); const grupos = ord(todos.map((p) => p.grupo)), fabs = ord(todos.filter((p) => !F.grupo || p.grupo === F.grupo).map((p) => p.fabricante));
+  if (F.grupo && !grupos.includes(F.grupo)) F.grupo = ''; if (F.fab && !fabs.includes(F.fab)) F.fab = '';
+  const b = F.busca.trim().toLowerCase().split(/\s+/).filter(Boolean);
+  const escopo = todos.filter((p) => (!F.grupo || p.grupo === F.grupo) && (!F.fab || p.fabricante === F.fab) && b.every((t) => (p.nome + ' ' + p.cod + ' ' + p.cf).toLowerCase().includes(t)));
+  const lista = escopo.filter(esFiltro[F.ver]).sort((x, y) => x.nome.localeCompare(y.nome));
+  // grupo importado em uma loja só: a soma fica incompleta
+  const furo = F.u ? [] : us.map((x) => [x, grupos.filter((g) => !linhas.some((l) => l.unidade === x && l.grupo === g && l[campoD]))]).filter(([, g]) => g.length);
+  const secoes = F.por === 'lista' ? [['', lista]] : ord(lista.map((p) => p[F.por])).map((k) => [k, lista.filter((p) => p[F.por] === k)]);
+  const duraTxt = (p) => (p.fisico <= 0 ? '<span class="chip al">sem estoque</span>' : p.dura == null ? '<span style="color:var(--suave)">sem venda</span>' : p.dura >= 730 ? 'mais de 2 anos'
+    : `<b class="${p.dura <= 15 ? 'es-al' : ''}">${dataBR(p.acaba).slice(0, p.acaba.slice(0, 4) === hojeISO().slice(0, 4) ? 5 : 10)}</b><small>${p.dura < 1 ? 'acabando agora' : `dura ${nq(p.dura)} dia${Math.round(p.dura) === 1 ? '' : 's'}`}</small>`);
+  const colU = F.u ? [] : S.unidades; const nEst = (l) => (l ? `<span class="${l.est < 0 ? 'es-al' : ''}">${nq(l.est, 2)}</span>` : '—');
+  const linha = (p) => `<tr class="${F.fora.has(p.cod) ? 'es-fora' : ''}"><td><input type="checkbox" class="check" data-es-s="${esc(p.cod)}" ${F.fora.has(p.cod) ? '' : 'checked'} aria-label="Incluir ${esc(p.nome)} no Excel"></td>
+<td class="es-n"><b>${esc(p.nome)}</b><small>${esc(p.cod)} · ${esc(p.un)}${F.por === 'fabricante' ? '' : ' · ' + esc(tituloCase(p.fabricante))}${F.por === 'grupo' ? '' : ' · ' + esc(tituloCase(p.grupo))}</small>${p.transf && p.transf.n ? `<small class="es-tr">Dá para transferir ${nq(p.transf.n)} de ${curtoUnid(p.transf.de)} para ${curtoUnid(p.transf.para)}</small>` : ''}<small class="es-m">Tem ${nq(p.est, 2)} · vende ${nq(p.dia * 30, 1)} por mês</small>${p.rec ? `<small>${nq(p.rec)} já pedido${p.rec > 1 ? 's' : ''}, a receber</small>` : ''}${p.fat ? `<small class="es-tr">${nq(p.fat)} já vendido${p.fat > 1 ? 's' : ''}, a entregar</small>` : ''}</td>
+${colU.map((u) => `<td class="r es-l">${nEst(p.L[u.id])}</td>`).join('')}<td class="r es-l">${nq(p.est, 2)}</td><td class="r es-l">${nq(p.dia * 30, 1)}</td><td class="es-d">${duraTxt(p)}</td><td class="r"><b class="es-c">${p.comprar ? nq(p.comprar) : '—'}</b></td></tr>`;
+  const LIM = 150 + F.mais * 150;
+  const tabela = (ps) => `<div class="tab-wrap"><table class="es-t"><thead><tr><th></th><th>Produto</th>${colU.map((u) => `<th class="r es-l">${curtoUnid(u.id)}</th>`).join('')}<th class="r es-l">${F.u ? 'Estoque' : 'Total'}</th><th class="r es-l">Vende/mês</th><th>Acaba em</th><th class="r">Comprar</th></tr></thead><tbody>${ps.map(linha).join('')}</tbody></table></div>`;
+  const nC = (ps) => ps.filter((p) => p.comprar > 0).length; const abre = (k) => F.ab.has(F.por + k) || secoes.length === 1 || (b.length && lista.length <= 60);
+  const corpo = !lista.length ? '<div class="vazio">Nenhum produto com esse filtro.</div>' : F.por === 'lista' ? tabela(lista.slice(0, LIM)) + (lista.length > LIM ? `<div style="text-align:center;margin-top:14px"><button class="btn sec" id="es-mais">Mostrar mais (${lista.length - LIM})</button></div>` : '')
+    : secoes.map(([k, ps], i) => `<details class="es-sec" data-sec="${i}" ${abre(k) ? 'open' : ''}><summary><b>${esc(tituloCase(k))}</b><span>${ps.length} produto${ps.length > 1 ? 's' : ''}${F.ver !== 'comprar' ? ` · ${nC(ps)} para comprar` : ''}</span></summary><div>${abre(k) ? tabela(ps) : ''}</div></details>`).join('');
+  const K = (v, rot, cls) => { const n = escopo.filter(esFiltro[v]).length; return `<button class="rc-k ${cls}${F.ver === v ? ' on' : ''}" data-es-ver="${v}"><small>${rot}</small><b>${nq(n)}</b><span>produto${n === 1 ? '' : 's'}</span></button>`; };
+  const info = S.unidades.map((u) => { const i = imps.find((x) => x.unidade === u.id); return `<span><b>${curtoUnid(u.id)}:</b> ${i ? `estoque de ${new Date(i.em).toLocaleDateString('pt-BR')}, vendas de ${i.dias} dias` : 'ainda não importado'}</span>`; }).join(' · ');
+  const txM = F.meses === 12 ? '1 ano' : F.meses + (F.meses > 1 ? ' meses' : ' mês');
+  const chip = (at, v, l, on, dis) => `<button class="chip-btn ${on ? 'on' : ''}" ${at}="${v}" ${dis ? 'disabled title="Importe um relatório de giro com esse período"' : ''}>${l}</button>`;
+  shell('estoque', `${topo('Estoque e projeção', 'O que falta para o estoque durar o tempo que você escolher', `${pode ? `<button class="btn" id="est-imp">${ic('plus', 18)} Importar relatório</button>` : ''}`, false)}
+<div id="est-box"></div><div class="rc-upd">${ic('clock', 16)}<div>${info}</div></div>
+${!linhas.length ? `<div class="card vazio" style="padding:30px">${ic('box', 28)}<p><b>Nenhum estoque importado ainda.</b><br>Tire no Órix o relatório de <b>giro</b> de cada loja e clique em <b>Importar relatório</b>.</p></div>` : `
+${furo.length ? `<div class="aviso laranja" style="margin-bottom:14px">${ic('info')}<div><b>A soma das lojas está incompleta.</b> ${furo.map(([x, g]) => `Falta importar ${curtoUnid(x)}: ${g.length > 4 ? g.length + ' grupos' : esc(g.map(tituloCase).join(', '))}`).join('. ')}. A quantidade a comprar considera só o que foi importado.</div></div>` : ''}
+<div class="card pad es-filtros"><div><small>Loja</small>${chip('data-es-u', '', 'Lojas somadas', !F.u)}${S.unidades.map((u) => chip('data-es-u', u.id, curtoUnid(u.id), F.u === u.id)).join('')}</div>
+<div><small>Para durar</small>${ES_MESES.map((m) => chip('data-es-m', m, m === 12 ? '1 ano' : m + (m > 1 ? ' meses' : ' mês'), F.meses === m)).join('')}</div>
+<div><small>Média de venda</small>${chip('data-es-b', 'ano', 'Último ano', F.base === 'ano', !temAno)}${chip('data-es-b', 'rec', 'Últimos meses', F.base === 'rec', !temRec)}</div>
+<div class="hs-filtros"><label class="campo">Grupo<select class="inp" id="es-grupo"><option value="">Todos</option>${grupos.map((g) => `<option value="${esc(g)}" ${F.grupo === g ? 'selected' : ''}>${esc(tituloCase(g))}</option>`).join('')}</select></label>
+<label class="campo">Fabricante<select class="inp" id="es-fab"><option value="">Todos</option>${fabs.map((g) => `<option value="${esc(g)}" ${F.fab === g ? 'selected' : ''}>${esc(tituloCase(g))}</option>`).join('')}</select></label>
+<label class="campo">Procurar produto<input class="inp" id="es-busca" placeholder="Nome ou código" value="${esc(F.busca)}"></label></div></div>
+<div class="rc-ks">${K('comprar', 'Precisa comprar', 'hj')}${K('acabando', 'Acaba em até 15 dias', 'al')}${K('falta', 'Zerados', 'al')}${K('negativo', 'Estoque negativo', '')}${K('todos', 'Todos', '')}</div>
+${F.meses >= 6 ? `<div class="aviso" style="margin-bottom:14px">${ic('info')}<div>Para períodos longos, confira a <b>validade</b> de medicamentos, vacinas e rações antes de comprar.</div></div>` : ''}
+${F.ver === 'negativo' ? `<div class="aviso" style="margin-bottom:14px">${ic('info')}<div>Estoque negativo é erro de cadastro ou de entrada no Órix. Na projeção, ele conta como <b>zero</b>.</div></div>` : ''}
+<div class="card pad"><div class="es-cab"><div><h2 style="font-size:22px">${esc(ES_VER.find((v) => v[0] === F.ver)[1])} · ${txM}</h2><small id="es-sel"></small></div>
+<div class="es-xl"><label class="campo">Excel<select class="inp" id="es-abas"><option value="">Lista única</option><option value="fabricante">Uma aba por fabricante</option><option value="grupo">Uma aba por grupo</option></select></label><button class="btn" id="es-xls">${ic('print', 18)} Baixar Excel</button></div></div>
+<div class="es-por"><small>Separar por</small>${ES_POR.map(([k, l]) => chip('data-es-por', k, l, F.por === k)).join('')}</div>${corpo}</div>`}`);
+  const ir = (m) => { Object.assign(F, { mais: 0 }, m); render(); };
+  const im = document.getElementById('est-imp'); if (im) im.onclick = () => abrirImportEstoque();
+  if (!linhas.length) return;
+  const liga = (a, f) => $app.querySelectorAll(`[${a}]`).forEach((x) => (x.onclick = () => f(x.getAttribute(a))));
+  liga('data-es-u', (v) => ir({ u: v })); liga('data-es-m', (v) => ir({ meses: +v })); liga('data-es-b', (v) => ir({ base: v })); liga('data-es-ver', (v) => ir({ ver: v })); liga('data-es-por', (v) => ir({ por: v }));
+  const val = (id, k) => { const e = document.getElementById(id); e.onchange = () => ir(k === 'grupo' ? { grupo: e.value, fab: '' } : { [k]: e.value }); }; val('es-grupo', 'grupo'); val('es-fab', 'fab');
+  const bu = document.getElementById('es-busca'); let tm; bu.oninput = () => { clearTimeout(tm); tm = setTimeout(() => { S._esFoco = 1; ir({ busca: bu.value }); }, 400); };
+  if (S._esFoco) { S._esFoco = 0; bu.focus(); bu.setSelectionRange(bu.value.length, bu.value.length); }
+  const mm = document.getElementById('es-mais'); if (mm) mm.onclick = () => ir({ mais: F.mais + 1 });
+  const escolhidos = () => lista.filter((p) => !F.fora.has(p.cod));
+  const conta = () => { const n = escolhidos().length, t = lista.length - n; document.getElementById('es-sel').innerHTML = `${nq(n)} produto${n === 1 ? '' : 's'} no Excel${t ? ` · ${t} desmarcado${t > 1 ? 's' : ''} <button class="lnk" data-es-volta>marcar todos</button>` : '. Desmarque o que não quiser levar.'}`;
+    const v = $app.querySelector('[data-es-volta]'); if (v) v.onclick = () => { lista.forEach((p) => F.fora.delete(p.cod)); render(); }; document.getElementById('es-xls').disabled = !n; };
+  const ligaSel = (el) => el.querySelectorAll('[data-es-s]').forEach((c) => (c.onchange = () => { c.checked ? F.fora.delete(c.dataset.esS) : F.fora.add(c.dataset.esS); c.closest('tr').classList.toggle('es-fora', !c.checked); conta(); }));
+  ligaSel($app); conta();
+  $app.querySelectorAll('.es-sec').forEach((d) => (d.ontoggle = () => { const [k, ps] = secoes[+d.dataset.sec]; d.open ? F.ab.add(F.por + k) : F.ab.delete(F.por + k); const c = d.lastElementChild; if (d.open && !c.innerHTML) { c.innerHTML = tabela(ps); ligaSel(c); } }));
+  document.getElementById('es-xls').onclick = async (ev) => { const bt = ev.currentTarget; bt.disabled = true; try {
+    await carregaScript('https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js'); const wb = excelEstoque(window.XLSX, escolhidos(), { F, unidades: colU, por: document.getElementById('es-abas').value, txM });
+    window.XLSX.writeFile(wb, `estoque-${F.ver}-${txM.replace(' ', '-')}${F.u ? '-' + F.u : ''}-${hojeISO()}.xlsx`); } catch (e) { erro(e); } bt.disabled = false; };
+}
+
+function excelEstoque(X, ps, { F, unidades, por, txM }) {
+  const wb = X.utils.book_new(), r2 = (v) => Math.round(v * 100) / 100;
+  const cab = ['Código', 'Produto', 'Un.', 'Grupo', 'Fabricante', 'Nº fábrica', ...unidades.map((u) => 'Estoque ' + curtoUnid(u.id)), unidades.length ? 'Estoque total' : 'Estoque', 'A receber', 'A entregar', 'Vendido no período', 'Vende por mês', 'Dura (dias)', 'Acaba em', `Precisa para ${txM}`, 'Comprar', ...(unidades.length ? ['Transferir antes'] : []), 'Quantidade a pedir'];
+  const lin = (p) => [p.cod, p.nome, p.un, p.grupo, p.fabricante, p.cf, ...unidades.map((u) => (p.L[u.id] ? p.L[u.id].est : 0)), p.est, p.rec, p.fat, r2(p.vend), r2(p.dia * 30), p.dura == null ? '' : Math.round(p.dura), p.fisico <= 0 ? 'sem estoque' : p.acaba ? dataBR(p.acaba) : '', r2(p.precisa), p.comprar,
+    ...(unidades.length ? [p.transf ? `${p.transf.n} de ${curtoUnid(p.transf.de)} para ${curtoUnid(p.transf.para)}` : ''] : []), ''];
+  const usados = new Set(); const aba = (nome, l) => { const ws = X.utils.aoa_to_sheet([cab, ...l.map(lin)]); ws['!cols'] = cab.map((c, i) => ({ wch: i === 1 ? 44 : i === 3 || i === 4 ? 24 : i === 5 ? 15 : c === 'Transferir antes' ? 32 : Math.max(9, c.length + 1) }));
+    ws['!autofilter'] = { ref: X.utils.encode_range({ s: { r: 0, c: 0 }, e: { r: l.length, c: cab.length - 1 } }) };
+    let n = nome.replace(/[\\/?*[\]:]/g, ' ').trim().slice(0, 31) || 'Produtos'; for (let k = 2; usados.has(n.toLowerCase()); k++) n = n.slice(0, 27) + ' ' + k; usados.add(n.toLowerCase()); X.utils.book_append_sheet(wb, ws, n); };
+  if (!por) aba('Estoque', ps); else [...new Set(ps.map((p) => p[por]))].sort((a, b) => a.localeCompare(b)).forEach((k) => aba(tituloCase(k), ps.filter((p) => p[por] === k)));
+  return wb;
+}
+
+function abrirImportEstoque() {
+  const box = document.getElementById('est-box'); if (!box) return;
+  box.innerHTML = `<div class="card pad" style="margin-bottom:14px;display:flex;flex-direction:column;gap:12px;border:2px solid var(--g700)"><h2 style="font-size:22px">Importar estoque</h2>
+<small style="color:var(--suave)">Relatório de <b>giro</b> do Órix, de <b>uma loja</b>. Pode ser com todos os grupos ou um grupo por vez: só os grupos do arquivo são atualizados. Com 1 ano de vendas, vira a média do <b>último ano</b>; com 4 meses, a média dos <b>últimos meses</b>.</small>
+<div class="hs-filtros"><label class="campo">Arquivo (.xlsx)<input class="inp" type="file" id="esi-arq" accept=".xlsx" style="padding-top:10px"></label>
+<label class="campo">De qual loja é este relatório?<select class="inp" id="esi-u"><option value="">Escolha…</option>${S.unidades.map((u) => `<option value="${u.id}">${esc(u.nome)}</option>`).join('')}</select></label></div>
+<div id="esi-res"></div><div class="acoes"><button class="btn sec" id="esi-x">Cancelar</button></div></div>`;
+  const res = document.getElementById('esi-res'), sel = document.getElementById('esi-u'), arq = document.getElementById('esi-arq'); document.getElementById('esi-x').onclick = () => (box.innerHTML = '');
+  const pelaNome = (n) => { const l = /filial|pouso|\bpa\b/i.test(n) ? 'pa' : /matriz|itanhandu|\bita\b/i.test(n) ? 'ita' : ''; return S.unidades.some((u) => u.id === l) ? l : ''; };
+  let vez = 0;
+  const go = async () => { const f = arq.files[0], u = sel.value, minha = ++vez; if (!f || !u) { res.innerHTML = ''; return; }
+    res.innerHTML = '<p style="color:var(--suave)">Lendo o arquivo…</p>';
+    try { const R = giroDoArquivo(await lerXlsx(f)); const sim = await q(sb.rpc('importar_giro', { p_unidade: u, p_arquivo: f.name, p_dias: R.dias, p_itens: R.itens, p_simular: true })); if (minha !== vez) return;
+      const trocada = pelaNome(f.name) && pelaNome(f.name) !== u, igual = sim.iguais_outra_loja > 20 && sim.iguais_outra_loja > sim.produtos * 0.5;
+      res.innerHTML = `<div class="aviso ${trocada || igual ? 'laranja' : ''}" style="margin:0">${ic('info')}<div><b>${curtoUnid(u)}: ${nq(sim.produtos)} produtos · vendas de ${R.dias} dias</b> (média ${sim.base === 'ano' ? 'do último ano' : 'dos últimos meses'})<br>
+Grupos: ${esc(sim.grupos.map(tituloCase).join(', '))}<br>${nq(sim.novos)} novos${sim.saem ? ` · ${nq(sim.saem)} ${sim.base === 'ano' ? 'saem da lista' : 'sem venda no período'}` : ''}
+${trocada ? '<br><b>Atenção: pelo nome, o arquivo parece ser da outra loja. Confira antes de gravar.</b>' : igual ? '<br><b>Atenção: este arquivo é quase igual ao da outra loja. Confira antes de gravar.</b>' : ''}</div></div>
+<div class="acoes" style="margin-top:10px"><button class="btn" id="esi-ok">${ic('check', 18)} Gravar importação</button></div>`;
+      const ok = document.getElementById('esi-ok'); ok.onclick = async () => { ok.disabled = true;
+        try { await q(sb.rpc('importar_giro', { p_unidade: u, p_arquivo: f.name, p_dias: R.dias, p_itens: R.itens, p_simular: false })); toast(`Estoque de ${curtoUnid(u)} importado.`, 4000); render(); } catch (e) { erro(e); ok.disabled = false; } };
+    } catch (e) { if (minha === vez) res.innerHTML = `<div class="aviso laranja" style="margin:0">${ic('info')}<div>${esc(e.message || String(e))}</div></div>`; } };
+  arq.onchange = () => { const l = arq.files[0] && pelaNome(arq.files[0].name); if (l) sel.value = l; go(); }; sel.onchange = go;
+}
 function param(n) { const m = location.hash.match(new RegExp('[?&]' + n + '=([^&]+)')); return m ? decodeURIComponent(m[1]) : null; }
 
 /* ---------------- estrutura ---------------- */
 function menu() {
   const me = S.me; const it = [];
-  if (me.is_admin) it.push(['painel', 'home', 'Painel', 'Painel'], ['lancar', 'plus', 'Lançar comissões', 'Lançar'], ['fechamento', 'chart', 'Relatórios e fechamento', 'Fechamento'], ['metas', 'cal', 'Metas do ano', 'Metas'], ['tabela', 'coin', 'Tabela de comissão', 'Tabela'], ['geral', 'shop', 'Comissão geral', 'Geral'], ['pagar', 'coin', 'Comissões a pagar', 'A pagar'], ['importar', 'plus', 'Importação Órix', 'Importar'], ['faturamento', 'trend', 'Faturamento', 'Faturamento'], ['liquidado', 'check', 'Liquidado', 'Liquidado'], ['formas', 'coin', 'Formas de pagamento', 'Formas'], ['receber', 'cal', 'Contas a receber', 'Receber'], ['contas', 'coin', 'Contas a pagar', 'Pagar contas'], ['pessoas', 'users', 'Pessoas e permissões', 'Pessoas'], ['avisos', 'bell', 'Avisos', 'Avisos'], ['historico', 'clock', 'Histórico do sistema', 'Histórico'], ['backup', 'lock', 'Backup dos dados', 'Backup']);
-  else if (me.is_financeiro) it.push(['pagar', 'coin', 'Comissões a pagar', 'A pagar'], ['receber', 'cal', 'Contas a receber', 'Receber'], ['contas', 'coin', 'Contas a pagar', 'Pagar contas']);
+  if (me.is_admin) it.push(['painel', 'home', 'Painel', 'Painel'], ['lancar', 'plus', 'Lançar comissões', 'Lançar'], ['fechamento', 'chart', 'Relatórios e fechamento', 'Fechamento'], ['metas', 'cal', 'Metas do ano', 'Metas'], ['tabela', 'coin', 'Tabela de comissão', 'Tabela'], ['geral', 'shop', 'Comissão geral', 'Geral'], ['pagar', 'coin', 'Comissões a pagar', 'A pagar'], ['importar', 'plus', 'Importação Órix', 'Importar'], ['faturamento', 'trend', 'Faturamento', 'Faturamento'], ['liquidado', 'check', 'Liquidado', 'Liquidado'], ['formas', 'coin', 'Formas de pagamento', 'Formas'], ['receber', 'cal', 'Contas a receber', 'Receber'], ['contas', 'coin', 'Contas a pagar', 'Pagar contas'], ['estoque', 'box', 'Estoque e projeção', 'Estoque'], ['pessoas', 'users', 'Pessoas e permissões', 'Pessoas'], ['avisos', 'bell', 'Avisos', 'Avisos'], ['historico', 'clock', 'Histórico do sistema', 'Histórico'], ['backup', 'lock', 'Backup dos dados', 'Backup']);
+  else if (me.is_financeiro) it.push(['pagar', 'coin', 'Comissões a pagar', 'A pagar'], ['receber', 'cal', 'Contas a receber', 'Receber'], ['contas', 'coin', 'Contas a pagar', 'Pagar contas'], ['estoque', 'box', 'Estoque e projeção', 'Estoque']);
   if (!me.is_admin && (me.is_vendedor || Number(me.pct_geral) > 0)) it.push(['meu', 'home', 'Meu painel', 'Início']);
   return me.soLeitura ? it.filter((x) => x[0] !== 'importar') : it; // somente leitura não importa
 }
 /* Áreas do sistema: cada tela pertence a uma. Área nova = uma linha em GRUPOS + as telas em GRUPO_DA. */
-const GRUPOS = [['com', 'coin', 'Comissões'], ['ven', 'trend', 'Vendas'], ['fin', 'cal', 'Financeiro'], ['adm', 'users', 'Administração']];
-const GRUPO_DA = { painel: 'com', lancar: 'com', fechamento: 'com', metas: 'com', tabela: 'com', geral: 'com', pagar: 'com', meu: 'com', vendas: 'ven', importar: 'ven', faturamento: 'ven', liquidado: 'ven', formas: 'ven', receber: 'fin', contas: 'fin', pessoas: 'adm', avisos: 'adm', historico: 'adm', backup: 'adm' };
+const GRUPOS = [['com', 'coin', 'Comissões'], ['ven', 'trend', 'Vendas'], ['fin', 'cal', 'Financeiro'], ['est', 'box', 'Estoque'], ['adm', 'users', 'Administração']];
+const GRUPO_DA = { painel: 'com', lancar: 'com', fechamento: 'com', metas: 'com', tabela: 'com', geral: 'com', pagar: 'com', meu: 'com', vendas: 'ven', importar: 'ven', faturamento: 'ven', liquidado: 'ven', formas: 'ven', receber: 'fin', contas: 'fin', estoque: 'est', pessoas: 'adm', avisos: 'adm', historico: 'adm', backup: 'adm' };
 const gruposMenu = (it) => GRUPOS.map(([id, i, l]) => ({ id, i, l, itens: it.filter((x) => (GRUPO_DA[x[0]] || 'com') === id) })).filter((g) => g.itens.length);
 function gruposAbertos() { try { return new Set(JSON.parse(localStorage.getItem('menu-aberto') || '[]')); } catch (e) { return new Set(); } }
 function salvaAbertos(s) { try { localStorage.setItem('menu-aberto', JSON.stringify([...s])); } catch (e) {} }
@@ -299,7 +448,7 @@ function abreLista(titulo, itens) {
   w.onclick = (ev) => { if (ev.target === w || ev.target.closest('[data-x]') || ev.target.closest('a')) fecha(); };
 }
 // somente leitura: trava tudo que grava; deixa navegar, filtrar, abrir detalhes, imprimir e baixar
-const LIVRE = '.mes-pick button, [role=tab], [data-vt], [data-vc], [data-vg], [data-itn], [data-excel], [data-copia], [data-lido], [data-rk], [data-aba], [data-sem], [data-ir], [data-aniv-x], [data-per], [data-u], [data-juros], [data-cp], [data-zap], [data-cpix], [data-forma], [data-dia], [id^=hs-], #rc-vend, #rc-busca, #rc-mais, #rc-xls, #cp-cat, #cp-busca, #cp-mais, #cp-xls, #fp-excel, #imprimir, #v-ok, #v-limpa, #v-u, #v-c, #v-g, #sel-ano, #bk-ok';
+const LIVRE = '.mes-pick button, [role=tab], [data-vt], [data-vc], [data-vg], [data-itn], [data-excel], [data-copia], [data-lido], [data-rk], [data-aba], [data-sem], [data-ir], [data-aniv-x], [data-per], [data-u], [data-juros], [data-cp], [data-zap], [data-cpix], [data-forma], [data-dia], [id^=hs-], [id^=es-], [data-es-u], [data-es-m], [data-es-b], [data-es-ver], [data-es-por], [data-es-s], [data-es-volta], #rc-vend, #rc-busca, #rc-mais, #rc-xls, #cp-cat, #cp-busca, #cp-mais, #cp-xls, #fp-excel, #imprimir, #v-ok, #v-limpa, #v-u, #v-c, #v-g, #sel-ano, #bk-ok';
 function travaLeitura() {
   const trava = () => $app.querySelectorAll('main button, main input, main select, main textarea').forEach((el) => {
     if (el.matches(LIVRE) || el.closest('.mes-pick, .filtro-box')) return; el.disabled = true; el.title = 'Somente leitura'; });
@@ -1709,7 +1858,7 @@ function vCompletar() {
 
 /* ---------------- roteador ---------------- */
 /* ---------------- Backup (só admin): baixa uma cópia de todos os dados ---------------- */
-const TABELAS_BACKUP = ['unidades', 'pessoas', 'meses', 'metas_loja', 'lancamentos', 'pagamentos', 'importacoes', 'vendas_notas', 'orix_vendedores', 'comissao_grupos', 'comissao_faixas', 'avisos', 'avisos_lidos', 'convites', 'envios', 'alteracoes'];
+const TABELAS_BACKUP = ['unidades', 'pessoas', 'meses', 'metas_loja', 'lancamentos', 'pagamentos', 'importacoes', 'vendas_notas', 'orix_vendedores', 'comissao_grupos', 'comissao_faixas', 'avisos', 'avisos_lidos', 'convites', 'envios', 'alteracoes', 'comissao_especial', 'vendas_pagto', 'receber_titulos', 'receber_importacoes', 'receber_baixas', 'clientes_contato', 'pagar_titulos', 'pagar_importacoes', 'pagar_baixas', 'fornecedores_pagto', 'estoque_itens', 'estoque_importacoes'];
 const ultimoBackup = () => { try { return localStorage.getItem('backup-em'); } catch (e) { return null; } };
 const diasDesde = (iso) => (iso ? Math.floor((Date.now() - Date.parse(iso)) / 86400000) : null);
 function avisoBackup() { // aviso no painel do admin quando faz mais de 7 dias (ou nunca)
@@ -1932,7 +2081,7 @@ ${vends.map((v) => `<div class="pv-l" data-tip="${esc(v.nome + ' · ' + SER.filt
 }
 const ROTAS_ESCRITA = new Set(['importar']);
 /* ---------------- Histórico: tudo o que foi feito no sistema, por quem e quando ---------------- */
-const AREAS_HIST = ['Pagamentos', 'Contas a receber', 'Contas a pagar', 'Lançamentos', 'Metas', 'Fechamento', 'Tabela de comissão', 'Importação', 'Pessoas', 'Avisos', 'E-mails', 'Acesso', 'Outros'];
+const AREAS_HIST = ['Pagamentos', 'Contas a receber', 'Contas a pagar', 'Estoque', 'Lançamentos', 'Metas', 'Fechamento', 'Tabela de comissão', 'Importação', 'Pessoas', 'Avisos', 'E-mails', 'Acesso', 'Outros'];
 const COR_AREA = { Pagamentos: 'ok', 'Lançamentos': 'sol', Metas: 'sol', Fechamento: 'al', 'Tabela de comissão': 'cinza', 'Importação': 'cinza', Pessoas: 'ok', Avisos: 'cinza', 'E-mails': 'cinza', Acesso: 'cinza', Outros: 'cinza' };
 const POR_PAG_HIST = 100;
 function filtroHist(qb, F) {
@@ -2179,7 +2328,7 @@ ${muito ? `<br><b>Atenção: muitos títulos sumiram (${sim.recebidos} de ${sim.
     } catch (e) { res.innerHTML = `<div class="aviso laranja" style="margin:0">${ic('info')}<div>${esc(e.message || String(e))}</div></div>`; } };
   document.getElementById('rci-u').onchange = go; document.getElementById('rci-arq').onchange = go;
 }
-const ROTAS = { historico: vHistorico, receber: vReceber, contas: vContasPagar, painel: vPainel, lancar: vLancar, fechamento: vFechamento, metas: vMetas, avisos: vAvisos, vendas: () => { location.hash = '#/faturamento'; }, faturamento: () => { S._vt = 'faturado'; return vVendas(); }, liquidado: () => { S._vt = 'liquidado'; return vVendas(); }, formas: () => vFormas(), importar: vImportar, tabela: vTabela, geral: vGeral, pagar: vPagar, pessoas: vPessoas, backup: vBackup, meu: () => vMeu(), ver: vVer };
+const ROTAS = { historico: vHistorico, receber: vReceber, contas: vContasPagar, estoque: vEstoque, painel: vPainel, lancar: vLancar, fechamento: vFechamento, metas: vMetas, avisos: vAvisos, vendas: () => { location.hash = '#/faturamento'; }, faturamento: () => { S._vt = 'faturado'; return vVendas(); }, liquidado: () => { S._vt = 'liquidado'; return vVendas(); }, formas: () => vFormas(), importar: vImportar, tabela: vTabela, geral: vGeral, pagar: vPagar, pessoas: vPessoas, backup: vBackup, meu: () => vMeu(), ver: vVer };
 async function render() {
   if (S.recuperando) return vLogin('recuperar');
   if (!S.session) return vLogin();
@@ -2250,6 +2399,7 @@ async function abreSino() {
     if (n.mes) { S.mes = n.mes; try { localStorage.setItem('mes', n.mes); } catch (e) {} }
     if (n.per && n.rota === 'contas') S._cpf = { u: '', per: n.per, cat: '', busca: '', aba: 'abertos', mais: 0 };
     if (n.per && n.rota === 'receber') S._rf = { u: '', per: n.per, vend: '', busca: '', aba: 'abertos', mais: 0 };
+    if (n.rota === 'estoque' && n.per) S._es = { u: '', meses: 4, base: 'ano', ver: n.per, por: 'fabricante', grupo: '', fab: '', busca: '', mais: 0, fora: new Set(), ab: new Set() };
     if (location.hash === '#/' + n.rota) render(); else location.hash = '#/' + n.rota; }));
   if (nov.length) { try { await q(sb.rpc('marcar_notificacoes_vistas')); if (S.sino) S.sino.novas = 0; pintaSino(); } catch (e) { console.warn('sininho', e); } }
 }

@@ -505,3 +505,28 @@ button.sino-i:hover{background:#F6F3EB}
 .sino-i .st b{font-size:15px}
 .sino-i .st small{color:var(--suave);font-size:12.5px}
 @media (max-width:860px){.sino-cx{left:8px;right:8px;top:calc(64px + env(safe-area-inset-top));width:auto;max-width:none;max-height:calc(100vh - 150px)}}
+/* ---------- Estoque ---------- */
+.es-filtros{display:flex;flex-direction:column;gap:12px;margin-bottom:14px}
+.es-filtros>div:not(.hs-filtros),.es-por{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.es-filtros small,.es-por small{color:var(--suave);font-weight:700;width:112px}
+.es-por{margin:12px 0}
+.es-cab{display:flex;flex-wrap:wrap;gap:12px;justify-content:space-between;align-items:flex-end}
+.es-cab small{color:var(--suave)}
+.es-xl{display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap}
+.es-sec{border:1px solid var(--linha);border-radius:14px;margin-top:10px;overflow:hidden}
+.es-sec summary{cursor:pointer;padding:13px 16px;display:flex;justify-content:space-between;gap:12px;align-items:center;list-style:none}
+.es-sec summary::-webkit-details-marker{display:none}
+.es-sec summary::before{content:'▸';color:var(--g700);margin-right:-4px}
+.es-sec[open] summary::before{content:'▾'}
+.es-sec summary b{flex:1;font-size:16px}
+.es-sec summary span{color:var(--suave);font-size:14px;text-align:right}
+.es-sec[open] summary{background:#F8F6F0;border-bottom:1px solid var(--linha)}
+.es-t td,.es-t th{padding:9px 10px}
+.es-t td small{display:block;color:var(--suave);font-size:12.5px}
+.es-t .es-n{white-space:normal;min-width:180px}
+.es-t .es-tr{color:var(--sol-fg);font-weight:600}
+.es-t .es-c{font-size:17px;color:var(--g700)}
+.es-al{color:var(--alerta-fg)}
+.es-fora td:not(:first-child){opacity:.4}
+.es-t td .es-m{display:none}
+@media (max-width:860px){.es-t .es-l{display:none}.es-t td .es-m{display:block}.es-t td,.es-t th{padding:9px 4px}.es-t td{font-size:14px}.es-t th{font-size:10.5px;letter-spacing:0}.es-t .es-n{min-width:0}.es-t td small{font-size:12px}.es-t .chip{font-size:12px;padding:3px 7px}.es-filtros small,.es-por small{width:100%}}
