@@ -529,4 +529,4 @@ button.sino-i:hover{background:#F6F3EB}
 .es-al{color:var(--alerta-fg)}
 .es-fora td:not(:first-child){opacity:.4}
 .es-t td .es-m{display:none}
-@media (max-width:860px){.es-t .es-l{display:none}.es-t td .es-m{display:block}.es-t td,.es-t th{padding:9px 4px}.es-t td{font-size:14px}.es-t th{font-size:10.5px;letter-spacing:0}.es-t .es-n{min-width:0}.es-t td small{font-size:12px}.es-t .chip{font-size:12px;padding:3px 7px}.es-filtros small,.es-por small{width:100%}}
+@media (max-width:860px){.es-t .es-l{display:none}.es-t td .es-m{display:block}.es-t td,.es-t th{padding:9px 4px}.es-t td{font-size:14px}.es-t th{font-size:10.5px;letter-spacing:0}.es-t .es-n{min-width:0}.es-t .es-d{white-space:normal;min-width:78px}.es-t td small{font-size:12px}.es-t .chip{font-size:12px;padding:3px 7px}.es-filtros small,.es-por small{width:100%}}

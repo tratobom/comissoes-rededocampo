@@ -281,7 +281,7 @@ ${muito ? `<br><b>Atenção: muitos títulos sumiram (${sim.pagos} de ${sim.aber
    Levantamento do que falta para durar N meses, somando as lojas. Precisa = venda por dia × dias − estoque (negativo conta como zero)
    − o que já foi pedido (à receber) + o que falta entregar (à faturar). Menos de meia unidade não entra. */
 const ES_MESES = [1, 2, 3, 4, 6, 12]; const esDias = (m) => (m === 12 ? 365 : m * 30);
-const ES_VER = [['comprar', 'Precisa comprar'], ['acabando', 'Acaba em até 15 dias'], ['falta', 'Zerados'], ['negativo', 'Estoque negativo'], ['todos', 'Todos os produtos']];
+const ES_VER = [['comprar', 'Precisa comprar'], ['acabando', 'Acaba em até 15 dias'], ['falta', 'Zerados'], ['negativo', 'Estoque negativo'], ['parado', 'Parados'], ['todos', 'Todos os produtos']];
 const ES_POR = [['fabricante', 'Fabricante'], ['grupo', 'Grupo'], ['lista', 'Lista única']];
 const nq = (v, c = 0) => Number(v || 0).toLocaleString('pt-BR', { maximumFractionDigits: c });
 
@@ -319,11 +319,12 @@ function projetaEstoque(linhas, { u, base, meses, unidades }) {
     p.transf = null; if (!u) us.forEach((a) => us.forEach((b) => { const A = p.L[a], B = p.L[b]; if (a === b || !B) return; const fa = (A ? A.dia * alvo - A.disp : 0), sb2 = B.disp - B.dia * alvo; const n = Math.floor(Math.min(Math.ceil(fa - 1e-6), sb2)); if (fa >= 0.5 && n >= 1) p.transf = { de: b, para: a, n }; }));
     return p; });
 }
-const esFiltro = { comprar: (p) => p.comprar > 0, acabando: (p) => p.dura != null && p.dia * 30 >= 1 && p.dura <= 15, falta: (p) => p.fisico <= 0, negativo: (p) => p.neg, todos: () => true };
+const esFiltro = { comprar: (p) => p.comprar > 0, acabando: (p) => p.dura != null && p.dia * 30 >= 1 && p.dura <= 15, falta: (p) => p.fisico <= 0, negativo: (p) => p.neg, parado: (p) => p.fisico > 0 && (p.dura == null || p.dura >= 365), todos: () => true };
 
-async function vEstoque() {
+// proj = false: consulta do estoque de hoje; proj = true: projeção de compras. Cada tela guarda os próprios filtros.
+async function vEstoque(proj) {
   await D.unidades();
-  const F = S._es || (S._es = { u: '', meses: 4, base: 'ano', ver: 'comprar', por: 'fabricante', grupo: '', fab: '', busca: '', mais: 0, fora: new Set(), ab: new Set() });
+  const ch = proj ? '_pj' : '_es'; const F = S[ch] || (S[ch] = { u: '', meses: 4, base: 'ano', ver: proj ? 'comprar' : 'todos', por: 'fabricante', grupo: '', fab: '', busca: '', mais: 0, fora: new Set(), ab: new Set() });
   const [linhas, imps] = await Promise.all([
     lerTudo(() => sb.from('estoque_itens').select('unidade,codigo,nome,un,grupo,fabricante,cod_fabrica,estoque,a_receber,a_faturar,vendido_ano,dias_ano,vendido_rec,dias_rec,posicao_em').eq('ativo', true).order('codigo').order('unidade')),
     q(sb.from('estoque_importacoes').select('unidade,em,base,dias,produtos,grupos').order('em', { ascending: false }).limit(200))]);
@@ -343,31 +344,32 @@ async function vEstoque() {
     : `<b class="${p.dura <= 15 ? 'es-al' : ''}">${dataBR(p.acaba).slice(0, p.acaba.slice(0, 4) === hojeISO().slice(0, 4) ? 5 : 10)}</b><small>${p.dura < 1 ? 'acabando agora' : `dura ${nq(p.dura)} dia${Math.round(p.dura) === 1 ? '' : 's'}`}</small>`);
   const colU = F.u ? [] : S.unidades; const nEst = (l) => (l ? `<span class="${l.est < 0 ? 'es-al' : ''}">${nq(l.est, 2)}</span>` : '—');
   const linha = (p) => `<tr class="${F.fora.has(p.cod) ? 'es-fora' : ''}"><td><input type="checkbox" class="check" data-es-s="${esc(p.cod)}" ${F.fora.has(p.cod) ? '' : 'checked'} aria-label="Incluir ${esc(p.nome)} no Excel"></td>
-<td class="es-n"><b>${esc(p.nome)}</b><small>${esc(p.cod)} · ${esc(p.un)}${F.por === 'fabricante' ? '' : ' · ' + esc(tituloCase(p.fabricante))}${F.por === 'grupo' ? '' : ' · ' + esc(tituloCase(p.grupo))}</small>${p.transf && p.transf.n ? `<small class="es-tr">Dá para transferir ${nq(p.transf.n)} de ${curtoUnid(p.transf.de)} para ${curtoUnid(p.transf.para)}</small>` : ''}<small class="es-m">Tem ${nq(p.est, 2)} · vende ${nq(p.dia * 30, 1)} por mês</small>${p.rec ? `<small>${nq(p.rec)} já pedido${p.rec > 1 ? 's' : ''}, a receber</small>` : ''}${p.fat ? `<small class="es-tr">${nq(p.fat)} já vendido${p.fat > 1 ? 's' : ''}, a entregar</small>` : ''}</td>
-${colU.map((u) => `<td class="r es-l">${nEst(p.L[u.id])}</td>`).join('')}<td class="r es-l">${nq(p.est, 2)}</td><td class="r es-l">${nq(p.dia * 30, 1)}</td><td class="es-d">${duraTxt(p)}</td><td class="r"><b class="es-c">${p.comprar ? nq(p.comprar) : '—'}</b></td></tr>`;
+<td class="es-n"><b>${esc(p.nome)}</b><small>${esc(p.cod)} · ${esc(p.un)}${F.por === 'fabricante' ? '' : ' · ' + esc(tituloCase(p.fabricante))}${F.por === 'grupo' ? '' : ' · ' + esc(tituloCase(p.grupo))}</small>${proj && p.transf && p.transf.n ? `<small class="es-tr">Dá para transferir ${nq(p.transf.n)} de ${curtoUnid(p.transf.de)} para ${curtoUnid(p.transf.para)}</small>` : ''}<small class="es-m">${proj ? `Tem ${nq(p.est, 2)} · ` : ''}vende ${nq(p.dia * 30, 1)} por mês</small>${p.rec ? `<small>${nq(p.rec)} já pedido${p.rec > 1 ? 's' : ''}, a receber</small>` : ''}${p.fat ? `<small class="es-tr">${nq(p.fat)} já vendido${p.fat > 1 ? 's' : ''}, a entregar</small>` : ''}</td>
+${colU.map((u) => `<td class="r es-l">${nEst(p.L[u.id])}</td>`).join('')}<td class="r ${proj ? 'es-l' : ''}">${proj ? nq(p.est, 2) : `<b class="es-c${p.est < 0 ? ' es-al' : ''}">${nq(p.est, 2)}</b>`}</td><td class="r es-l">${nq(p.dia * 30, 1)}</td><td class="es-d">${duraTxt(p)}</td>${proj ? `<td class="r"><b class="es-c">${p.comprar ? nq(p.comprar) : '—'}</b></td>` : ''}</tr>`;
   const LIM = 150 + F.mais * 150;
-  const tabela = (ps) => `<div class="tab-wrap"><table class="es-t"><thead><tr><th></th><th>Produto</th>${colU.map((u) => `<th class="r es-l">${curtoUnid(u.id)}</th>`).join('')}<th class="r es-l">${F.u ? 'Estoque' : 'Total'}</th><th class="r es-l">Vende/mês</th><th>Acaba em</th><th class="r">Comprar</th></tr></thead><tbody>${ps.map(linha).join('')}</tbody></table></div>`;
+  const tabela = (ps) => `<div class="tab-wrap"><table class="es-t"><thead><tr><th></th><th>Produto</th>${colU.map((u) => `<th class="r es-l">${curtoUnid(u.id)}</th>`).join('')}<th class="r ${proj ? 'es-l' : ''}">${F.u ? 'Estoque' : 'Total'}</th><th class="r es-l">Vende/mês</th><th>Acaba em</th>${proj ? '<th class="r">Comprar</th>' : ''}</tr></thead><tbody>${ps.map(linha).join('')}</tbody></table></div>`;
   const nC = (ps) => ps.filter((p) => p.comprar > 0).length; const abre = (k) => F.ab.has(F.por + k) || secoes.length === 1 || (b.length && lista.length <= 60);
   const corpo = !lista.length ? '<div class="vazio">Nenhum produto com esse filtro.</div>' : F.por === 'lista' ? tabela(lista.slice(0, LIM)) + (lista.length > LIM ? `<div style="text-align:center;margin-top:14px"><button class="btn sec" id="es-mais">Mostrar mais (${lista.length - LIM})</button></div>` : '')
-    : secoes.map(([k, ps], i) => `<details class="es-sec" data-sec="${i}" ${abre(k) ? 'open' : ''}><summary><b>${esc(tituloCase(k))}</b><span>${ps.length} produto${ps.length > 1 ? 's' : ''}${F.ver !== 'comprar' ? ` · ${nC(ps)} para comprar` : ''}</span></summary><div>${abre(k) ? tabela(ps) : ''}</div></details>`).join('');
+    : secoes.map(([k, ps], i) => `<details class="es-sec" data-sec="${i}" ${abre(k) ? 'open' : ''}><summary><b>${esc(tituloCase(k))}</b><span>${ps.length} produto${ps.length > 1 ? 's' : ''}${proj && F.ver !== 'comprar' ? ` · ${nC(ps)} para comprar` : ''}</span></summary><div>${abre(k) ? tabela(ps) : ''}</div></details>`).join('');
   const K = (v, rot, cls) => { const n = escopo.filter(esFiltro[v]).length; return `<button class="rc-k ${cls}${F.ver === v ? ' on' : ''}" data-es-ver="${v}"><small>${rot}</small><b>${nq(n)}</b><span>produto${n === 1 ? '' : 's'}</span></button>`; };
   const info = S.unidades.map((u) => { const i = imps.find((x) => x.unidade === u.id); return `<span><b>${curtoUnid(u.id)}:</b> ${i ? `estoque de ${new Date(i.em).toLocaleDateString('pt-BR')}, vendas de ${i.dias} dias` : 'ainda não importado'}</span>`; }).join(' · ');
   const txM = F.meses === 12 ? '1 ano' : F.meses + (F.meses > 1 ? ' meses' : ' mês');
   const chip = (at, v, l, on, dis) => `<button class="chip-btn ${on ? 'on' : ''}" ${at}="${v}" ${dis ? 'disabled title="Importe um relatório de giro com esse período"' : ''}>${l}</button>`;
-  shell('estoque', `${topo('Estoque e projeção', 'O que falta para o estoque durar o tempo que você escolher', `${pode ? `<button class="btn" id="est-imp">${ic('plus', 18)} Importar relatório</button>` : ''}`, false)}
+  shell(proj ? 'projecao' : 'estoque', `${topo(proj ? 'Projeção de compras' : 'Estoque', proj ? 'O que falta para o estoque durar o tempo que você escolher' : 'O que tem hoje em cada loja e quando acaba', `${pode && !proj ? `<button class="btn" id="est-imp">${ic('plus', 18)} Importar relatório</button>` : ''}`, false)}
 <div id="est-box"></div><div class="rc-upd">${ic('clock', 16)}<div>${info}</div></div>
-${!linhas.length ? `<div class="card vazio" style="padding:30px">${ic('box', 28)}<p><b>Nenhum estoque importado ainda.</b><br>Tire no Órix o relatório de <b>giro</b> de cada loja e clique em <b>Importar relatório</b>.</p></div>` : `
-${furo.length ? `<div class="aviso laranja" style="margin-bottom:14px">${ic('info')}<div><b>A soma das lojas está incompleta.</b> ${furo.map(([x, g]) => `Falta importar ${curtoUnid(x)}: ${g.length > 4 ? g.length + ' grupos' : esc(g.map(tituloCase).join(', '))}`).join('. ')}. A quantidade a comprar considera só o que foi importado.</div></div>` : ''}
+${!linhas.length ? `<div class="card vazio" style="padding:30px">${ic('box', 28)}<p><b>Nenhum estoque importado ainda.</b><br>Tire no Órix o relatório de <b>giro</b> de cada loja e ${proj ? 'importe na tela <a href="#/estoque"><b>Estoque</b></a>' : 'clique em <b>Importar relatório</b>'}.</p></div>` : `
+${furo.length ? `<div class="aviso laranja" style="margin-bottom:14px">${ic('info')}<div><b>A soma das lojas está incompleta.</b> ${furo.map(([x, g]) => `Falta importar ${curtoUnid(x)}: ${g.length > 4 ? g.length + ' grupos' : esc(g.map(tituloCase).join(', '))}`).join('. ')}. ${proj ? 'A quantidade a comprar' : 'O total'} considera só o que foi importado.</div></div>` : ''}
 <div class="card pad es-filtros"><div><small>Loja</small>${chip('data-es-u', '', 'Lojas somadas', !F.u)}${S.unidades.map((u) => chip('data-es-u', u.id, curtoUnid(u.id), F.u === u.id)).join('')}</div>
-<div><small>Para durar</small>${ES_MESES.map((m) => chip('data-es-m', m, m === 12 ? '1 ano' : m + (m > 1 ? ' meses' : ' mês'), F.meses === m)).join('')}</div>
+${proj ? `<div><small>Para durar</small>${ES_MESES.map((m) => chip('data-es-m', m, m === 12 ? '1 ano' : m + (m > 1 ? ' meses' : ' mês'), F.meses === m)).join('')}</div>` : ''}
 <div><small>Média de venda</small>${chip('data-es-b', 'ano', 'Último ano', F.base === 'ano', !temAno)}${chip('data-es-b', 'rec', 'Últimos meses', F.base === 'rec', !temRec)}</div>
 <div class="hs-filtros"><label class="campo">Grupo<select class="inp" id="es-grupo"><option value="">Todos</option>${grupos.map((g) => `<option value="${esc(g)}" ${F.grupo === g ? 'selected' : ''}>${esc(tituloCase(g))}</option>`).join('')}</select></label>
 <label class="campo">Fabricante<select class="inp" id="es-fab"><option value="">Todos</option>${fabs.map((g) => `<option value="${esc(g)}" ${F.fab === g ? 'selected' : ''}>${esc(tituloCase(g))}</option>`).join('')}</select></label>
 <label class="campo">Procurar produto<input class="inp" id="es-busca" placeholder="Nome ou código" value="${esc(F.busca)}"></label></div></div>
-<div class="rc-ks">${K('comprar', 'Precisa comprar', 'hj')}${K('acabando', 'Acaba em até 15 dias', 'al')}${K('falta', 'Zerados', 'al')}${K('negativo', 'Estoque negativo', '')}${K('todos', 'Todos', '')}</div>
-${F.meses >= 6 ? `<div class="aviso" style="margin-bottom:14px">${ic('info')}<div>Para períodos longos, confira a <b>validade</b> de medicamentos, vacinas e rações antes de comprar.</div></div>` : ''}
+<div class="rc-ks">${proj ? K('comprar', 'Precisa comprar', 'hj') + K('acabando', 'Acaba em até 15 dias', 'al') + K('todos', 'Todos', '') : K('todos', 'Todos', 'hj') + K('acabando', 'Acaba em até 15 dias', 'al') + K('falta', 'Zerados', 'al') + K('negativo', 'Estoque negativo', '') + K('parado', 'Parados', '')}</div>
+${proj && F.meses >= 6 ? `<div class="aviso" style="margin-bottom:14px">${ic('info')}<div>Para períodos longos, confira a <b>validade</b> de medicamentos, vacinas e rações antes de comprar.</div></div>` : ''}
+${F.ver === 'parado' ? `<div class="aviso" style="margin-bottom:14px">${ic('info')}<div>Produtos com estoque para <b>1 ano ou mais</b> no ritmo atual de venda, ou sem nenhuma venda no período.</div></div>` : ''}
 ${F.ver === 'negativo' ? `<div class="aviso" style="margin-bottom:14px">${ic('info')}<div>Estoque negativo é erro de cadastro ou de entrada no Órix. Na projeção, ele conta como <b>zero</b>.</div></div>` : ''}
-<div class="card pad"><div class="es-cab"><div><h2 style="font-size:22px">${esc(ES_VER.find((v) => v[0] === F.ver)[1])} · ${txM}</h2><small id="es-sel"></small></div>
+<div class="card pad"><div class="es-cab"><div><h2 style="font-size:22px">${esc(ES_VER.find((v) => v[0] === F.ver)[1])}${proj ? ' · ' + txM : ''}</h2><small id="es-sel"></small></div>
 <div class="es-xl"><label class="campo">Excel<select class="inp" id="es-abas"><option value="">Lista única</option><option value="fabricante">Uma aba por fabricante</option><option value="grupo">Uma aba por grupo</option></select></label><button class="btn" id="es-xls">${ic('print', 18)} Baixar Excel</button></div></div>
 <div class="es-por"><small>Separar por</small>${ES_POR.map(([k, l]) => chip('data-es-por', k, l, F.por === k)).join('')}</div>${corpo}</div>`}`);
   const ir = (m) => { Object.assign(F, { mais: 0 }, m); render(); };
@@ -386,15 +388,15 @@ ${F.ver === 'negativo' ? `<div class="aviso" style="margin-bottom:14px">${ic('in
   ligaSel($app); conta();
   $app.querySelectorAll('.es-sec').forEach((d) => (d.ontoggle = () => { const [k, ps] = secoes[+d.dataset.sec]; d.open ? F.ab.add(F.por + k) : F.ab.delete(F.por + k); const c = d.lastElementChild; if (d.open && !c.innerHTML) { c.innerHTML = tabela(ps); ligaSel(c); } }));
   document.getElementById('es-xls').onclick = async (ev) => { const bt = ev.currentTarget; bt.disabled = true; try {
-    await carregaScript('https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js'); const wb = excelEstoque(window.XLSX, escolhidos(), { F, unidades: colU, por: document.getElementById('es-abas').value, txM });
-    window.XLSX.writeFile(wb, `estoque-${F.ver}-${txM.replace(' ', '-')}${F.u ? '-' + F.u : ''}-${hojeISO()}.xlsx`); } catch (e) { erro(e); } bt.disabled = false; };
+    await carregaScript('https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js'); const wb = excelEstoque(window.XLSX, escolhidos(), { F, unidades: colU, por: document.getElementById('es-abas').value, txM, proj });
+    window.XLSX.writeFile(wb, `${proj ? 'projecao' : 'estoque'}-${F.ver}${proj ? '-' + txM.replace(' ', '-') : ''}${F.u ? '-' + F.u : ''}-${hojeISO()}.xlsx`); } catch (e) { erro(e); } bt.disabled = false; };
 }
 
-function excelEstoque(X, ps, { F, unidades, por, txM }) {
+function excelEstoque(X, ps, { unidades, por, txM, proj }) {
   const wb = X.utils.book_new(), r2 = (v) => Math.round(v * 100) / 100;
-  const cab = ['Código', 'Produto', 'Un.', 'Grupo', 'Fabricante', 'Nº fábrica', ...unidades.map((u) => 'Estoque ' + curtoUnid(u.id)), unidades.length ? 'Estoque total' : 'Estoque', 'A receber', 'A entregar', 'Vendido no período', 'Vende por mês', 'Dura (dias)', 'Acaba em', `Precisa para ${txM}`, 'Comprar', ...(unidades.length ? ['Transferir antes'] : []), 'Quantidade a pedir'];
-  const lin = (p) => [p.cod, p.nome, p.un, p.grupo, p.fabricante, p.cf, ...unidades.map((u) => (p.L[u.id] ? p.L[u.id].est : 0)), p.est, p.rec, p.fat, r2(p.vend), r2(p.dia * 30), p.dura == null ? '' : Math.round(p.dura), p.fisico <= 0 ? 'sem estoque' : p.acaba ? dataBR(p.acaba) : '', r2(p.precisa), p.comprar,
-    ...(unidades.length ? [p.transf ? `${p.transf.n} de ${curtoUnid(p.transf.de)} para ${curtoUnid(p.transf.para)}` : ''] : []), ''];
+  const cab = ['Código', 'Produto', 'Un.', 'Grupo', 'Fabricante', 'Nº fábrica', ...unidades.map((u) => 'Estoque ' + curtoUnid(u.id)), unidades.length ? 'Estoque total' : 'Estoque', 'A receber', 'A entregar', 'Vendido no período', 'Vende por mês', 'Dura (dias)', 'Acaba em', ...(proj ? [`Precisa para ${txM}`, 'Comprar', ...(unidades.length ? ['Transferir antes'] : []), 'Quantidade a pedir'] : [])];
+  const lin = (p) => [p.cod, p.nome, p.un, p.grupo, p.fabricante, p.cf, ...unidades.map((u) => (p.L[u.id] ? p.L[u.id].est : 0)), p.est, p.rec, p.fat, r2(p.vend), r2(p.dia * 30), p.dura == null ? '' : Math.round(p.dura), p.fisico <= 0 ? 'sem estoque' : p.acaba ? dataBR(p.acaba) : '',
+    ...(proj ? [r2(p.precisa), p.comprar, ...(unidades.length ? [p.transf ? `${p.transf.n} de ${curtoUnid(p.transf.de)} para ${curtoUnid(p.transf.para)}` : ''] : []), ''] : [])];
   const usados = new Set(); const aba = (nome, l) => { const ws = X.utils.aoa_to_sheet([cab, ...l.map(lin)]); ws['!cols'] = cab.map((c, i) => ({ wch: i === 1 ? 44 : i === 3 || i === 4 ? 24 : i === 5 ? 15 : c === 'Transferir antes' ? 32 : Math.max(9, c.length + 1) }));
     ws['!autofilter'] = { ref: X.utils.encode_range({ s: { r: 0, c: 0 }, e: { r: l.length, c: cab.length - 1 } }) };
     let n = nome.replace(/[\\/?*[\]:]/g, ' ').trim().slice(0, 31) || 'Produtos'; for (let k = 2; usados.has(n.toLowerCase()); k++) n = n.slice(0, 27) + ' ' + k; usados.add(n.toLowerCase()); X.utils.book_append_sheet(wb, ws, n); };
@@ -430,14 +432,14 @@ function param(n) { const m = location.hash.match(new RegExp('[?&]' + n + '=([^&
 /* ---------------- estrutura ---------------- */
 function menu() {
   const me = S.me; const it = [];
-  if (me.is_admin) it.push(['painel', 'home', 'Painel', 'Painel'], ['lancar', 'plus', 'Lançar comissões', 'Lançar'], ['fechamento', 'chart', 'Relatórios e fechamento', 'Fechamento'], ['metas', 'cal', 'Metas do ano', 'Metas'], ['tabela', 'coin', 'Tabela de comissão', 'Tabela'], ['geral', 'shop', 'Comissão geral', 'Geral'], ['pagar', 'coin', 'Comissões a pagar', 'A pagar'], ['importar', 'plus', 'Importação Órix', 'Importar'], ['faturamento', 'trend', 'Faturamento', 'Faturamento'], ['liquidado', 'check', 'Liquidado', 'Liquidado'], ['formas', 'coin', 'Formas de pagamento', 'Formas'], ['receber', 'cal', 'Contas a receber', 'Receber'], ['contas', 'coin', 'Contas a pagar', 'Pagar contas'], ['estoque', 'box', 'Estoque e projeção', 'Estoque'], ['pessoas', 'users', 'Pessoas e permissões', 'Pessoas'], ['avisos', 'bell', 'Avisos', 'Avisos'], ['historico', 'clock', 'Histórico do sistema', 'Histórico'], ['backup', 'lock', 'Backup dos dados', 'Backup']);
-  else if (me.is_financeiro) it.push(['pagar', 'coin', 'Comissões a pagar', 'A pagar'], ['receber', 'cal', 'Contas a receber', 'Receber'], ['contas', 'coin', 'Contas a pagar', 'Pagar contas'], ['estoque', 'box', 'Estoque e projeção', 'Estoque']);
+  if (me.is_admin) it.push(['painel', 'home', 'Painel', 'Painel'], ['lancar', 'plus', 'Lançar comissões', 'Lançar'], ['fechamento', 'chart', 'Relatórios e fechamento', 'Fechamento'], ['metas', 'cal', 'Metas do ano', 'Metas'], ['tabela', 'coin', 'Tabela de comissão', 'Tabela'], ['geral', 'shop', 'Comissão geral', 'Geral'], ['pagar', 'coin', 'Comissões a pagar', 'A pagar'], ['importar', 'plus', 'Importação Órix', 'Importar'], ['faturamento', 'trend', 'Faturamento', 'Faturamento'], ['liquidado', 'check', 'Liquidado', 'Liquidado'], ['formas', 'coin', 'Formas de pagamento', 'Formas'], ['receber', 'cal', 'Contas a receber', 'Receber'], ['contas', 'coin', 'Contas a pagar', 'Pagar contas'], ['estoque', 'box', 'Estoque', 'Estoque'], ['projecao', 'trend', 'Projeção de compras', 'Projeção'], ['pessoas', 'users', 'Pessoas e permissões', 'Pessoas'], ['avisos', 'bell', 'Avisos', 'Avisos'], ['historico', 'clock', 'Histórico do sistema', 'Histórico'], ['backup', 'lock', 'Backup dos dados', 'Backup']);
+  else if (me.is_financeiro) it.push(['pagar', 'coin', 'Comissões a pagar', 'A pagar'], ['receber', 'cal', 'Contas a receber', 'Receber'], ['contas', 'coin', 'Contas a pagar', 'Pagar contas'], ['estoque', 'box', 'Estoque', 'Estoque'], ['projecao', 'trend', 'Projeção de compras', 'Projeção']);
   if (!me.is_admin && (me.is_vendedor || Number(me.pct_geral) > 0)) it.push(['meu', 'home', 'Meu painel', 'Início']);
   return me.soLeitura ? it.filter((x) => x[0] !== 'importar') : it; // somente leitura não importa
 }
 /* Áreas do sistema: cada tela pertence a uma. Área nova = uma linha em GRUPOS + as telas em GRUPO_DA. */
 const GRUPOS = [['com', 'coin', 'Comissões'], ['ven', 'trend', 'Vendas'], ['fin', 'cal', 'Financeiro'], ['est', 'box', 'Estoque'], ['adm', 'users', 'Administração']];
-const GRUPO_DA = { painel: 'com', lancar: 'com', fechamento: 'com', metas: 'com', tabela: 'com', geral: 'com', pagar: 'com', meu: 'com', vendas: 'ven', importar: 'ven', faturamento: 'ven', liquidado: 'ven', formas: 'ven', receber: 'fin', contas: 'fin', estoque: 'est', pessoas: 'adm', avisos: 'adm', historico: 'adm', backup: 'adm' };
+const GRUPO_DA = { painel: 'com', lancar: 'com', fechamento: 'com', metas: 'com', tabela: 'com', geral: 'com', pagar: 'com', meu: 'com', vendas: 'ven', importar: 'ven', faturamento: 'ven', liquidado: 'ven', formas: 'ven', receber: 'fin', contas: 'fin', estoque: 'est', projecao: 'est', pessoas: 'adm', avisos: 'adm', historico: 'adm', backup: 'adm' };
 const gruposMenu = (it) => GRUPOS.map(([id, i, l]) => ({ id, i, l, itens: it.filter((x) => (GRUPO_DA[x[0]] || 'com') === id) })).filter((g) => g.itens.length);
 function gruposAbertos() { try { return new Set(JSON.parse(localStorage.getItem('menu-aberto') || '[]')); } catch (e) { return new Set(); } }
 function salvaAbertos(s) { try { localStorage.setItem('menu-aberto', JSON.stringify([...s])); } catch (e) {} }
@@ -2328,7 +2330,7 @@ ${muito ? `<br><b>Atenção: muitos títulos sumiram (${sim.recebidos} de ${sim.
     } catch (e) { res.innerHTML = `<div class="aviso laranja" style="margin:0">${ic('info')}<div>${esc(e.message || String(e))}</div></div>`; } };
   document.getElementById('rci-u').onchange = go; document.getElementById('rci-arq').onchange = go;
 }
-const ROTAS = { historico: vHistorico, receber: vReceber, contas: vContasPagar, estoque: vEstoque, painel: vPainel, lancar: vLancar, fechamento: vFechamento, metas: vMetas, avisos: vAvisos, vendas: () => { location.hash = '#/faturamento'; }, faturamento: () => { S._vt = 'faturado'; return vVendas(); }, liquidado: () => { S._vt = 'liquidado'; return vVendas(); }, formas: () => vFormas(), importar: vImportar, tabela: vTabela, geral: vGeral, pagar: vPagar, pessoas: vPessoas, backup: vBackup, meu: () => vMeu(), ver: vVer };
+const ROTAS = { historico: vHistorico, receber: vReceber, contas: vContasPagar, estoque: () => vEstoque(false), projecao: () => vEstoque(true), painel: vPainel, lancar: vLancar, fechamento: vFechamento, metas: vMetas, avisos: vAvisos, vendas: () => { location.hash = '#/faturamento'; }, faturamento: () => { S._vt = 'faturado'; return vVendas(); }, liquidado: () => { S._vt = 'liquidado'; return vVendas(); }, formas: () => vFormas(), importar: vImportar, tabela: vTabela, geral: vGeral, pagar: vPagar, pessoas: vPessoas, backup: vBackup, meu: () => vMeu(), ver: vVer };
 async function render() {
   if (S.recuperando) return vLogin('recuperar');
   if (!S.session) return vLogin();
