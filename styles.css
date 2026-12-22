@@ -524,6 +524,8 @@ button.sino-i:hover{background:#F6F3EB}
 .es-t td,.es-t th{padding:9px 10px}
 .es-t td small{display:block;color:var(--suave);font-size:12.5px}
 .es-t .es-n{white-space:normal;min-width:180px}
+.es-t .es-sus{color:var(--alerta-fg);font-weight:600}
+.es-t .es-sus svg{vertical-align:-2px}
 .es-t .es-tr{color:var(--sol-fg);font-weight:600}
 .es-t .es-c{font-size:17px;color:var(--g700)}
 .es-al{color:var(--alerta-fg)}
