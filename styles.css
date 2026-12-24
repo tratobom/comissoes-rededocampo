@@ -603,3 +603,18 @@ button.sino-i:hover{background:#F6F3EB}
 .md-ok .md-barra i{background:#D4B106}
 .md-msg{margin-top:10px;font-size:15px}
 .md-pe{display:block;margin-top:10px;color:var(--suave);font-size:13px}
+.sg-it{padding:14px 0;border-bottom:1px solid #F0ECE2}
+.sg-it:last-child{border-bottom:0}
+.sg-cab{display:flex;gap:10px;align-items:flex-start}
+.sg-cab small{display:block;color:var(--suave);font-size:13px;margin-top:2px}
+.sg-ico{font-size:22px;line-height:1.2}
+.sg-txt{margin:8px 0 0 32px;font-size:15px;line-height:1.5;color:var(--texto)}
+.sg-resp{margin:10px 0 0 32px;background:#F3F8EF;border-left:4px solid var(--g700);border-radius:8px;padding:10px 12px;font-size:14px}
+.sg-acoes{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0 0 32px}
+.sg-b{min-height:34px!important;font-size:13px!important;padding:0 12px!important}
+.sg-tipos{display:flex;flex-wrap:wrap;gap:8px}
+.sg-tipos label{cursor:pointer}
+.sg-tipos input{position:absolute;opacity:0}
+.sg-tipos span{display:inline-block;padding:8px 14px;border:1px solid #E2DCCD;border-radius:999px;font-size:14px;background:#fff}
+.sg-tipos input:checked+span{background:var(--g900);color:#fff;border-color:var(--g900)}
+.sg-tipos input:focus-visible+span{outline:2px solid var(--sol)}

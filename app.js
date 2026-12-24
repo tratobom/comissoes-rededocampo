@@ -55,6 +55,7 @@ const I = {
   print: '<path d="M6 9V3h12v6"/><rect x="3" y="9" width="18" height="8" rx="2"/><path d="M6 14h12v7H6z"/>', info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/>',
   check: '<path d="M5 12.5l4.5 4.5L19 7"/>', edit: '<path d="M4 20h4L19 9l-4-4L4 16v4z"/>', clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>', user: '<circle cx="12" cy="8" r="4"/><path d="M4 21c.8-4 4-6 8-6s7.2 2 8 6"/>',
   eye: '<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>', cal: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>',
+  bulb: '<path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 00-3.5 10.9c.6.5 1 1.2 1 2V17h5v-1.1c0-.8.4-1.5 1-2A6 6 0 0012 3z"/>',
   tag: '<path d="M3 12V4a1 1 0 011-1h8l9 9-9 9-9-9z"/><circle cx="7.5" cy="7.5" r="1.5"/>',
   box: '<path d="M3 8l9-5 9 5v8l-9 5-9-5V8z"/><path d="M3 8l9 5 9-5M12 13v8"/>',
   bell: '<path d="M6 16V11a6 6 0 0112 0v5l2 2H4l2-2z"/><path d="M10 20a2 2 0 004 0"/>', down: '<path d="m6 9 6 6 6-6"/>', pin: '<path d="M9 3h6l-1 6 4 4H6l4-4-1-6z"/><path d="M12 13v8"/>',
@@ -433,6 +434,60 @@ ${trocada ? '<br><b>Atenção: pelo nome, o arquivo parece ser da outra loja. Co
     } catch (e) { if (minha === vez) res.innerHTML = `<div class="aviso laranja" style="margin:0">${ic('info')}<div>${esc(e.message || String(e))}</div></div>`; } };
   arq.onchange = () => { const l = arq.files[0] && pelaNome(arq.files[0].name); if (l) sel.value = l; go(); }; sel.onchange = go;
 }
+/* ---------------- Sugestões e melhorias ----------------
+   Qualquer pessoa manda e acompanha as suas. Só o administrador vê todas, muda a situação e responde. */
+const NOME_SUG = 'Sugestões e melhorias';
+const SG_TIPO = { melhoria: ['Melhoria no sistema', '🛠️'], problema: ['Algo não está funcionando', '⚠️'], ideia: ['Ideia para a loja', '💡'] };
+const SG_ST = { nova: ['Nova', 'sol'], analise: ['Em análise', 'cinza'], aprovada: ['Aprovada', 'ok'], recusada: ['Não aprovada', 'al'], feita: ['Feita ✓', 'ok'] };
+async function vSugestoes() {
+  const adm = S.me.is_admin && !S.me.soLeitura, verTudo = S.me.is_admin; const F = S._sg || (S._sg = { st: 'abertas' });
+  const [lista, ps] = await Promise.all([q(sb.from('sugestoes').select('*').order('criado_em', { ascending: false })), verTudo ? D.pessoas() : Promise.resolve([])]);
+  const NOME = {}; ps.forEach((p) => (NOME[p.id] = p.nome)); NOME[S.me.id] = S.me.nome;
+  const minhas = lista.filter((x) => x.autor === S.me.id);
+  const dt = (em) => new Date(em).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric' });
+  const item = (x, gerir) => { const [tl, te] = SG_TIPO[x.tipo] || SG_TIPO.melhoria, [sl, sc] = SG_ST[x.status] || SG_ST.nova;
+    return `<div class="sg-it" data-sg="${x.id}"><div class="sg-cab"><span class="sg-ico">${te}</span><div style="flex:1;min-width:0"><b>${esc(x.titulo)}</b><small>${gerir ? `<b>${esc(NOME[x.autor] || '—')}</b> · ` : ''}${esc(tl)} · ${dt(x.criado_em)}</small></div><span class="chip ${sc}">${sl}</span></div>
+<div class="sg-txt">${esc(x.texto).replace(/\n/g, '<br>')}</div>
+${x.resposta ? `<div class="sg-resp"><b>Resposta${x.respondido_em ? ' · ' + dt(x.respondido_em) : ''}:</b> ${esc(x.resposta).replace(/\n/g, '<br>')}</div>` : ''}
+${gerir && adm ? `<div class="sg-acoes">${[['analise', 'Em análise'], ['aprovada', 'Aprovar'], ['recusada', 'Não aprovar'], ['feita', 'Marcar como feita']].filter(([k]) => k !== x.status).map(([k, l]) => `<button class="btn sec sg-b" data-sg-st="${k}">${l}</button>`).join('')}<button class="btn sec sg-b" data-sg-resp>${x.resposta ? 'Editar resposta' : 'Responder'}</button><button class="btn sec sg-b" data-sg-del title="Apagar">Apagar</button></div>` : ''}
+${!gerir && x.status === 'nova' ? `<div class="sg-acoes"><button class="btn sec sg-b" data-sg-del>Apagar</button></div>` : ''}</div>`; };
+  const form = `<form class="card pad" id="f-sg" style="display:flex;flex-direction:column;gap:12px;margin-bottom:16px"><h2 style="font-size:23px">Mandar uma sugestão</h2>
+<div class="sg-tipos">${Object.entries(SG_TIPO).map(([k, [l, e]], i) => `<label><input type="radio" name="tipo" value="${k}" ${i ? '' : 'checked'}><span>${e} ${esc(l)}</span></label>`).join('')}</div>
+<label class="campo">Assunto<input class="inp" name="titulo" maxlength="120" required minlength="3" placeholder="ex.: Mostrar o estoque na consulta de preços pelo celular"></label>
+<label class="campo">Conte com detalhes<textarea class="inp" name="texto" rows="4" maxlength="4000" required minlength="3" placeholder="O que poderia ser melhor? Como você imagina que ficaria?"></textarea></label>
+<div class="acoes" style="justify-content:flex-end"><button class="btn" type="submit">${ic('bulb', 18)} Enviar sugestão</button></div></form>`;
+  let corpo;
+  if (verTudo) {
+    const FIL = [['abertas', 'Para decidir'], ['aprovada', 'Aprovadas'], ['feita', 'Feitas'], ['recusada', 'Não aprovadas'], ['todas', 'Todas']];
+    const filtra = (x) => F.st === 'todas' || (F.st === 'abertas' ? ['nova', 'analise'].includes(x.status) : x.status === F.st);
+    const cont = (k) => lista.filter((x) => k === 'todas' || (k === 'abertas' ? ['nova', 'analise'].includes(x.status) : x.status === k)).length;
+    const vis = lista.filter(filtra);
+    corpo = `<div class="card pad" style="margin-bottom:16px;display:flex;flex-wrap:wrap;gap:8px;align-items:center">${FIL.map(([k, l]) => `<button class="chip-btn ${F.st === k ? 'on' : ''}" data-sg-f="${k}">${l} (${cont(k)})</button>`).join('')}
+${lista.some((x) => x.status === 'aprovada') ? `<button class="btn sec" id="sg-copiar" style="margin-left:auto;min-height:38px">Copiar as aprovadas</button>` : ''}</div>
+<div class="card pad">${vis.map((x) => item(x, true)).join('') || '<div class="vazio" style="padding:24px 0;text-align:center;color:var(--suave)">Nada por aqui.</div>'}</div>`;
+  } else {
+    corpo = form + `<div class="card pad"><h2 style="font-size:23px;margin-bottom:6px">Minhas sugestões</h2>${minhas.map((x) => item(x, false)).join('') || '<div class="vazio" style="padding:20px 0;color:var(--suave)">Você ainda não mandou nenhuma. Toda ideia é bem-vinda!</div>'}</div>`;
+  }
+  const novas = lista.filter((x) => x.status === 'nova').length;
+  shell('sugestoes', `${topo(NOME_SUG, verTudo ? `Ideias e pedidos da equipe. ${novas ? `<b>${novas} nova(s)</b> esperando você.` : 'Nenhuma nova.'}` : 'Tem uma ideia para melhorar o sistema ou a loja? Manda aqui. A administração lê todas e responde.', '', false)}${corpo}`);
+  const fs = document.getElementById('f-sg');
+  if (fs) fs.onsubmit = async (e) => { e.preventDefault(); const f = new FormData(fs); const bt = fs.querySelector('[type=submit]'); bt.disabled = true;
+    try { await q(sb.from('sugestoes').insert({ tipo: f.get('tipo'), titulo: String(f.get('titulo')).trim(), texto: String(f.get('texto')).trim() })); toast('Sugestão enviada. Obrigado!', 3500); render(); } catch (err) { erro(err); bt.disabled = false; } };
+  $app.querySelectorAll('[data-sg-f]').forEach((b) => (b.onclick = () => { F.st = b.dataset.sgF; render(); }));
+  const idDe = (b) => Number(b.closest('[data-sg]').dataset.sg);
+  $app.querySelectorAll('[data-sg-st]').forEach((b) => (b.onclick = async () => {
+    try { await q(sb.from('sugestoes').update({ status: b.dataset.sgSt }).eq('id', idDe(b))); toast('Situação atualizada: ' + SG_ST[b.dataset.sgSt][0] + '.'); render(); } catch (e) { erro(e); } }));
+  $app.querySelectorAll('[data-sg-resp]').forEach((b) => (b.onclick = async () => { const x = lista.find((y) => y.id === idDe(b));
+    const r = window.prompt(`Resposta para ${NOME[x.autor] || 'a pessoa'} (ela vê na tela de sugestões):`, x.resposta || ''); if (r == null) return;
+    try { await q(sb.from('sugestoes').update({ resposta: r.trim() || null, respondido_em: r.trim() ? new Date().toISOString() : null }).eq('id', x.id)); toast('Resposta salva.'); render(); } catch (e) { erro(e); } }));
+  $app.querySelectorAll('[data-sg-del]').forEach((b) => (b.onclick = async () => { if (!confirm('Apagar esta sugestão? Não dá para desfazer.')) return;
+    try { await q(sb.from('sugestoes').delete().eq('id', idDe(b))); toast('Sugestão apagada.'); render(); } catch (e) { erro(e); } }));
+  const cp = document.getElementById('sg-copiar');
+  if (cp) cp.onclick = async () => { const ap = lista.filter((x) => x.status === 'aprovada');
+    const txt = 'Sugestões aprovadas para fazer no sistema:\n\n' + ap.map((x, i) => `${i + 1}. ${x.titulo} (${NOME[x.autor] || ''}, ${(SG_TIPO[x.tipo] || SG_TIPO.melhoria)[0]})\n${x.texto}${x.resposta ? `\nMinha resposta: ${x.resposta}` : ''}`).join('\n\n');
+    try { await navigator.clipboard.writeText(txt); toast(`${ap.length} sugestão(ões) copiada(s). É só colar na conversa com o Claude.`, 4500); } catch (e) { window.prompt('Copie o texto:', txt); } };
+}
+
 /* ---------------- Ranking de acessos (toda a equipe vê) ----------------
    Só posição, dias em que entrou, entradas e último dia. O detalhe (horários, o que fez) fica no Histórico, só para a administração. */
 async function vUso() {
@@ -623,12 +678,12 @@ function menu() {
   if (me.is_admin) it.push(['painel', 'home', 'Painel', 'Painel'], ['lancar', 'plus', 'Lançar comissões', 'Lançar'], ['fechamento', 'chart', 'Relatórios e fechamento', 'Fechamento'], ['metas', 'cal', 'Metas do ano', 'Metas'], ['tabela', 'coin', 'Tabela de comissão', 'Tabela'], ['geral', 'shop', 'Comissão geral', 'Geral'], ['pagar', 'coin', 'Comissões a pagar', 'A pagar'], ['importar', 'plus', 'Importação Órix', 'Importar'], ['faturamento', 'trend', 'Faturamento', 'Faturamento'], ['liquidado', 'check', 'Liquidado', 'Liquidado'], ['formas', 'coin', 'Formas de pagamento', 'Formas'], ['receber', 'cal', 'Contas a receber', 'Receber'], ['contas', 'coin', 'Contas a pagar', 'Pagar contas'], ['estoque', 'box', 'Estoque', 'Estoque'], ['projecao', 'trend', 'Projeção de compras', 'Projeção'], ['pessoas', 'users', 'Pessoas e permissões', 'Pessoas'], ['avisos', 'bell', 'Avisos', 'Avisos'], ['historico', 'clock', 'Histórico do sistema', 'Histórico'], ['backup', 'lock', 'Backup dos dados', 'Backup']);
   else if (me.is_financeiro) it.push(['pagar', 'coin', 'Comissões a pagar', 'A pagar'], ['receber', 'cal', 'Contas a receber', 'Receber'], ['contas', 'coin', 'Contas a pagar', 'Pagar contas'], ['estoque', 'box', 'Estoque', 'Estoque'], ['projecao', 'trend', 'Projeção de compras', 'Projeção']);
   if (!me.is_admin && (me.is_vendedor || Number(me.pct_geral) > 0)) it.push(['meu', 'home', 'Meu painel', 'Início']);
-  if (me.ativo) it.push(['precos', 'tag', 'Consulta de preços', 'Preços'], ['uso', 'target', 'Ranking de acessos', 'Ranking']); // todo mundo
+  if (me.ativo) it.push(['precos', 'tag', 'Consulta de preços', 'Preços'], ['uso', 'target', 'Ranking de acessos', 'Ranking'], ['sugestoes', 'bulb', NOME_SUG, 'Ideias']); // todo mundo
   return me.soLeitura ? it.filter((x) => x[0] !== 'importar') : it; // somente leitura não importa
 }
 /* Áreas do sistema: cada tela pertence a uma. Área nova = uma linha em GRUPOS + as telas em GRUPO_DA. */
 const GRUPOS = [['com', 'coin', 'Comissões'], ['ven', 'trend', 'Vendas'], ['fin', 'cal', 'Financeiro'], ['est', 'box', 'Estoque'], ['eqp', 'target', 'Equipe'], ['adm', 'users', 'Administração']];
-const GRUPO_DA = { painel: 'com', lancar: 'com', fechamento: 'com', metas: 'com', tabela: 'com', geral: 'com', pagar: 'com', meu: 'com', vendas: 'ven', importar: 'ven', faturamento: 'ven', liquidado: 'ven', formas: 'ven', receber: 'fin', contas: 'fin', estoque: 'est', projecao: 'est', precos: 'est', uso: 'eqp', pessoas: 'adm', avisos: 'adm', historico: 'adm', backup: 'adm' };
+const GRUPO_DA = { painel: 'com', lancar: 'com', fechamento: 'com', metas: 'com', tabela: 'com', geral: 'com', pagar: 'com', meu: 'com', vendas: 'ven', importar: 'ven', faturamento: 'ven', liquidado: 'ven', formas: 'ven', receber: 'fin', contas: 'fin', estoque: 'est', projecao: 'est', precos: 'est', uso: 'eqp', sugestoes: 'eqp', pessoas: 'adm', avisos: 'adm', historico: 'adm', backup: 'adm' };
 const gruposMenu = (it) => GRUPOS.map(([id, i, l]) => ({ id, i, l, itens: it.filter((x) => (GRUPO_DA[x[0]] || 'com') === id) })).filter((g) => g.itens.length);
 function gruposAbertos() { try { return new Set(JSON.parse(localStorage.getItem('menu-aberto') || '[]')); } catch (e) { return new Set(); } }
 function salvaAbertos(s) { try { localStorage.setItem('menu-aberto', JSON.stringify([...s])); } catch (e) {} }
@@ -639,7 +694,7 @@ function abreLista(titulo, itens) {
   w.onclick = (ev) => { if (ev.target === w || ev.target.closest('[data-x]') || ev.target.closest('a')) fecha(); };
 }
 // somente leitura: trava tudo que grava; deixa navegar, filtrar, abrir detalhes, imprimir e baixar
-const LIVRE = '#sim-sair, [data-uso], [data-hs-modo], [data-ac-vis], .mes-pick button, [role=tab], [data-vt], [data-vc], [data-vg], [data-itn], [data-excel], [data-copia], [data-lido], [data-rk], [data-aba], [data-sem], [data-ir], [data-aniv-x], [data-per], [data-u], [data-juros], [data-cp], [data-zap], [data-cpix], [data-forma], [data-dia], [id^=hs-], [id^=es-], [data-es-u], [data-es-m], [data-es-b], [data-es-ver], [data-es-por], [data-es-s], [data-es-volta], [id^=pr-], [data-pr-loja], #rc-vend, #rc-busca, #rc-mais, #rc-xls, #cp-cat, #cp-busca, #cp-mais, #cp-xls, #fp-excel, #imprimir, #v-ok, #v-limpa, #v-u, #v-c, #v-g, #sel-ano, #bk-ok';
+const LIVRE = '#sim-sair, [data-sg-f], [data-uso], [data-hs-modo], [data-ac-vis], .mes-pick button, [role=tab], [data-vt], [data-vc], [data-vg], [data-itn], [data-excel], [data-copia], [data-lido], [data-rk], [data-aba], [data-sem], [data-ir], [data-aniv-x], [data-per], [data-u], [data-juros], [data-cp], [data-zap], [data-cpix], [data-forma], [data-dia], [id^=hs-], [id^=es-], [data-es-u], [data-es-m], [data-es-b], [data-es-ver], [data-es-por], [data-es-s], [data-es-volta], [id^=pr-], [data-pr-loja], #rc-vend, #rc-busca, #rc-mais, #rc-xls, #cp-cat, #cp-busca, #cp-mais, #cp-xls, #fp-excel, #imprimir, #v-ok, #v-limpa, #v-u, #v-c, #v-g, #sel-ano, #bk-ok';
 function travaLeitura() {
   const trava = () => $app.querySelectorAll('main button, main input, main select, main textarea').forEach((el) => {
     if (el.matches(LIVRE) || el.closest('.mes-pick, .filtro-box')) return; el.disabled = true; el.title = 'Somente leitura'; });
@@ -2647,7 +2702,7 @@ ${muito ? `<br><b>Atenção: muitos títulos sumiram (${sim.recebidos} de ${sim.
     } catch (e) { res.innerHTML = `<div class="aviso laranja" style="margin:0">${ic('info')}<div>${esc(e.message || String(e))}</div></div>`; } };
   document.getElementById('rci-u').onchange = go; document.getElementById('rci-arq').onchange = go;
 }
-const ROTAS = { historico: vHistorico, receber: vReceber, contas: vContasPagar, estoque: () => vEstoque(false), precos: vPrecos, uso: vUso, projecao: () => vEstoque(true), painel: vPainel, lancar: vLancar, fechamento: vFechamento, metas: vMetas, avisos: vAvisos, vendas: () => { location.hash = '#/faturamento'; }, faturamento: () => { S._vt = 'faturado'; return vVendas(); }, liquidado: () => { S._vt = 'liquidado'; return vVendas(); }, formas: () => vFormas(), importar: vImportar, tabela: vTabela, geral: vGeral, pagar: vPagar, pessoas: vPessoas, backup: vBackup, meu: () => vMeu(S.me._sim ? S.me : undefined), ver: vVer };
+const ROTAS = { historico: vHistorico, receber: vReceber, contas: vContasPagar, estoque: () => vEstoque(false), precos: vPrecos, uso: vUso, sugestoes: vSugestoes, projecao: () => vEstoque(true), painel: vPainel, lancar: vLancar, fechamento: vFechamento, metas: vMetas, avisos: vAvisos, vendas: () => { location.hash = '#/faturamento'; }, faturamento: () => { S._vt = 'faturado'; return vVendas(); }, liquidado: () => { S._vt = 'liquidado'; return vVendas(); }, formas: () => vFormas(), importar: vImportar, tabela: vTabela, geral: vGeral, pagar: vPagar, pessoas: vPessoas, backup: vBackup, meu: () => vMeu(S.me._sim ? S.me : undefined), ver: vVer };
 async function render() {
   if (S.recuperando) return vLogin('recuperar');
   if (!S.session) return vLogin();
