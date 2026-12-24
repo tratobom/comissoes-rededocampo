@@ -706,3 +706,11 @@ button.sino-i:hover{background:#F6F3EB}
 .sf-form{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 .sf-form select{flex:1 1 220px}.sf-form input{flex:2 1 260px}
 @media (max-width:640px){.sf-form .btn{flex:1 1 auto}}
+.sf-desc{display:grid;gap:6px;background:#F7F4EC;border-radius:10px;padding:10px 12px}
+.sf-desc>div{display:flex;gap:8px;flex-wrap:wrap;align-items:baseline}
+.sf-desc span{font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:var(--suave);min-width:120px}
+.sf-desc summary{cursor:pointer;font-weight:600;color:var(--g700)}
+.sf-desc ul{margin:6px 0 0;padding-left:18px;display:grid;gap:3px}
+.sf-desc li small{color:var(--suave)}
+.sf-sem{background:transparent;padding:0}
+.sf-palp{color:var(--g700)}

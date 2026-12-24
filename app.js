@@ -1831,6 +1831,7 @@ const corForma = (f) => (FORMAS.find(([n]) => n === f) || [0, '#8A8176'])[1];
 const formaDe = (t) => { const x = String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase();
   return /PIX/.test(x) ? 'Pix' : /BOLETO|BOLET|DUPLICATA/.test(x) ? 'Boleto' : /CHEQUE|\bCHQ\b/.test(x) ? 'Cheque' : /DEBITO/.test(x) ? 'Débito' : /CREDITO/.test(x) ? 'Crédito' : /PRAZO/.test(x) ? 'A prazo' : /VISTA|DINHEIRO/.test(x) ? 'Dinheiro'
     : String(t || 'Outras').replace(/-\d+$/, '').trim().toLowerCase().replace(/^./, (c) => c.toUpperCase()); };
+const semCod = (v) => String(v || '').replace(/\s*-\s*\d+\s*$/, '').trim() || null; // "CONSUMIDOR FINAL - 02083" → "CONSUMIDOR FINAL"
 function lerCondPgto(linhas) {
   const iH = linhas.findIndex((l) => Object.values(l).includes('CONDICAOPAGAMENTO') && Object.values(l).includes('NOTA'));
   if (iH < 0) throw new Error('Não reconheci o relatório de formas de pagamento (precisa das colunas NOTA e CONDICAOPAGAMENTO).');
@@ -1842,7 +1843,12 @@ function lerCondPgto(linhas) {
   for (const l of linhas.slice(iH + 1)) { if (!g(l, 'NOTA') || (H.SELE && !/SAIDA/i.test(String(g(l, 'SELE'))))) continue;
     const k = [g(l, 'ESPECIE') || '', g(l, 'SERIE') || '', String(g(l, 'NOTA')).trim()].join('|');
     if (!N[k]) N[k] = { especie: String(g(l, 'ESPECIE') || '').trim(), serie: String(g(l, 'SERIE') || '').trim(), nota: String(g(l, 'NOTA')).trim(), data: data(g(l, 'DATA')),
-      codigo: String(g(l, 'VENDEDOR') || '').trim() || null, condicao: String(g(l, 'CONDICAOPAGAMENTO') || '').trim(), forma: formaDe(g(l, 'CONDICAOPAGAMENTO')), valor: Math.round((parseFloat(g(l, 'VALOR_NOTA')) || 0) * 100) / 100 }; }
+      codigo: String(g(l, 'VENDEDOR') || '').trim() || null, condicao: String(g(l, 'CONDICAOPAGAMENTO') || '').trim(), forma: formaDe(g(l, 'CONDICAOPAGAMENTO')), valor: Math.round((parseFloat(g(l, 'VALOR_NOTA')) || 0) * 100) / 100,
+      cliente: semCod(g(l, 'CLIENTE_FORNECEDOR')), _nat: new Set() };
+    const n = N[k], cf = String(g(l, 'NOMECODFISCAL') || '').trim(), nat = String(g(l, 'NATUREZA_NOTA') || '').trim();
+    if (cf || nat) n._nat.add(cf ? cf.replace(/\s*-\s*(\d\.\d{3})$/, ' ($1)') : nat);
+    if (n.forma === SEM_FIN && g(l, 'NOMEPRODUTO')) (n.itens = n.itens || []).push({ p: semCod(g(l, 'NOMEPRODUTO')), q: Number(g(l, 'QTD_REAL')) || null, v: Math.round((parseFloat(g(l, 'VALOR_OPER')) || 0) * 100) / 100 }); }
+  Object.values(N).forEach((n) => { n.natureza = [...n._nat].join(' · ') || null; delete n._nat; });
   const notas = Object.values(N).filter((n) => n.data); if (!notas.length) throw new Error('O relatório não tem nenhuma venda.');
   const ds = notas.map((n) => n.data).sort(); const T = {}; notas.forEach((n) => (T[n.forma] = (T[n.forma] || 0) + n.valor));
   // loja escrita no próprio relatório (coluna FILIAL): MATRIZ = Itanhandu, FILIAL = Pouso Alto
@@ -2618,6 +2624,9 @@ ${vends.map((v) => `<div class="pv-l" data-tip="${esc(v.nome + ' · ' + SER.filt
 const SEM_FIN = 'Sem financeiro';
 const SF_TIPOS = [['bonificacao', 'Bonificação', '🎁'], ['transferencia', 'Transferência entre lojas', '🔁'], ['remessa', 'Remessa', '📦'], ['ja_pago', 'Já paga em outra nota', '🧾'], ['venda_errada', 'Venda com a forma errada', '⚠️'], ['outro', 'Outro', '✏️']];
 const sfTipo = (k) => SF_TIPOS.find((x) => x[0] === k);
+// palpite pelo CFOP / natureza do Órix (só pré-seleciona; quem confere é que salva)
+const sfPalpite = (nat) => { const x = String(nat || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase();
+  return /BONIFIC|BRINDE|AMOSTRA|DOAC/.test(x) ? 'bonificacao' : /TRANSFER/.test(x) ? 'transferencia' : /REMESSA|COMODATO|DEMONSTRA|CONSERTO|CONSIGNA|ARMAZENA/.test(x) ? 'remessa' : /VENDA/.test(x) ? 'venda_errada' : ''; };
 const podeSF = (u) => !S.me._sim && ((S.me.is_admin && !S.me.soLeitura) || (!!S.me.soLeitura && S.me.unidade === u));
 // aviso (Painel e Formas de pagamento): notas Sem financeiro que ninguém conferiu ainda
 async function avisoSemFin() {
@@ -2631,7 +2640,7 @@ async function vSemFin() {
   await D.unidades();
   const F = S._sf || (S._sf = { u: S.me.soLeitura && S.me.unidade ? S.me.unidade : '', st: 'pend', t: '' });
   let rs = [];
-  for (let de = 0; ; de += 1000) { const pg = await q(sb.from('vendas_pagto').select('id,unidade,mes,data,serie,nota,codigo,valor,sf_tipo,sf_obs,sf_por,sf_em').eq('forma', SEM_FIN).eq('mes', S.mes).order('data', { ascending: false }).range(de, de + 999)); rs = rs.concat(pg); if (pg.length < 1000) break; }
+  for (let de = 0; ; de += 1000) { const pg = await q(sb.from('vendas_pagto').select('id,unidade,mes,data,serie,nota,codigo,valor,cliente,natureza,itens,sf_tipo,sf_obs,sf_por,sf_em').eq('forma', SEM_FIN).eq('mes', S.mes).order('data', { ascending: false }).range(de, de + 999)); rs = rs.concat(pg); if (pg.length < 1000) break; }
   const [ov, ps] = await Promise.all([q(sb.from('orix_vendedores').select('codigo,nome,pessoa')).catch(() => []), D.pessoas()]);
   const P = {}; ps.forEach((p) => (P[p.id] = p)); const NV = {}; ov.forEach((o) => (NV[o.codigo] = (o.pessoa && P[o.pessoa] && P[o.pessoa].nome) || o.nome));
   const vend = (c) => (c && NV[c] ? esc(NV[c]) : `Código ${esc(c || '—')} <span class="chip al" title="Esse código de vendedor não está cadastrado no Órix">sem cadastro</span>`);
@@ -2642,11 +2651,15 @@ async function vSemFin() {
   const porLoja = S.unidades.map((u) => { const a = rs.filter((x) => x.unidade === u.id); if (!a.length) return ''; const p = a.filter((x) => !x.sf_tipo);
     return `<div class="card pad kpi"><div class="rot"><span class="ico">${ic('shop')}</span>${esc(curtoUnid(u.id))}</div><div class="val">${brl(soma(a))}</div><small>${a.length} nota${a.length > 1 ? 's' : ''} · ${p.length ? `<b style="color:var(--alerta-fg)">${p.length} para conferir</b>` : '<b style="color:var(--g700)">tudo conferido ✅</b>'}</small></div>`; }).join('');
   const porTipo = SF_TIPOS.map(([k, n, e]) => { const a = ok.filter((x) => x.sf_tipo === k); return a.length ? `<button class="chip-btn ${F.t === k ? 'on' : ''}" data-sf-f="t" data-v="${k}">${e} ${esc(n)} · ${a.length} · ${brl(soma(a))}</button>` : ''; }).join('');
-  const linha = (x) => { const t = sfTipo(x.sf_tipo), pode = podeSF(x.unidade);
+  const linha = (x) => { const t = sfTipo(x.sf_tipo), pode = podeSF(x.unidade), palp = !x.sf_tipo ? sfPalpite(x.natureza) : '', sel = x.sf_tipo || palp;
+    const its = Array.isArray(x.itens) ? x.itens : [];
+    const desc = x.cliente || x.natureza || its.length ? `<div class="sf-desc">${x.cliente ? `<div><span>Cliente</span><b>${esc(x.cliente)}</b></div>` : ''}${x.natureza ? `<div><span>Natureza no Órix</span><b>${esc(x.natureza)}</b></div>` : ''}${its.length ? `<details${its.length <= 3 ? ' open' : ''}><summary>${its.length} produto${its.length > 1 ? 's' : ''}</summary><ul>${its.map((i) => `<li>${i.q ? `<b>${String(i.q).replace('.', ',')}×</b> ` : ''}${esc(i.p)}${i.v ? ` <small>${brl(i.v)}</small>` : ''}</li>`).join('')}</ul></details>` : ''}</div>`
+      : '<div class="sf-desc sf-sem"><small>Sem descrição ainda: importe de novo o relatório de formas de pagamento deste mês para aparecer o cliente, a natureza e os produtos.</small></div>';
     const quem = x.sf_tipo ? `<small style="color:var(--suave)">Marcada por ${esc(x.sf_por || '—')}${x.sf_em ? ' em ' + new Date(x.sf_em).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : ''}</small>` : '';
-    const form = pode ? `<div class="sf-form"><select class="inp" data-sf-t="${x.id}"><option value="">O que é essa nota?</option>${SF_TIPOS.map(([k, n, e]) => `<option value="${k}" ${x.sf_tipo === k ? 'selected' : ''}>${e} ${esc(n)}</option>`).join('')}</select><input class="inp" data-sf-o="${x.id}" maxlength="500" placeholder="Observação (opcional): cliente, nota de origem…" value="${esc(x.sf_obs || '')}"><button class="btn" data-sf-ok="${x.id}">${ic('check', 16)} Salvar</button>${x.sf_tipo ? `<button class="btn sec" data-sf-x="${x.id}" title="Voltar para 'a conferir'">Desmarcar</button>` : ''}</div>`
+    const form = pode ? `<div class="sf-form"><select class="inp" data-sf-t="${x.id}"><option value="">O que é essa nota?</option>${SF_TIPOS.map(([k, n, e]) => `<option value="${k}" ${sel === k ? 'selected' : ''}>${e} ${esc(n)}</option>`).join('')}</select><input class="inp" data-sf-o="${x.id}" maxlength="500" placeholder="Observação (opcional): cliente, nota de origem…" value="${esc(x.sf_obs || '')}"><button class="btn" data-sf-ok="${x.id}">${ic('check', 16)} Salvar</button>${x.sf_tipo ? `<button class="btn sec" data-sf-x="${x.id}" title="Voltar para 'a conferir'">Desmarcar</button>` : ''}</div>`
       : `<div>${t ? `<span class="chip ${x.sf_tipo === 'venda_errada' ? 'al' : 'ok'}">${t[2]} ${esc(t[1])}</span>` : '<span class="chip al">A conferir</span>'}${x.sf_obs ? ` <small>${esc(x.sf_obs)}</small>` : ''}</div>`;
     return `<div class="card pad sf-l${x.sf_tipo ? ' feito' : ''}"><div class="sf-cab"><div><b>Nota ${esc(String(x.nota).replace(/^0+/, ''))}</b>${x.serie ? ` <small>série ${esc(x.serie)}</small>` : ''} · ${dataBR(x.data)} · ${esc(curtoUnid(x.unidade))}<br><small style="color:var(--suave)">Vendedor: ${vend(x.codigo)}</small></div><b class="sf-v">${brl(x.valor)}</b></div>
+${desc}${pode && palp ? `<small class="sf-palp">💡 Pré-selecionei "${esc(sfTipo(palp)[1])}" pela natureza da nota no Órix. Confira e clique em Salvar.</small>` : ''}
 ${pode && t ? `<div style="margin:6px 0"><span class="chip ${x.sf_tipo === 'venda_errada' ? 'al' : 'ok'}">${t[2]} ${esc(t[1])}</span></div>` : ''}${form}${quem}</div>`; };
   shell('semfin', `${topo('Notas "Sem financeiro"', 'Vendas · notas sem nada a receber, para conferir o que é cada uma', `<button class="btn sec" id="sf-xls">${ic('print', 18)} Baixar Excel</button>`)}
 <div class="aviso" style="margin-bottom:16px">${ic('info')}<div><b>O que é isso?</b> "Sem financeiro" é uma condição de pagamento do Órix para notas que <b>não geram nada a receber</b> (não criam boleto nem parcela). Normalmente é bonificação, transferência entre lojas, remessa ou mercadoria já paga em outra nota.<br><b>Hoje essas notas não entram no faturado, na meta nem na comissão</b>, e também não somam no caixa da tela Formas de pagamento.<br>Se alguma for <b>venda de verdade</b>, marque "Venda com a forma errada", corrija a condição de pagamento no Órix e importe de novo o faturamento e as formas de pagamento.</div></div>
@@ -2664,8 +2677,8 @@ ${lista.length ? `<div class="sf-lista">${lista.map(linha).join('')}</div><p sty
     salvar(id, t, $app.querySelector(`[data-sf-o="${id}"]`).value, b); }));
   $app.querySelectorAll('[data-sf-x]').forEach((b) => (b.onclick = () => salvar(b.dataset.sfX, null, '', b)));
   document.getElementById('sf-xls').onclick = async (ev) => { const b = ev.currentTarget; b.disabled = true; try { await carregaScript('https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js'); const X = window.XLSX, wb = X.utils.book_new();
-      const lin = lista.map((x) => [dataBR(x.data), curtoUnid(x.unidade), String(x.nota).replace(/^0+/, ''), x.serie || '', x.codigo && NV[x.codigo] ? NV[x.codigo] : 'Código ' + (x.codigo || '—') + ' (sem cadastro)', Math.round(Number(x.valor) * 100) / 100, x.sf_tipo ? sfTipo(x.sf_tipo)[1] : 'A conferir', x.sf_obs || '', x.sf_por || '']);
-      X.utils.book_append_sheet(wb, X.utils.aoa_to_sheet([['Rede do Campo · Notas "Sem financeiro"'], [`Loja: ${F.u ? curtoUnid(F.u) : 'todas'}`], [], ['Data', 'Loja', 'Nota', 'Série', 'Vendedor', 'Valor', 'O que é', 'Observação', 'Marcada por']].concat(lin)), 'Sem financeiro');
+      const lin = lista.map((x) => [dataBR(x.data), curtoUnid(x.unidade), String(x.nota).replace(/^0+/, ''), x.serie || '', x.codigo && NV[x.codigo] ? NV[x.codigo] : 'Código ' + (x.codigo || '—') + ' (sem cadastro)', Math.round(Number(x.valor) * 100) / 100, x.cliente || '', x.natureza || '', (Array.isArray(x.itens) ? x.itens : []).map((i) => (i.q ? i.q + 'x ' : '') + i.p).join('; '), x.sf_tipo ? sfTipo(x.sf_tipo)[1] : 'A conferir', x.sf_obs || '', x.sf_por || '']);
+      X.utils.book_append_sheet(wb, X.utils.aoa_to_sheet([['Rede do Campo · Notas "Sem financeiro"'], [`Loja: ${F.u ? curtoUnid(F.u) : 'todas'}`], [], ['Data', 'Loja', 'Nota', 'Série', 'Vendedor', 'Valor', 'Cliente', 'Natureza no Órix', 'Produtos', 'O que é', 'Observação', 'Marcada por']].concat(lin)), 'Sem financeiro');
       X.writeFile(wb, `sem-financeiro${F.u ? '-' + F.u : ''}.xlsx`); } catch (err) { toast('Não foi possível gerar o Excel: ' + (err.message || err), 5000); } b.disabled = false; };
 }
 const ROTAS_ESCRITA = new Set(['importar']);
