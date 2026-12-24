@@ -523,8 +523,8 @@ async function vTarefas() {
     q(sb.from('tarefas').select('*').lt('data', hoje).gte('data', addDiaISO(hoje, -14)).eq('excluida', false).eq('status', 'aberta').neq('aprovacao', 'recusada').order('data')),
     q(sb.from('tarefas').select('*').eq('aprovacao', 'pendente').eq('excluida', false).gte('data', hoje).order('data')),
     S._tfH ? q(sb.from('tarefa_historico').select('*').eq(S._tfH > 0 ? 'tarefa' : 'modelo', Math.abs(S._tfH)).order('id')) : Promise.resolve([])]);
-  const [folgas, daSemana] = await Promise.all([q(sb.from('tarefa_folgas').select('*').gte('data', sIni < F.data ? sIni : F.data).lte('data', sFim)).catch(() => []),
-    F.aba === 'semana' ? q(sb.from('tarefas').select('*').gte('data', sIni).lte('data', sFim).eq('excluida', false).neq('aprovacao', 'recusada').order('hora_limite', { ascending: true, nullsFirst: false }).order('id')).catch(() => []) : Promise.resolve([])]);
+  const [folgas, daSemana] = await Promise.all([q(sb.from('tarefa_folgas').select('*').gte('data', sIni < hoje ? sIni : hoje).lte('data', addDiaISO(sFim > hoje ? sFim : hoje, 14))).catch(() => []),
+    q(sb.from('tarefas').select('*').gte('data', sIni < hoje ? sIni : hoje).lte('data', addDiaISO(sFim > hoje ? sFim : hoje, 14)).eq('excluida', false).neq('aprovacao', 'recusada').order('hora_limite', { ascending: true, nullsFirst: false }).order('id')).catch(() => [])]);
   const folgaDe = (pid, d) => folgas.find((f) => f.pessoa === pid && f.data === d);
   const G = gs.find((g) => g.pessoa === S.me.id);
   const verTudo = S.me.is_admin && !S.me.soLeitura; // administração vê tudo
@@ -545,6 +545,17 @@ async function vTarefas() {
     !quem && t.criado_por && t.criado_por !== S.me.id ? `por ${esc((NOME[t.criado_por] || '').split(' ')[0])}` : ''].filter(Boolean).join(' · ');
   const extra = (t) => `${t.descricao ? `<div class="tf-desc">${esc(t.descricao).replace(/\n/g, '<br>')}</div>` : ''}${t.motivo ? `<div class="tf-mot"><b>Motivo:</b> ${esc(t.motivo)}</div>` : ''}`;
 
+  const doDiaX = (d) => daSemana.filter((x) => x.data === d && x.status !== 'cancelada' && (F.aba === 'minhas' ? x.responsavel === S.me.id && x.aprovacao === 'aprovada' : doTime(x)));
+  const folgasX = (d) => folgas.filter((f) => f.data === d && (F.aba === 'minhas' ? f.pessoa === S.me.id : time.some((p) => p.id === f.pessoa)));
+  const nav = `<div class="tf-strip"><button class="btn sec tf-sa" data-tf-sem="-7" title="Semana anterior">‹</button><div class="tf-dias">${SEM.map((d) => { const n = doDiaX(d), fg = folgasX(d).length, ab = n.filter((x) => x.status === 'aberta').length;
+    return `<button class="tf-dd${d === F.data ? ' on' : ''}${d === hoje ? ' hj' : ''}${d < hoje ? ' pas' : ''}" data-tf-ir-dia="${d}"><small>${d === hoje ? 'Hoje' : DIA_SEM[new Date(d + 'T12:00:00').getDay()]}</small><b>${d.slice(8, 10)}</b><span class="tf-ddn" data-n="${n.length || '—'}">${n.length ? `${n.length} tarefa${n.length > 1 ? 's' : ''}` : '—'}</span>${fg ? `<span class="tf-ddf">🌴 ${fg}</span>` : ''}${ab && d < hoje ? '<i class="tf-dda" title="Ficou tarefa por fazer"></i>' : ''}</button>`; }).join('')}</div><button class="btn sec tf-sa" data-tf-sem="7" title="Próxima semana">›</button></div>
+<div class="tf-dtit"><h2>${dLabel(F.data)}</h2>${F.data !== hoje ? '<button class="chip-btn" data-tf-d="0">Voltar para hoje</button>' : ''}</div>`;
+  // dia sem nada: mostra os próximos dias que têm tarefa, para não parecer que não existe nenhuma
+  const proxDias = (mine) => { const ds = [...new Set(daSemana.filter((x) => x.data > F.data && x.status !== 'cancelada' && (mine ? x.responsavel === S.me.id && x.aprovacao === 'aprovada' : doTime(x))).map((x) => x.data))].sort().slice(0, 5);
+    if (!ds.length) return '';
+    return `<div class="tf-prox"><b>Próximos dias com tarefa</b>${ds.map((d) => { const ts = daSemana.filter((x) => x.data === d && x.status !== 'cancelada' && (mine ? x.responsavel === S.me.id && x.aprovacao === 'aprovada' : doTime(x)));
+      const quem = [...new Set(ts.map((x) => (NOME[x.responsavel] || '').split(' ')[0]))];
+      return `<button class="tf-pd" data-tf-ir-dia="${d}"><span class="tf-pdd">${dLabel(d)}</span><span class="tf-pdt">${mine ? ts.slice(0, 2).map((x) => esc(x.titulo)).join(' · ') + (ts.length > 2 ? ` · +${ts.length - 2}` : '') : `${ts.length} tarefa${ts.length > 1 ? 's' : ''} · ${quem.slice(0, 4).map(esc).join(', ')}${quem.length > 4 ? ` e mais ${quem.length - 4}` : ''}`}</span><span class="tf-pdi">Ver →</span></button>`; }).join('')}</div>`; };
   // ---- minhas
   const minhas = doDia.filter((t) => t.responsavel === S.me.id && t.aprovacao === 'aprovada' && t.status !== 'cancelada');
   const nFeitas = minhas.filter((t) => t.status === 'feita').length;
@@ -556,7 +567,7 @@ ${marca && t.status === 'aberta' ? `<button class="btn sec tf-b" data-tf-nc>Não
   const minhasAtr = F.data === hoje ? atras.filter((t) => t.responsavel === S.me.id && t.aprovacao === 'aprovada') : [];
   const minhaFolga = folgaDe(S.me.id, F.data);
   const vMinhas = `${minhaFolga ? `<div class="aviso verde tf-folga-av">🌴 <div><b>${F.data === hoje ? 'Hoje é sua folga!' : 'Folga neste dia.'}</b>${minhaFolga.obs ? ' ' + esc(minhaFolga.obs) : ' Bom descanso.'}</div></div>` : ''}${minhasAtr.length ? `<div class="card pad tf-pend" style="margin-bottom:14px"><div class="tf-pcab"><b>⚠️ Ficaram pendentes</b><small>de dias anteriores, ainda para fazer</small></div>${minhasAtr.map((t) => itMinha(t).replace('<small>', `<small>${dLabel(t.data)} · `)).join('')}</div>` : ''}<div class="card pad">${minhas.length ? `<div class="tf-prog"><b>${nFeitas} de ${minhas.length}</b> feita${nFeitas === 1 ? '' : 's'}${nFeitas === minhas.length ? ' 🎉 Tudo pronto!' : ''}<div class="ac-barra"><i style="width:${Math.round((nFeitas / minhas.length) * 100)}%"></i></div></div>` : ''}
-${minhas.map(itMinha).join('') || `<div class="vazio tf-vazio">Nenhuma tarefa para você ${F.data === hoje ? 'hoje' : 'neste dia'}. 🌾</div>`}</div>`;
+${minhas.map(itMinha).join('') || `<div class="tf-vz-c"><span>🌾</span><div><b>Nenhuma tarefa para você ${F.data === hoje ? 'hoje' : 'neste dia'}</b><small>Quando chegar alguma, aparece aqui.</small></div></div>${proxDias(true)}`}</div>`;
 
   // ---- editar / excluir / histórico (k > 0 tarefa do dia, k < 0 tarefa fixa)
   const btsGerir = (x, k) => `<button class="btn sec tf-b" data-tf-ed="${k}">${ic('edit', 14)} Editar</button><button class="btn sec tf-b" data-tf-del="${k}">Excluir</button><button class="btn sec tf-b ${S._tfH === k ? 'on' : ''}" data-tf-hist="${k}">Histórico</button>`;
@@ -608,11 +619,11 @@ ${G && !G.aprova ? '<small class="tf-esp">Depois de salvar, a tarefa volta para 
 <div class="tf-rep so-tarefa"><b>Repetir toda semana</b> <small>(vira tarefa fixa; deixe sem marcar para ser só deste dia)</small><div>${DIA_SEM.map((d, i) => `<label class="tf-dia"><input type="checkbox" name="dias" value="${i}"><span>${d}</span></label>`).join('')}</div></div>
 ${G && !G.aprova ? `<div class="aviso amarelo so-tarefa" style="margin:0">${ic('clock')}<div>A tarefa só aparece para a pessoa depois que o <b>Matheus</b>${G.escopo === 'pa' ? ' ou o <b>Ismael</b>' : ''} aprovar.</div></div>` : ''}
 <div class="acoes" style="justify-content:flex-end"><button class="btn so-tarefa" type="submit">${ic('check', 18)} ${G && G.aprova ? 'Publicar tarefa' : 'Mandar para aprovação'}</button><button class="btn so-folga" type="submit">🌴 Marcar folga</button></div></form></details>` : '';
-  const vEquipe = `${form}${faixaFolga}<div class="tf-res">${[['feita', 'Feitas', 'ok'], ['aberta', 'A fazer', ''], ['atr', 'Atrasadas', 'sol'], ['nc', 'Não conseguiram', 'al'], ['pend', 'Esperando aprovação', 'sol']]
-    .map(([k, l, c]) => `<div class="tf-n ${cnt[k] ? c : ''}"><b>${cnt[k]}</b><small>${l}</small></div>`).join('')}</div>
+  const vEquipe = `${form}${faixaFolga}${eqDia.length ? `<div class="tf-res">${[['feita', 'Feitas', 'ok'], ['aberta', 'A fazer', ''], ['atr', 'Atrasadas', 'sol'], ['nc', 'Não conseguiram', 'al'], ['pend', 'Esperando aprovação', 'sol']]
+    .filter(([k]) => cnt[k] || k === 'feita' || k === 'aberta').map(([k, l, c]) => `<div class="tf-n ${cnt[k] ? c : ''}"><b>${cnt[k]}</b><small>${l}</small></div>`).join('')}</div>` : ''}
 ${porPessoa.map(({ p, ts }) => { const ap = ts.filter((t) => t.aprovacao === 'aprovada' && t.status !== 'cancelada'), fe = ap.filter((t) => t.status === 'feita').length;
     return `<div class="card pad tf-pes"><div class="tf-pcab"><b>${esc(p.nome)}</b><small>${esc(curtoUnid(p.unidade || ''))}${ap.length ? ` · ${fe} de ${ap.length} feita${fe === 1 ? '' : 's'}` : ''}</small></div>${ts.map((t) => itEq(t, false)).join('')}</div>`; }).join('')
-    || `<div class="card pad"><div class="vazio tf-vazio">Nenhuma tarefa ${F.data === hoje ? 'hoje' : 'neste dia'}.${pode ? ' Toque em <b>Nova tarefa</b> para começar.' : ''}</div></div>`}
+    || `<div class="card pad tf-vz"><div class="tf-vz-c"><span>📭</span><div><b>Nenhuma tarefa ${F.data === hoje ? 'para hoje' : 'neste dia'}</b><small>${pode ? 'Use <b>Nova tarefa ou folga</b> para lançar.' : 'Escolha outro dia na faixa acima.'}</small></div></div>${proxDias(false)}</div>`}
 ${semTarefa.length && porPessoa.length ? `<small class="tf-sem">Sem tarefa ${F.data === hoje ? 'hoje' : 'neste dia'}: ${semTarefa.map((p) => esc(p.nome)).join(', ')}</small>` : ''}
 ${passados.length && F.data === hoje ? `<div class="card pad tf-pes" style="margin-top:16px"><div class="tf-pcab"><b>Ficaram de dias anteriores</b><small>passe para hoje ou cancele</small></div>${passados.map((t) => itEq({ ...t }, true).replace('<small>', `<small><b>${esc(NOME[t.responsavel] || '')}</b> · `)).join('')}</div>` : ''}`;
 
@@ -642,7 +653,6 @@ ${pode && alcanca(m.responsavel) ? (S._tfEd === -m.id ? edForm(m, -m.id) : `<div
 ${form}<div class="card tf-semana"><div class="tab-wrap"><table><thead><tr><th>Pessoa</th>${SEM.map((d) => `<th class="${d === hoje ? 'hj' : ''}" data-tf-ir="${d}">${DIA_SEM[new Date(d + 'T12:00:00').getDay()]}<small>${dDM(d)}</small></th>`).join('')}</tr></thead>
 <tbody>${semTime.map((p) => `<tr><td class="sm-p"><b>${esc(p.nome)}</b><small>${esc(curtoUnid(p.unidade || ''))}</small></td>${SEM.map((d) => cel(p, d)).join('')}</tr>`).join('')}</tbody></table></div>
 <small class="tf-sem" style="padding:10px 16px 14px;margin:0">▫️ a fazer · ✅ feita · 🟠 atrasada · ⚠️ não conseguiu · ⏳ esperando aprovação · 🌴 folga. Toque num dia para ver e mexer nas tarefas.</small></div>`;
-  const nav = `<div class="card pad tf-nav"><button class="btn sec" data-tf-d="-1" title="Dia anterior">‹</button><b>${dLabel(F.data)}</b><button class="btn sec" data-tf-d="1" title="Próximo dia">›</button>${F.data !== hoje ? '<button class="chip-btn" data-tf-d="0">Voltar para hoje</button>' : ''}</div>`;
   const tabs = abas.length > 1 ? `<div class="tf-abas">${abas.map(([k, l]) => `<button class="chip-btn ${F.aba === k ? 'on' : ''}" data-tf-aba="${k}">${l}${k === 'aprovar' && nAprovar ? ` (${nAprovar})` : k === 'minhas' && minhas.length - nFeitas + minhasAtr.length ? ` (${minhas.length - nFeitas + minhasAtr.length})` : ''}</button>`).join('')}</div>` : '';
   const corpo = F.aba === 'equipe' ? nav + vEquipe : F.aba === 'semana' ? vSemana : F.aba === 'aprovar' ? vAprovar : F.aba === 'fixas' ? vFixas : nav + vMinhas;
   S._tfAv = null;
@@ -655,6 +665,7 @@ ${form}<div class="card tf-semana"><div class="tab-wrap"><table><thead><tr><th>P
   $app.querySelectorAll('[data-tf-d]').forEach((b) => (b.onclick = () => { const n = Number(b.dataset.tfD); F.data = n ? addDiaISO(F.data, n) : hoje; render(); }));
   $app.querySelectorAll('[data-tf-sem]').forEach((b) => (b.onclick = () => { F.data = addDiaISO(F.data, Number(b.dataset.tfSem)); render(); }));
   $app.querySelectorAll('[data-tf-ir]').forEach((c) => (c.onclick = () => { F.data = c.dataset.tfIr; F.aba = 'equipe'; render(); }));
+  $app.querySelectorAll('[data-tf-ir-dia]').forEach((c) => (c.onclick = () => { F.data = c.dataset.tfIrDia; render(); }));
   $app.querySelectorAll('[data-tf-folga-x]').forEach((b) => (b.onclick = () => { if (confirm('Desmarcar esta folga?')) run(sb.rpc('tirar_folga', { p_id: Number(b.dataset.tfFolgaX) }), 'Folga desmarcada.'); }));
   $app.querySelectorAll('[data-tf-ok]').forEach((b) => (b.onclick = () => { const t = [...minhas, ...minhasAtr].find((x) => x.id === idDe(b));
     run(sb.rpc('marcar_tarefa', { p_id: t.id, p_status: t.status === 'feita' ? 'aberta' : 'feita' }), t.status === 'feita' ? '' : 'Boa! Tarefa feita. ✅'); }));
