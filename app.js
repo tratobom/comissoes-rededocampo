@@ -5,6 +5,9 @@ const CFG = window.APP_CONFIG || {};
 const sb = window.supabase.createClient(CFG.SUPABASE_URL, CFG.SUPABASE_KEY);
 const $app = document.getElementById('app');
 const S = { session: null, me: null, mes: null, unidades: [] };
+// link de e-mail (recuperar senha / confirmar) que voltou com erro: vencido ou já usado
+try { const h = new URLSearchParams(location.hash.replace(/^#/, '') + '&' + location.search.replace(/^\?/, '')); const ec = h.get('error_code') || h.get('error');
+  if (ec) { S.linkErro = /expired|invalid|access_denied/i.test(ec + ' ' + (h.get('error_description') || '')) ? 'Esse link já venceu ou já foi usado. Clique em "Esqueci minha senha" UMA vez e abra só o e-mail mais recente (veja também a caixa de spam).' : 'Não deu certo abrir o link: ' + (h.get('error_description') || ec); history.replaceState(null, '', location.pathname); } } catch (e) {}
 
 /* ---------------- utilidades ---------------- */
 const esc = (v) => String(v == null ? '' : v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -553,11 +556,21 @@ ${cad ? '<button class="btn sec" type="button" id="voltar">Já tenho conta: entr
   const pa = document.getElementById('primeiro'); if (pa) pa.onclick = () => vLogin('cadastro');
   const vo = document.getElementById('voltar'); if (vo) vo.onclick = () => vLogin();
   const es = document.getElementById('esqueci');
+  if (S.linkErro) msg.textContent = S.linkErro;
   if (es) es.onclick = async () => {
     const email = String(new FormData(f).get('email') || '').trim();
     if (!email) { msg.textContent = 'Digite seu e-mail acima e clique de novo.'; return; }
+    if (es.disabled) return;
+    S.linkErro = null;
+    es.disabled = true; es.textContent = 'Enviando…'; msg.textContent = '';
     const { error } = await sb.auth.resetPasswordForEmail(email, { redirectTo: location.origin + location.pathname });
-    msg.style.color = 'var(--g700)'; msg.textContent = error ? error.message : 'Se o e-mail estiver cadastrado, você vai receber um link para criar nova senha.';
+    const espera = error && /(\d+)\s*seconds?/i.exec(error.message);
+    if (error && !espera && !/rate|limit/i.test(error.message)) { msg.style.color = ''; msg.textContent = 'Não foi possível enviar agora: ' + error.message; es.disabled = false; es.textContent = 'Esqueci minha senha'; return; }
+    msg.style.color = 'var(--g700)';
+    msg.textContent = error ? 'O link já foi enviado há pouco. Confira seu e-mail (e o spam) e use só o e-mail mais recente.' : 'Pronto! Se o e-mail estiver cadastrado, chega um link para criar nova senha. Abra só o e-mail mais recente (veja também o spam). Pedir de novo cancela o link anterior.';
+    let t = espera ? Number(espera[1]) : 60;
+    const tick = () => { if (!document.body.contains(es)) return; if (t <= 0) { es.disabled = false; es.textContent = 'Esqueci minha senha'; return; } es.textContent = 'Pedir de novo em ' + t + 's'; t--; setTimeout(tick, 1000); };
+    tick();
   };
 }
 
