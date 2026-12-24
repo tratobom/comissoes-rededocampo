@@ -1,54 +1,100 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 220 240" role="img" aria-label="Espantalho, o mascote da Rede do Campo">
-  <!-- chão e sombra -->
-  <ellipse cx="110" cy="232" rx="62" ry="7" fill="#0B3D22" opacity=".12"/>
-  <!-- estaca de madeira -->
-  <rect x="104" y="150" width="12" height="84" rx="3" fill="#8A5A2B"/>
-  <rect x="20" y="118" width="180" height="11" rx="5" fill="#9C6A35"/>
-  <!-- palha saindo das mãos -->
-  <path d="M22 122l-14-8M22 124l-16 2M22 127l-13 10M24 129l-6 14" stroke="#E3B23C" stroke-width="4" stroke-linecap="round"/>
-  <path d="M198 122l14-8M198 124l16 2M198 127l13 10M196 129l6 14" stroke="#E3B23C" stroke-width="4" stroke-linecap="round"/>
-  <!-- mangas da camisa xadrez -->
-  <path d="M28 114h56v22H28z" fill="#E8743B"/>
-  <path d="M136 114h56v22h-56z" fill="#E8743B"/>
-  <path d="M42 114v22M58 114v22M72 114v22M150 114v22M164 114v22M178 114v22M28 125h56M136 125h56" stroke="#B9542A" stroke-width="2.5" opacity=".7"/>
-  <!-- corpo: camisa + jardineira verde -->
-  <path d="M76 108h68l8 82H68z" fill="#E8743B"/>
-  <path d="M86 108v82M98 108v82M122 108v82M134 108v82M72 130h76M70 152h80M69 172h82" stroke="#B9542A" stroke-width="2.5" opacity=".6"/>
-  <path d="M76 146h68l6 56H70z" fill="#2E7D3A"/>
-  <path d="M86 146l-4-34M134 146l4-34" stroke="#2E7D3A" stroke-width="8" stroke-linecap="round"/>
-  <rect x="94" y="156" width="32" height="20" rx="4" fill="#1F6A2F"/>
-  <circle cx="84" cy="148" r="4" fill="#F2C230"/><circle cx="136" cy="148" r="4" fill="#F2C230"/>
-  <!-- remendo -->
-  <rect x="80" y="182" width="16" height="13" rx="2" fill="#B9C82C" transform="rotate(-8 88 188)"/>
-  <path d="M82 184l12 9M84 194l10-10" stroke="#7E8C1C" stroke-width="1.6"/>
-  <!-- palha saindo da calça -->
-  <path d="M74 202l-4 12M84 203l-2 14M136 203l2 14M146 202l4 12" stroke="#E3B23C" stroke-width="4" stroke-linecap="round"/>
-  <!-- cabeça de saco de pano -->
-  <path d="M110 40c26 0 40 18 40 38s-14 34-40 34-40-14-40-34 14-38 40-38z" fill="#E9D3A8"/>
-  <path d="M84 98q26 12 52 0" stroke="#9C6A35" stroke-width="3" fill="none" stroke-linecap="round"/>
-  <path d="M90 100l-6 10M110 104v12M130 100l6 10" stroke="#E3B23C" stroke-width="4" stroke-linecap="round"/>
-  <!-- olhos de botão -->
-  <circle cx="96" cy="74" r="7" fill="#3B2A12"/><circle cx="124" cy="74" r="7" fill="#3B2A12"/>
-  <circle cx="94" cy="72" r="2" fill="#fff"/><circle cx="122" cy="72" r="2" fill="#fff"/>
-  <!-- bochechas e sorriso costurado -->
-  <circle cx="86" cy="86" r="5.5" fill="#F29C8A" opacity=".55"/><circle cx="134" cy="86" r="5.5" fill="#F29C8A" opacity=".55"/>
-  <path d="M96 88q14 12 28 0" stroke="#3B2A12" stroke-width="3" fill="none" stroke-linecap="round"/>
-  <path d="M99 89l-2 5M105 92l-1 5M111 93v5M117 92l1 5M123 89l2 5" stroke="#3B2A12" stroke-width="1.8" stroke-linecap="round"/>
-  <!-- nariz triangular -->
-  <path d="M110 78l-5 8h10z" fill="#E8743B"/>
-  <!-- chapéu de palha amassado -->
-  <ellipse cx="110" cy="46" rx="58" ry="11" fill="#E3B23C" transform="rotate(-5 110 46)"/>
-  <path d="M80 46c-2-20 10-34 30-34s32 12 30 32z" fill="#F2C230"/>
-  <path d="M81 38c18 4 40 4 58-2l1 8c-20 5-40 6-59 2z" fill="#2E7D3A"/>
-  <path d="M96 20l4 16M116 14l-2 22M130 22l-4 14" stroke="#D9A42E" stroke-width="2" opacity=".7"/>
-  <!-- broto no chapéu -->
-  <path d="M136 36c2-8 4-12 8-16" stroke="#3E9B47" stroke-width="3" stroke-linecap="round" fill="none"/>
-  <path d="M144 22c-2-9 4-15 12-15 1 9-4 15-12 15z" fill="#6CBF4B"/>
-  <!-- passarinho amigo no braço -->
-  <ellipse cx="170" cy="108" rx="11" ry="8" fill="#F2C230"/>
-  <circle cx="178" cy="101" r="6" fill="#F2C230"/>
-  <circle cx="180" cy="100" r="1.6" fill="#3B2A12"/>
-  <path d="M184 101l6 2-6 2z" fill="#E8743B"/>
-  <path d="M160 106l-8-4 2 8z" fill="#D9A42E"/>
-  <path d="M168 115v4M173 115v4" stroke="#8A5A2B" stroke-width="2" stroke-linecap="round"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 260" role="img" aria-label="Espantalho, o mascote da Rede do Campo">
+  <defs>
+    <linearGradient id="saco" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#F1DEB4"/><stop offset=".6" stop-color="#DDBE86"/><stop offset="1" stop-color="#C39B5C"/></linearGradient>
+    <radialGradient id="sacoLuz" cx=".35" cy=".3" r=".7"><stop offset="0" stop-color="#fff" stop-opacity=".35"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient>
+    <pattern id="trama" width="5" height="5" patternUnits="userSpaceOnUse"><path d="M0 2.5h5M2.5 0v5" stroke="#9C7A45" stroke-width=".6" opacity=".35"/></pattern>
+    <linearGradient id="chapeu" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#F6D46A"/><stop offset="1" stop-color="#D49C2A"/></linearGradient>
+    <linearGradient id="aba" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#EDC152"/><stop offset="1" stop-color="#B98320"/></linearGradient>
+    <pattern id="palhaChapeu" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(35)"><path d="M0 3h6" stroke="#A8761C" stroke-width=".8" opacity=".45"/></pattern>
+    <linearGradient id="xadrez" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#E8743B"/><stop offset="1" stop-color="#B9502A"/></linearGradient>
+    <pattern id="xad" width="12" height="12" patternUnits="userSpaceOnUse"><rect width="12" height="12" fill="none"/><path d="M0 6h12M6 0v12" stroke="#7E2F14" stroke-width="2.2" opacity=".45"/><path d="M0 2h12M2 0v12" stroke="#F4A06A" stroke-width=".8" opacity=".5"/></pattern>
+    <linearGradient id="jeans" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3A8E46"/><stop offset="1" stop-color="#1D5A28"/></linearGradient>
+    <linearGradient id="madeira" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#6E4520"/><stop offset=".5" stop-color="#9C6A35"/><stop offset="1" stop-color="#6E4520"/></linearGradient>
+    <linearGradient id="madeiraH" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#A8743C"/><stop offset="1" stop-color="#6E4520"/></linearGradient>
+    <radialGradient id="ave" cx=".4" cy=".35" r=".7"><stop offset="0" stop-color="#FBE38A"/><stop offset="1" stop-color="#D9A42E"/></radialGradient>
+    <filter id="sombra" x="-20%" y="-20%" width="140%" height="140%"><feDropShadow dx="0" dy="2" stdDeviation="2" flood-color="#3B2A12" flood-opacity=".25"/></filter>
+  </defs>
+
+  <ellipse cx="120" cy="251" rx="70" ry="7" fill="#0B3D22" opacity=".14"/>
+
+  <!-- estaca e travessa -->
+  <rect x="113" y="160" width="14" height="92" rx="3" fill="url(#madeira)"/>
+  <path d="M116 175v70M123 168v60" stroke="#5A3816" stroke-width="1" opacity=".5"/>
+  <rect x="18" y="124" width="204" height="12" rx="5" fill="url(#madeiraH)"/>
+
+  <g filter="url(#sombra)">
+    <!-- palha das mãos -->
+    <g stroke-linecap="round" stroke-width="3.2">
+      <path d="M30 128l-20-10M30 130l-23-1M30 133l-21 9M32 135l-12 16M34 136l-4 18" stroke="#C9952B"/>
+      <path d="M30 129l-17-14M31 132l-19 4M33 134l-17 13" stroke="#F2CF63"/>
+      <path d="M210 128l20-10M210 130l23-1M210 133l21 9M208 135l12 16M206 136l4 18" stroke="#C9952B"/>
+      <path d="M210 129l17-14M209 132l19 4M207 134l17 13" stroke="#F2CF63"/>
+    </g>
+
+    <!-- mangas -->
+    <path d="M30 118q30-6 60 2v24q-30-6-60 0z" fill="url(#xadrez)"/><path d="M30 118q30-6 60 2v24q-30-6-60 0z" fill="url(#xad)"/>
+    <path d="M210 118q-30-6-60 2v24q30-6 60 0z" fill="url(#xadrez)"/><path d="M210 118q-30-6-60 2v24q30-6 60 0z" fill="url(#xad)"/>
+    <path d="M30 118v26M210 118v26" stroke="#7E2F14" stroke-width="2"/>
+
+    <!-- camisa -->
+    <path d="M82 112q38-10 76 0l8 92H74z" fill="url(#xadrez)"/>
+    <path d="M82 112q38-10 76 0l8 92H74z" fill="url(#xad)"/>
+    <path d="M104 110l16 16 16-16" fill="#B9502A"/>
+    <path d="M104 110l16 16 16-16" stroke="#7E2F14" stroke-width="1.5" fill="none"/>
+
+    <!-- jardineira -->
+    <path d="M82 152h76l8 64H74z" fill="url(#jeans)"/>
+    <path d="M92 153l-5-40M148 153l5-40" stroke="url(#jeans)" stroke-width="9" stroke-linecap="round"/>
+    <path d="M92 153l-5-40M148 153l5-40" stroke="#14421D" stroke-width="1" stroke-dasharray="3 3" opacity=".6"/>
+    <rect x="102" y="162" width="36" height="24" rx="4" fill="#245F2E" stroke="#14421D" stroke-width="1"/>
+    <path d="M104 166h32" stroke="#F2CF63" stroke-width="1" stroke-dasharray="2.5 2.5" opacity=".8"/>
+    <circle cx="90" cy="154" r="4.5" fill="#F2C230" stroke="#A8761C" stroke-width="1"/><circle cx="150" cy="154" r="4.5" fill="#F2C230" stroke="#A8761C" stroke-width="1"/>
+    <g transform="rotate(-8 92 196)"><rect x="83" y="188" width="18" height="15" rx="2" fill="#B9C82C"/><path d="M85 190l14 11M87 201l12-11" stroke="#6E7A12" stroke-width="1.4"/><rect x="83" y="188" width="18" height="15" rx="2" fill="none" stroke="#6E7A12" stroke-dasharray="2 2"/></g>
+
+    <!-- palha da calça -->
+    <g stroke-linecap="round" stroke-width="3.2"><path d="M78 214l-5 14M88 215l-2 17M98 215l1 13M142 215l-1 13M152 215l2 17M162 214l5 14" stroke="#C9952B"/><path d="M83 215l-3 15M157 215l3 15" stroke="#F2CF63"/></g>
+
+    <!-- cabeça de saco -->
+    <path d="M120 40c30 0 46 20 46 42 0 24-18 38-46 38s-46-14-46-38c0-22 16-42 46-42z" fill="url(#saco)"/>
+    <path d="M120 40c30 0 46 20 46 42 0 24-18 38-46 38s-46-14-46-38c0-22 16-42 46-42z" fill="url(#trama)"/>
+    <path d="M120 40c30 0 46 20 46 42 0 24-18 38-46 38s-46-14-46-38c0-22 16-42 46-42z" fill="url(#sacoLuz)"/>
+    <path d="M88 106q32 14 64 0" stroke="#7A5424" stroke-width="3" fill="none" stroke-linecap="round"/>
+    <path d="M90 107l3-3M98 110l2-4M106 112l1-4M114 113v-4M122 113v-4M130 112l-1-4M138 110l-2-4M146 107l-3-3" stroke="#5A3816" stroke-width="1.4" stroke-linecap="round"/>
+    <g stroke-linecap="round" stroke-width="3"><path d="M96 110l-7 13M108 113l-3 14M120 114v14M132 113l3 14M144 110l7 13" stroke="#C9952B"/><path d="M102 112l-4 12M138 112l4 12" stroke="#F2CF63"/></g>
+
+    <!-- olhos de botão costurados -->
+    <circle cx="104" cy="78" r="9" fill="#2B1E0E"/><circle cx="136" cy="78" r="9" fill="#2B1E0E"/>
+    <circle cx="104" cy="78" r="9" fill="none" stroke="#4A3418" stroke-width="2"/><circle cx="136" cy="78" r="9" fill="none" stroke="#4A3418" stroke-width="2"/>
+    <path d="M100 74l8 8M108 74l-8 8M132 74l8 8M140 74l-8 8" stroke="#8C6A3A" stroke-width="1.4" opacity=".8"/>
+    <circle cx="101" cy="74" r="2.2" fill="#fff" opacity=".85"/><circle cx="133" cy="74" r="2.2" fill="#fff" opacity=".85"/>
+    <!-- bochechas -->
+    <ellipse cx="92" cy="92" rx="7" ry="5" fill="#E88A70" opacity=".4"/><ellipse cx="148" cy="92" rx="7" ry="5" fill="#E88A70" opacity=".4"/>
+    <!-- nariz de pano -->
+    <path d="M120 82l-6 10h12z" fill="#E8743B" stroke="#9C3F1C" stroke-width="1.2" stroke-linejoin="round"/>
+    <!-- sorriso costurado -->
+    <path d="M104 96q16 13 32 0" stroke="#2B1E0E" stroke-width="3" fill="none" stroke-linecap="round"/>
+    <path d="M107 97l-2 6M113 101l-1 6M120 102v6M127 101l1 6M133 97l2 6" stroke="#2B1E0E" stroke-width="1.8" stroke-linecap="round"/>
+
+    <!-- chapéu de palha -->
+    <ellipse cx="120" cy="46" rx="66" ry="13" fill="url(#aba)" transform="rotate(-5 120 46)"/>
+    <ellipse cx="120" cy="46" rx="66" ry="13" fill="url(#palhaChapeu)" transform="rotate(-5 120 46)"/>
+    <path d="M87 47c-3-22 10-38 33-38s36 14 33 36z" fill="url(#chapeu)"/>
+    <path d="M87 47c-3-22 10-38 33-38s36 14 33 36z" fill="url(#palhaChapeu)"/>
+    <path d="M88 38c20 5 44 4 64-3l1 9c-22 6-44 7-65 2z" fill="#2E7D3A"/>
+    <path d="M88 38c20 5 44 4 64-3" stroke="#1D5A28" stroke-width="1" fill="none"/>
+    <path d="M60 54l-6 8M70 57l-4 9M172 47l7 6M180 43l7 4" stroke="#C9952B" stroke-width="2.5" stroke-linecap="round"/>
+    <!-- broto -->
+    <path d="M148 38c3-9 6-14 10-18" stroke="#3E9B47" stroke-width="3" stroke-linecap="round" fill="none"/>
+    <path d="M158 22c-2-10 5-17 14-17 1 10-5 17-14 17z" fill="#6CBF4B"/><path d="M158 22c3-5 7-10 13-15" stroke="#3E9B47" stroke-width="1" fill="none"/>
+    <path d="M155 28c-9-3-12-11-10-18 8 2 12 9 10 18z" fill="#B9C82C"/>
+
+    <!-- passarinho -->
+    <ellipse cx="186" cy="114" rx="12" ry="9" fill="url(#ave)"/>
+    <path d="M178 112q8 6 16 0" stroke="#C9952B" stroke-width="1.5" fill="none"/>
+    <circle cx="195" cy="106" r="7" fill="url(#ave)"/>
+    <circle cx="197" cy="105" r="1.8" fill="#2B1E0E"/><circle cx="197.6" cy="104.4" r=".6" fill="#fff"/>
+    <path d="M201 106l7 2-7 2z" fill="#E8743B"/>
+    <path d="M175 112l-10-5 3 10z" fill="#C9952B"/>
+    <path d="M183 122v5M189 122v5" stroke="#6E4520" stroke-width="2" stroke-linecap="round"/>
+  </g>
 </svg>

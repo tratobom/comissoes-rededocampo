@@ -471,7 +471,7 @@ ${lista.some((x) => x.status === 'aprovada') ? `<button class="btn sec" id="sg-c
   }
   const novas = lista.filter((x) => x.status === 'nova').length;
   const fala = verTudo ? `Oi! Aqui ficam as ideias da equipe. ${novas ? `Tem <b>${novas} nova${novas > 1 ? 's' : ''}</b> esperando você.` : 'Nenhuma nova por enquanto.'} Eu fico de olho na plantação, e o que for aprovado a gente planta no sistema. 🌱`
-    : `Oi! Eu sou o <b>Espantalho</b>, tomo conta da plantação da Rede do Campo. Tem uma ideia para melhorar o sistema ou a loja, ou viu algo que não está funcionando? Me conta aqui que eu levo para a administração. Ideia boa a gente planta e vê crescer! 🌾`;
+    : `Oi! Eu sou o <b>Espantalho</b> e tomo conta da plantação da Rede do Campo. Tem uma ideia para o sistema ou a loja, ou viu algo que não funciona? Me conta aqui! Ideia boa a gente planta e vê crescer. 🌾`;
   shell('sugestoes', `${topo(NOME_SUG, 'Sugestões e melhorias', '', false)}<div class="jd-cab"><img src="espantalho.svg" alt="Espantalho, o mascote da Rede do Campo" class="jd-img"><div class="jd-fala">${fala}</div></div>${corpo}`);
   const fs = document.getElementById('f-sg');
   if (fs) fs.onsubmit = async (e) => { e.preventDefault(); const f = new FormData(fs); const bt = fs.querySelector('[type=submit]'); bt.disabled = true;
