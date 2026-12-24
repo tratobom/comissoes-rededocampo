@@ -732,7 +732,14 @@ async function vUso() {
   const adm = S.me.is_admin && !S.me.soLeitura, max = Math.max(1, ...lista.map((r) => r.pontos || 0));
   const detalhe = (d) => USO_PTS.filter(([k]) => d && d[k]).sort((a, b) => d[b[0]] * b[1] - d[a[0]] * a[1]).map(([k, , um, varios]) => `${d[k]} ${d[k] === 1 ? um : varios}`).join(' · ') || 'nenhuma ação no período';
   const eu = lista.find((r) => r.eu);
-  const linhas = lista.map((r) => `<div class="ac-rk uso-rk ${adm ? '' : 'uso-pos'} ${r.posicao ? '' : 'zero'} ${r.eu ? 'ac-eu' : ''}"><div class="ac-pos ${r.posicao && r.posicao <= 3 ? 'p' + r.posicao : ''}">${r.posicao ? r.posicao + 'º' : '—'}</div>
+  // pódio dos 3 primeiros lugares (empate divide o degrau; com empate demais, fica só a lista)
+  const topo3 = lista.filter((r) => r.posicao && r.posicao <= 3), usaPodio = topo3.length > 1 && topo3.length <= 4;
+  const degrau = (n) => { const g = topo3.filter((r) => r.posicao === n); if (!g.length) return '';
+    return `<div class="uso-deg uso-d${n}">${n === 1 ? '<span class="uso-coroa" aria-hidden="true">👑</span>' : ''}<div class="uso-avs">${g.map((r) => `<span class="uso-av">${esc(r.nome.trim()[0].toUpperCase())}</span>`).join('')}</div>
+${g.map((r) => `<b class="uso-nm">${esc(r.nome)}${ajudou.has(r.nome) ? ' 🌾' : ''}</b><small>${r.unidade ? esc(curtoUnid(r.unidade)) : ''}${adm ? ` · ${nq(r.pontos)} pts` : ''}</small>${r.eu ? '<span class="chip ok">você</span>' : ''}`).join('')}
+<div class="uso-base"><span>${n}º</span></div></div>`; };
+  const podio = usaPodio ? `<div class="card pad uso-podio" aria-label="Pódio">${[2, 1, 3].map(degrau).join('')}</div>` : '';
+  const linhas = lista.filter((r) => adm || !usaPodio || !topo3.includes(r)).map((r) => `<div class="ac-rk uso-rk ${adm ? '' : 'uso-pos'} ${r.posicao ? '' : 'zero'} ${r.eu ? 'ac-eu' : ''}"><div class="ac-pos ${r.posicao && r.posicao <= 3 ? 'p' + r.posicao : ''}">${r.posicao ? r.posicao + 'º' : '—'}</div>
 <div class="ac-quem"><b>${esc(r.nome)}${ajudou.has(r.nome) ? ' <span title="Já teve sugestão aprovada no Espantalho">🌾</span>' : ''}${r.eu ? ' <span class="chip ok">você</span>' : ''}</b><small>${[r.unidade ? esc(curtoUnid(r.unidade)) : '', adm ? detalhe(r.detalhe) : ''].filter(Boolean).join(' · ')}</small>${adm ? `<div class="ac-barra"><i style="width:${Math.round((r.pontos / max) * 100)}%"></i></div>` : ''}</div>
 ${adm ? `<div class="ac-num"><b>${nq(r.pontos)}</b><small>ponto${r.pontos === 1 ? '' : 's'}</small></div>` : ''}</div>`).join('');
   const PER = [['7', '7 dias'], ['30', '30 dias'], ['mes', 'Este mês'], ['tudo', 'Desde o começo']];
@@ -742,7 +749,7 @@ ${adm ? `<div class="aviso" style="margin-bottom:14px">${ic('eye')}<div>Os ponto
 <div class="card pad" style="margin-bottom:16px"><div style="display:flex;flex-wrap:wrap;gap:8px">${PER.map(([k, l]) => `<button class="chip-btn ${F.per === k ? 'on' : ''}" data-uso="${k}">${esc(l)}</button>`).join('')}</div>
 <details class="uso-como"><summary>Como ganhar pontos</summary><ul><li><b>20</b> ideia aprovada no Espantalho</li><li><b>10</b> tarefa concluída</li><li><b>5</b> sugestão enviada (até 2 por dia)</li><li><b>3</b> pendência resolvida ou lançamento feito</li><li><b>3</b> aviso lido</li><li><b>1</b> consulta de preço (até 15 por dia)</li><li><b>1</b> cada tela diferente que usar (até 8 por dia)</li><li><b>1</b> mensagem enviada (até 5 por dia)</li><li><b>1</b> entrada no sistema (até 5 por dia)</li></ul>
 <small>Entradas com menos de 30 minutos de diferença contam uma só. As consultas de preço e as telas usadas contam a partir de 24/12/2026.</small></details></div>
-<div class="card pad">${linhas || '<div class="vazio" style="padding:30px 0;text-align:center;color:var(--suave)">Ninguém para mostrar.</div>'}</div>
+${podio}<div class="card pad">${linhas ||'<div class="vazio" style="padding:30px 0;text-align:center;color:var(--suave)">Ninguém para mostrar.</div>'}</div>
 <div class="card pad" style="margin-top:16px"><div class="esp-rk-cab"><img src="espantalho.png" alt="" class="esp-mini" width="286" height="400"><div><h2 style="font-size:23px">🌾 Quem mais ajudou o Espantalho</h2><small style="color:var(--suave)">Conta as sugestões aprovadas ou já feitas no sistema, desde o começo. Mande a sua em <a href="#/sugestoes">${NOME_SUG}</a>!</small></div></div>
 ${esp.map((r, i) => { const n = r.aprovadas + r.feitas; const p = esp.findIndex((x) => x.aprovadas + x.feitas === n) + 1;
     return `<div class="ac-rk esp-rk ${r.eu ? 'ac-eu' : ''}"><div class="ac-pos ${p <= 3 ? 'p' + p : ''}">${p}º</div><div class="ac-quem"><b>${esc(r.nome)}${r.eu ? ' <span class="chip ok">você</span>' : ''}</b><small>${r.unidade ? esc(curtoUnid(r.unidade)) : ''}</small></div>
