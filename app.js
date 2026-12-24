@@ -436,7 +436,7 @@ ${trocada ? '<br><b>Atenção: pelo nome, o arquivo parece ser da outra loja. Co
 }
 /* ---------------- Sugestões e melhorias ----------------
    Qualquer pessoa manda e acompanha as suas. Só o administrador vê todas, muda a situação e responde. */
-const NOME_SUG = 'Sugestões e melhorias';
+const NOME_SUG = 'Pergunte ao carpinteiro';
 const SG_TIPO = { melhoria: ['Melhoria no sistema', '🛠️'], problema: ['Algo não está funcionando', '⚠️'], ideia: ['Ideia para a loja', '💡'] };
 const SG_ST = { nova: ['Nova', 'sol'], analise: ['Em análise', 'cinza'], aprovada: ['Aprovada', 'ok'], recusada: ['Não aprovada', 'al'], feita: ['Feita ✓', 'ok'] };
 async function vSugestoes() {
@@ -469,7 +469,7 @@ ${lista.some((x) => x.status === 'aprovada') ? `<button class="btn sec" id="sg-c
     corpo = form + `<div class="card pad"><h2 style="font-size:23px;margin-bottom:6px">Minhas sugestões</h2>${minhas.map((x) => item(x, false)).join('') || '<div class="vazio" style="padding:20px 0;color:var(--suave)">Você ainda não mandou nenhuma. Toda ideia é bem-vinda!</div>'}</div>`;
   }
   const novas = lista.filter((x) => x.status === 'nova').length;
-  shell('sugestoes', `${topo(NOME_SUG, verTudo ? `Ideias e pedidos da equipe. ${novas ? `<b>${novas} nova(s)</b> esperando você.` : 'Nenhuma nova.'}` : 'Tem uma ideia para melhorar o sistema ou a loja? Manda aqui. A administração lê todas e responde.', '', false)}${corpo}`);
+  shell('sugestoes', `${topo(NOME_SUG, verTudo ? `Sugestões e melhorias da equipe. ${novas ? `<b>${novas} nova(s)</b> esperando você.` : 'Nenhuma nova.'}` : 'Sugestões e melhorias: tem uma ideia para melhorar o sistema ou a loja, ou algo não está funcionando? Manda aqui. A administração lê todas e responde.', '', false)}${corpo}`);
   const fs = document.getElementById('f-sg');
   if (fs) fs.onsubmit = async (e) => { e.preventDefault(); const f = new FormData(fs); const bt = fs.querySelector('[type=submit]'); bt.disabled = true;
     try { await q(sb.from('sugestoes').insert({ tipo: f.get('tipo'), titulo: String(f.get('titulo')).trim(), texto: String(f.get('texto')).trim() })); toast('Sugestão enviada. Obrigado!', 3500); render(); } catch (err) { erro(err); bt.disabled = false; } };
@@ -678,7 +678,7 @@ function menu() {
   if (me.is_admin) it.push(['painel', 'home', 'Painel', 'Painel'], ['lancar', 'plus', 'Lançar comissões', 'Lançar'], ['fechamento', 'chart', 'Relatórios e fechamento', 'Fechamento'], ['metas', 'cal', 'Metas do ano', 'Metas'], ['tabela', 'coin', 'Tabela de comissão', 'Tabela'], ['geral', 'shop', 'Comissão geral', 'Geral'], ['pagar', 'coin', 'Comissões a pagar', 'A pagar'], ['importar', 'plus', 'Importação Órix', 'Importar'], ['faturamento', 'trend', 'Faturamento', 'Faturamento'], ['liquidado', 'check', 'Liquidado', 'Liquidado'], ['formas', 'coin', 'Formas de pagamento', 'Formas'], ['receber', 'cal', 'Contas a receber', 'Receber'], ['contas', 'coin', 'Contas a pagar', 'Pagar contas'], ['estoque', 'box', 'Estoque', 'Estoque'], ['projecao', 'trend', 'Projeção de compras', 'Projeção'], ['pessoas', 'users', 'Pessoas e permissões', 'Pessoas'], ['avisos', 'bell', 'Avisos', 'Avisos'], ['historico', 'clock', 'Histórico do sistema', 'Histórico'], ['backup', 'lock', 'Backup dos dados', 'Backup']);
   else if (me.is_financeiro) it.push(['pagar', 'coin', 'Comissões a pagar', 'A pagar'], ['receber', 'cal', 'Contas a receber', 'Receber'], ['contas', 'coin', 'Contas a pagar', 'Pagar contas'], ['estoque', 'box', 'Estoque', 'Estoque'], ['projecao', 'trend', 'Projeção de compras', 'Projeção']);
   if (!me.is_admin && (me.is_vendedor || Number(me.pct_geral) > 0)) it.push(['meu', 'home', 'Meu painel', 'Início']);
-  if (me.ativo) it.push(['precos', 'tag', 'Consulta de preços', 'Preços'], ['uso', 'target', 'Ranking de acessos', 'Ranking'], ['sugestoes', 'bulb', NOME_SUG, 'Ideias']); // todo mundo
+  if (me.ativo) it.push(['precos', 'tag', 'Consulta de preços', 'Preços'], ['uso', 'target', 'Ranking de acessos', 'Ranking'], ['sugestoes', 'bulb', NOME_SUG, 'Carpinteiro']); // todo mundo
   return me.soLeitura ? it.filter((x) => x[0] !== 'importar') : it; // somente leitura não importa
 }
 /* Áreas do sistema: cada tela pertence a uma. Área nova = uma linha em GRUPOS + as telas em GRUPO_DA. */
