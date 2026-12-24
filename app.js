@@ -1364,6 +1364,18 @@ async function vAvisos() {
   const LT = {}; leit.forEach((x) => (LT[x.aviso] = x));
   const qtd = (k) => { const [d, al] = k === 'todos' ? ['todos', null] : k.split(':'); return ps.filter((p) => p.id !== S.me.id && ehPara({ destino: d, alvo: al }, p)).length; };
   const ativos = avs.filter((a) => a.ativo), arq = avs.filter((a) => !a.ativo);
+  // e-mail motivacional de segunda
+  const [segCfg, segEnv] = await Promise.all([Promise.resolve(sb.from('email_segunda_cfg').select('ativo').eq('id', 1).limit(1)).then((r) => (r.data || [])[0] || null, () => null), Promise.resolve(sb.from('envios').select('em,ok').eq('tipo', 'segunda').order('em', { ascending: false }).limit(200)).then((r) => r.data || [], () => [])]);
+  const segDest = ps.filter((p) => p.ativo !== false && p.email && !p.is_admin && !(p.is_leitura && !p.is_vendedor));
+  const segUlt = segEnv[0] ? new Date(segEnv[0].em) : null, segUltN = segUlt ? segEnv.filter((e) => e.ok && Math.abs(new Date(e.em) - segUlt) < 36e5).length : 0;
+  const proxSeg = (() => { const agora = new Date(), d = new Date(); d.setHours(7, 0, 0, 0); while (d.getDay() !== 1 || d <= agora) d.setDate(d.getDate() + 1); return d; })();
+  const segAntes7 = new Date().getDay() === 1 && new Date().getHours() < 7;
+  const segOn = !!(segCfg && segCfg.ativo);
+  const segHtml = `<div class="card pad" style="margin-top:16px"><div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;align-items:flex-start">
+<div><h2 style="font-size:24px">☀️ E-mail motivacional de segunda</h2><small style="color:var(--suave)">Toda segunda às 7h, com uma frase diferente por semana e uma dica. Vai para ${segDest.length} pessoa(s): vendedores e colaboradores (você e quem só visualiza ficam de fora).</small>
+<div style="margin-top:8px;font-size:14px">${segOn ? `<span class="chip ok">Ligado</span> Próximo envio: <b>${proxSeg.toLocaleDateString('pt-BR', { weekday: 'long', day: '2-digit', month: '2-digit' })} às 7h</b>` : '<span class="chip al">Pausado</span> Ninguém recebe enquanto estiver pausado.'}${segUlt ? ` · Último: ${segUlt.toLocaleDateString('pt-BR')} (${segUltN} enviado(s))` : ''}</div></div>
+<div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn sec" id="seg-ver">Ver prévia</button><button class="btn sec" id="seg-teste">Mandar teste para mim</button><button class="btn ${segOn ? 'sec' : ''}" id="seg-liga">${segOn ? 'Pausar' : 'Ligar'}</button></div></div>
+<div id="seg-prev"></div></div>`;
   const card = (a) => { const t = LT[a.id] || { lidos: 0, total: 0 };
     return `<div class="lin" style="align-items:flex-start;flex-wrap:wrap;${a.ativo ? '' : 'opacity:.6'}"><div class="t"><b>${esc(a.titulo)}</b>${fixado(a) ? ' <span class="chip sol">' + ic('pin', 12) + ' Fixado até ' + dataBR(a.fixado_ate) + '</span>' : ''}${a.ativo ? '' : ' <span class="chip cinza">Arquivado</span>'}
 <div style="margin:6px 0;color:var(--texto);font-size:14px;line-height:1.5;white-space:normal">${msgHTML(a.mensagem)}</div><small>${destNome(a)} · ${t.total} pessoa(s) · ${new Date(a.criado_em).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })}</small></div>
@@ -1380,7 +1392,16 @@ async function vAvisos() {
 <div class="acoes" style="justify-content:flex-end"><button class="btn" type="submit">${ic('bell', 18)} Publicar aviso</button></div></form>
 <div class="card"><div class="pad"><h2 style="font-size:24px">Avisos enviados</h2><small style="color:var(--suave)">Clique em "Lido por" para ver quem já leu.</small></div>
 ${ativos.map(card).join('') || '<div class="vazio">Nenhum aviso publicado ainda.</div>'}
-${arq.length ? `<details style="padding:8px 16px 14px"><summary style="cursor:pointer;color:var(--suave);font-weight:600">Arquivados (${arq.length})</summary>${arq.map(card).join('')}</details>` : ''}</div></div>`);
+${arq.length ? `<details style="padding:8px 16px 14px"><summary style="cursor:pointer;color:var(--suave);font-weight:600">Arquivados (${arq.length})</summary>${arq.map(card).join('')}</details>` : ''}</div></div>${segHtml}`);
+  const segFn = async (body) => { const { data, error } = await sb.functions.invoke('segunda-motivacional', { body }); if (error) throw error; if (data && data.erro) throw new Error(data.erro); return data; };
+  document.getElementById('seg-ver').onclick = async (ev) => { const b = ev.currentTarget; b.disabled = true;
+    try { const r = await segFn({ previa: true, proxima: !segAntes7, nome: 'Fulano' }); const box = document.getElementById('seg-prev');
+      box.innerHTML = `<p style="margin:14px 0 8px"><b>Assunto:</b> ${esc(r.assunto.replace('Fulano', '(nome da pessoa)'))}</p><iframe style="width:100%;height:640px;border:1px solid #E7E2D6;border-radius:12px;background:#F6F4EE"></iframe>`;
+      box.querySelector('iframe').srcdoc = r.html; } catch (e) { erro(e); } b.disabled = false; };
+  document.getElementById('seg-teste').onclick = async (ev) => { const b = ev.currentTarget; b.disabled = true; b.textContent = 'Enviando…';
+    try { const r = await segFn({ teste: true }); toast(r.enviados ? 'Teste enviado para o seu e-mail.' : 'Não consegui enviar o teste.', 4000); } catch (e) { erro(e); } b.disabled = false; b.textContent = 'Mandar teste para mim'; };
+  document.getElementById('seg-liga').onclick = async () => { if (segOn && !confirm('Pausar o e-mail de segunda? Ninguém recebe até você ligar de novo.')) return;
+    try { await q(sb.from('email_segunda_cfg').update({ ativo: !segOn, alterado_em: new Date().toISOString() }).eq('id', 1)); toast(segOn ? 'E-mail de segunda pausado.' : 'E-mail de segunda ligado.'); render(); } catch (e) { erro(e); } };
   document.getElementById('f-av').onsubmit = async (e) => {
     e.preventDefault(); const f = new FormData(e.target); const [d, al] = f.get('dest') === 'todos' ? ['todos', null] : String(f.get('dest')).split(':');
     const n = qtd(f.get('dest')); if (!n) { toast('Ninguém recebe este aviso. Escolha outro "Para quem".'); return; }
