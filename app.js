@@ -719,13 +719,13 @@ ${form}<div class="card tf-semana"><div class="tab-wrap"><table><thead><tr><th>P
 }
 
 /* ---------------- Ranking de uso (toda a equipe vê) ----------------
-   Pontos pelo que a pessoa FAZ no sistema; só entrar não vale. A conta e os limites por dia ficam no banco (ranking_uso). */
+   Pontos pelo que a pessoa FAZ no sistema; entrar também vale, com peso menor. A conta e os limites por dia ficam no banco (ranking_uso_geral). */
 const USO_PTS = [['tarefas', 10, 'tarefa feita', 'tarefas feitas'], ['aprovadas', 20, 'ideia aprovada', 'ideias aprovadas'], ['sugestoes', 5, 'sugestão', 'sugestões'], ['pendencias', 3, 'pendência ou lançamento', 'pendências e lançamentos'],
-  ['avisos', 3, 'aviso lido', 'avisos lidos'], ['precos', 1, 'consulta de preço', 'consultas de preço'], ['telas', 1, 'tela usada', 'telas usadas'], ['mensagens', 1, 'mensagem', 'mensagens']];
+  ['avisos', 3, 'aviso lido', 'avisos lidos'], ['precos', 1, 'consulta de preço', 'consultas de preço'], ['telas', 1, 'tela usada', 'telas usadas'], ['mensagens', 1, 'mensagem', 'mensagens'], ['acessos', 1, 'entrada', 'entradas']];
 async function vUso() {
   const F = S._uso || (S._uso = { per: '30' }), hoje = hojeISO();
   const desde = F.per === '7' ? addDiaISO(hoje, -6) : F.per === '30' ? addDiaISO(hoje, -29) : F.per === 'mes' ? hoje.slice(0, 8) + '01' : '2026-01-01';
-  const [lista, esp] = await Promise.all([q(sb.rpc('ranking_uso', { p_desde: desde })), Promise.resolve(sb.rpc('ranking_espantalho')).then((r) => (r && r.data) || [], () => []), D.unidades()]);
+  const [lista, esp] = await Promise.all([q(sb.rpc('ranking_uso_geral', { p_desde: desde })), Promise.resolve(sb.rpc('ranking_espantalho')).then((r) => (r && r.data) || [], () => []), D.unidades()]);
   if (S.me._sim) lista.forEach((r) => (r.eu = r.nome === S.me.nome));
   const ajudou = new Set(esp.map((r) => r.nome));
   lista.sort((a, b) => b.pontos - a.pontos || a.nome.localeCompare(b.nome));
@@ -738,11 +738,11 @@ async function vUso() {
 <div class="ac-num"><b>${nq(r.pontos)}</b><small>ponto${r.pontos === 1 ? '' : 's'}</small></div></div>`).join('');
   const PER = [['7', '7 dias'], ['30', '30 dias'], ['mes', 'Este mês'], ['tudo', 'Desde o começo']];
   const falta = acima ? acima.pontos - eu.pontos + 1 : 0;
-  shell('uso', `${topo('Ranking de uso', 'Quem mais faz coisas no sistema. Vale o que você faz, não quantas vezes entra.', '', false)}
+  shell('uso', `${topo('Ranking de uso', 'Quem mais usa o sistema. Entrar já vale ponto, mas fazer coisas vale mais.', '', false)}
 ${eu ? `<div class="aviso ${eu._pos && eu._pos <= 3 ? '' : 'amarelo'}" style="margin-bottom:14px">${ic('target')}<div>${eu._pos ? `Você está em <b>${eu._pos}º lugar</b>, com ${nq(eu.pontos)} ponto${eu.pontos === 1 ? '' : 's'}.${acima ? ` Falta${falta === 1 ? '' : 'm'} ${falta} para passar ${esc(acima.nome)}.` : ' Parabéns!'}` : 'Você ainda não tem pontos neste período. Consulte um preço ou conclua uma tarefa para entrar no ranking!'}</div></div>` : ''}
 <div class="card pad" style="margin-bottom:16px"><div style="display:flex;flex-wrap:wrap;gap:8px">${PER.map(([k, l]) => `<button class="chip-btn ${F.per === k ? 'on' : ''}" data-uso="${k}">${esc(l)}</button>`).join('')}</div>
-<details class="uso-como"><summary>Como ganhar pontos</summary><ul><li><b>20</b> ideia aprovada no Espantalho</li><li><b>10</b> tarefa concluída</li><li><b>5</b> sugestão enviada (até 2 por dia)</li><li><b>3</b> pendência resolvida ou lançamento feito</li><li><b>3</b> aviso lido</li><li><b>1</b> consulta de preço (até 15 por dia)</li><li><b>1</b> cada tela diferente que usar (até 8 por dia)</li><li><b>1</b> mensagem enviada (até 5 por dia)</li></ul>
-<small>Só entrar no sistema não vale ponto. As consultas de preço e as telas usadas contam a partir de 24/12/2026.</small></details></div>
+<details class="uso-como"><summary>Como ganhar pontos</summary><ul><li><b>20</b> ideia aprovada no Espantalho</li><li><b>10</b> tarefa concluída</li><li><b>5</b> sugestão enviada (até 2 por dia)</li><li><b>3</b> pendência resolvida ou lançamento feito</li><li><b>3</b> aviso lido</li><li><b>1</b> consulta de preço (até 15 por dia)</li><li><b>1</b> cada tela diferente que usar (até 8 por dia)</li><li><b>1</b> mensagem enviada (até 5 por dia)</li><li><b>1</b> entrada no sistema (até 5 por dia)</li></ul>
+<small>Entradas com menos de 30 minutos de diferença contam uma só. As consultas de preço e as telas usadas contam a partir de 24/12/2026.</small></details></div>
 <div class="card pad">${linhas || '<div class="vazio" style="padding:30px 0;text-align:center;color:var(--suave)">Ninguém para mostrar.</div>'}</div>
 <div class="card pad" style="margin-top:16px"><div class="esp-rk-cab"><img src="espantalho.png" alt="" class="esp-mini" width="286" height="400"><div><h2 style="font-size:23px">🌾 Quem mais ajudou o Espantalho</h2><small style="color:var(--suave)">Conta as sugestões aprovadas ou já feitas no sistema, desde o começo. Mande a sua em <a href="#/sugestoes">${NOME_SUG}</a>!</small></div></div>
 ${esp.map((r, i) => { const n = r.aprovadas + r.feitas; const p = esp.findIndex((x) => x.aprovadas + x.feitas === n) + 1;
