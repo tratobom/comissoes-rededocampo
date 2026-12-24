@@ -873,7 +873,7 @@ function abreLista(titulo, itens) {
   w.onclick = (ev) => { if (ev.target === w || ev.target.closest('[data-x]') || ev.target.closest('a')) fecha(); };
 }
 // somente leitura: trava tudo que grava; deixa navegar, filtrar, abrir detalhes, imprimir e baixar
-const LIVRE = '#sim-sair, [data-esp-x], [data-tf-aba], [data-tf-d], [data-tf-hist], [data-sg-f], [data-uso], [data-hs-modo], [data-ac-vis], .mes-pick button, [role=tab], [data-vt], [data-vc], [data-vg], [data-itn], [data-excel], [data-copia], [data-lido], [data-rk], [data-aba], [data-sem], [data-ir], [data-aniv-x], [data-per], [data-u], [data-juros], [data-cp], [data-zap], [data-cpix], [data-forma], [data-dia], [id^=hs-], [id^=es-], [data-es-u], [data-es-m], [data-es-b], [data-es-ver], [data-es-por], [data-es-s], [data-es-volta], [id^=pr-], [data-pr-loja], #rc-vend, #rc-busca, #rc-mais, #rc-xls, #cp-cat, #cp-busca, #cp-mais, #cp-xls, #fp-excel, #imprimir, #v-ok, #v-limpa, #v-u, #v-c, #v-g, #sel-ano, #bk-ok';
+const LIVRE = '#sim-sair, [data-sf-f], #sf-xls, [data-esp-x], [data-tf-aba], [data-tf-d], [data-tf-hist], [data-sg-f], [data-uso], [data-hs-modo], [data-ac-vis], .mes-pick button, [role=tab], [data-vt], [data-vc], [data-vg], [data-itn], [data-excel], [data-copia], [data-lido], [data-rk], [data-aba], [data-sem], [data-ir], [data-aniv-x], [data-per], [data-u], [data-juros], [data-cp], [data-zap], [data-cpix], [data-forma], [data-dia], [id^=hs-], [id^=es-], [data-es-u], [data-es-m], [data-es-b], [data-es-ver], [data-es-por], [data-es-s], [data-es-volta], [id^=pr-], [data-pr-loja], #rc-vend, #rc-busca, #rc-mais, #rc-xls, #cp-cat, #cp-busca, #cp-mais, #cp-xls, #fp-excel, #imprimir, #v-ok, #v-limpa, #v-u, #v-c, #v-g, #sel-ano, #bk-ok';
 function travaLeitura() {
   const trava = () => $app.querySelectorAll('main button, main input, main select, main textarea').forEach((el) => {
     if (el.matches(LIVRE) || el.closest('.mes-pick, .filtro-box')) return; el.disabled = true; el.title = 'Somente leitura'; });
@@ -883,10 +883,10 @@ function travaLeitura() {
 function rotaPadrao() { const m = menu(); return m.length ? m[0][0] : 'sem-acesso'; }
 function shell(rota, html) {
   const it = menu(); const me = S.me; const ini = esc((me.nome || '?').trim().slice(0, 1).toUpperCase());
-  const papel = me._papel || papelDe(me); const sim = !!me._sim;
-  const link = ([r, i, l]) => `<a href="#/${r}" class="${r === rota ? 'on' : ''}"${r === rota ? ' aria-current="page"' : ''}>${ic(i)}<span>${l}</span></a>`;
+  const papel = me._papel || papelDe(me); const sim = !!me._sim; const rotaM = rota === 'semfin' ? 'formas' : rota;
+  const link = ([r, i, l]) => `<a href="#/${r}" class="${r === rotaM ? 'on' : ''}"${r === rotaM ? ' aria-current="page"' : ''}>${ic(i)}<span>${l}</span></a>`;
   const gs = gruposMenu(it); const agrupar = it.length > 3; const ab = gruposAbertos();
-  const ativo = (g) => g.itens.some((x) => x[0] === rota);
+  const ativo = (g) => g.itens.some((x) => x[0] === rotaM);
   // computador: áreas que abrem e fecham; a área da tela atual fica sempre aberta
   const side = agrupar ? gs.map((g) => { const on = ativo(g), open = on || ab.has(g.id);
     return `<div class="grp${open ? ' aberto' : ''}${on ? ' ativo' : ''}"><button type="button" class="grp-cab" data-grp="${g.id}" aria-expanded="${open}">${ic(g.i)}<span>${g.l}</span><span class="seta">${ic('down', 16)}</span></button><div class="grp-itens">${g.itens.map(link).join('')}</div></div>`; }).join('')
@@ -900,14 +900,14 @@ function shell(rota, html) {
 <header class="mtop"><a href="#/" class="mlogo"><img src="logo.png" alt="Rede do Campo · Trato Bom"></a><div style="display:flex;align-items:center;gap:6px">${sim ? '' : `<button class="icon-btn sino" data-sino aria-label="Notificações">${ic('bell', 22)}<i class="sino-n" hidden></i></button>`}<span class="avatar" title="${esc(me.nome)}">${ini}</span><button class="icon-btn" data-sair aria-label="Sair">${ic('logout')}</button></div></header>
 <aside class="side"><div class="logo"><img src="logo.png" alt="Rede do Campo · Trato Bom"></div>${sim ? '' : `<button type="button" class="sino sino-d" data-sino>${ic('bell')}<span>Notificações</span><i class="sino-n" hidden></i></button>`}<nav${agrupar ? ' class="agrupado"' : ''}>${side}</nav>
 <div class="eu"><span class="avatar">${ini}</span><div class="nm">${esc(me.nome)}<small>${papel}</small></div><button class="icon-btn" data-sair aria-label="Sair" style="color:#B8D4B9">${ic('logout', 18)}</button></div></aside>
-<main class="main">${sim ? `<div class="sim-faixa nao-print">${ic('eye', 18)}<span>Você está vendo o sistema como <b>${esc(me.nome)}</b> (${esc(papel)}). Nada pode ser alterado aqui.</span><button type="button" id="sim-sair">Voltar para mim</button></div>` : ''}<div class="wrap">${me.soLeitura && !sim && rota !== 'tarefas' ? `<div class="aviso nao-print" style="margin-bottom:14px">${ic('eye')}<div><b>Modo somente leitura.</b> Você vê tudo, mas não consegue alterar nada.</div></div>` : ''}${faixaAniversario()}<div id="tf-aviso"></div>${!sim && rota !== 'meu' && rota !== 'painel' && rota !== 'ver' && localStorage.getItem('esp-ola-' + me.id) !== hojeISO() ? saudacaoEsp(me, { fechar: true }) : ''}${html}</div></main>
+<main class="main">${sim ? `<div class="sim-faixa nao-print">${ic('eye', 18)}<span>Você está vendo o sistema como <b>${esc(me.nome)}</b> (${esc(papel)}). Nada pode ser alterado aqui.</span><button type="button" id="sim-sair">Voltar para mim</button></div>` : ''}<div class="wrap">${me.soLeitura && !sim && rota !== 'tarefas' && rota !== 'semfin' ? `<div class="aviso nao-print" style="margin-bottom:14px">${ic('eye')}<div><b>Modo somente leitura.</b> Você vê tudo, mas não consegue alterar nada.</div></div>` : ''}${faixaAniversario()}<div id="tf-aviso"></div>${!sim && rota !== 'meu' && rota !== 'painel' && rota !== 'ver' && localStorage.getItem('esp-ola-' + me.id) !== hojeISO() ? saudacaoEsp(me, { fechar: true }) : ''}${html}</div></main>
 ${it.length > 1 ? `<nav class="mnav" aria-label="Menu">${mob}</nav>` : ''}</div>`;
   $app.querySelectorAll('[data-sair]').forEach((b) => (b.onclick = async () => { if (S.eu) return sairVerComo(); await sb.auth.signOut(); }));
   const ss = document.getElementById('sim-sair'); if (ss) ss.onclick = sairVerComo;
   if (!sim) ligaSino();
   avisoTarefas(rota);
   const ex = $app.querySelector('[data-esp-x]'); if (ex) ex.onclick = () => { localStorage.setItem('esp-ola-' + me.id, hojeISO()); ex.closest('.esp-ola').remove(); };
-  if (me.soLeitura && (sim || rota !== 'tarefas')) travaLeitura();
+  if (me.soLeitura && (sim || (rota !== 'tarefas' && rota !== 'semfin'))) travaLeitura();
   const fx = $app.querySelector('[data-aniv-x]'); if (fx) fx.onclick = () => { const f = fx.closest('[data-aniv]'); try { localStorage.setItem('aniv-visto', f.dataset.aniv); } catch (e) {} f.remove(); };
   $app.querySelectorAll('[data-grp]').forEach((b) => (b.onclick = () => {
     const box = b.parentElement; if (box.classList.contains('ativo')) return; // a área da tela atual não fecha
@@ -1036,6 +1036,7 @@ const COR_VISTA = '#2E6B33', COR_PRAZO = '#D08A36';
 async function cardFormasDia() {
   let rs = [];
   for (let de = 0; ; de += 1000) { const pg = await q(sb.from('vendas_pagto').select('data,forma,valor').eq('mes', S.mes).range(de, de + 999)).catch(() => []); rs = rs.concat(pg); if (pg.length < 1000) break; }
+  rs = rs.filter((x) => x.forma !== SEM_FIN);
   if (!rs.length) return '';
   const dia = rs.map((x) => x.data).sort().pop(), hoje = hojeISO(), ontem = addDiaISO(hoje, -1);
   const T = {}, Q = {}; let tot = 0, totM = 0;
@@ -1048,7 +1049,7 @@ ${blocoFormas({ T, Q, rotulo: rot, extraEsq: `<div class="vh-mes">No mês até a
 <div class="vh-rodape"><a href="#/formas" data-ir-formas>Ver por dia, mês e vendedor →</a></div></div>`;
 }
 async function vPainel() {
-  const [d, fa, formasDia] = await Promise.all([carregarMes(S.mes), faixaAvisos(S.me), cardFormasDia()]);
+  const [d, fa, formasDia, sfAv] = await Promise.all([carregarMes(S.mes), faixaAvisos(S.me), cardFormasDia(), avisoSemFin()]);
   const T = d.tot(d.vend); const G = d.geral.reduce((a, g) => a + Number(g.valor), 0);
   const lanc = d.vend.filter((p) => comissionado(p) && d.L[p.id] && d.L[p.id].vendido != null); // ranking: só comissionados
   const acima = lanc.filter((p) => Number(d.L[p.id].vendido) >= Number(d.L[p.id].meta || Infinity)).length;
@@ -1067,7 +1068,7 @@ async function vPainel() {
   const topHTML = top5.length ? `<div class="card pad top5" style="margin-bottom:18px"><h2 style="font-size:23px;margin-bottom:10px">Top 5 do mês · quem mais vendeu</h2>${top5.map((p, i) => `<div class="t5"><span class="pos p${i + 1}">${i + 1}º</span><div class="t5n"><div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap"><b>${esc(p.nome)}</b><span><b style="color:var(--g700)">${brl(vd(p))}</b> <small style="color:var(--suave)">${curtoUnid(p.unidade)}</small></span></div><div class="barra"><i style="width:${maxV ? Math.max(3, (vd(p) / maxV) * 100) : 0}%"></i></div></div></div>`).join('')}</div>` : '';
   const rows = rank.map((p, i) => { const l = d.L[p.id]; const pc = pctN(l.vendido, l.meta); return `<tr><td>${i + 1}</td><td><a href="#/ver?p=${p.id}" title="Ver como ${esc(p.nome)} vê" style="color:inherit;text-decoration:none"><b>${esc(p.nome)}</b></a></td><td>${curtoUnid(p.unidade)}</td><td class="r">${brl(l.meta)}</td><td class="r"><b>${brl(l.vendido)}</b></td><td class="c">${chipPct(pc)}</td><td class="r verde">${brl(l.comissao)}</td></tr>`; }).join('');
   const mrows = rank.map((p, i) => { const l = d.L[p.id]; return `<div class="lin"><span class="chip ${i < 3 ? 'sol' : 'cinza'}">${i + 1}</span><div class="t"><b>${esc(p.nome)}</b><small>${curtoUnid(p.unidade)} · vendido ${brl(l.vendido)}</small></div><div class="v"><b>${brl(l.comissao)}</b>${chipPct(pctN(l.vendido, l.meta))}</div></div>`; }).join('');
-  shell('painel', `${topo('Olá, ' + esc(S.me.nome), 'Resumo das vendas e comissões de ' + mesLabel(S.mes))}${saudacaoEsp(S.me, { avisos: fa.n })}${fa.html}
+  shell('painel', `${topo('Olá, ' + esc(S.me.nome), 'Resumo das vendas e comissões de ' + mesLabel(S.mes))}${saudacaoEsp(S.me, { avisos: fa.n })}${fa.html}${sfAv}
 <div class="grid">
 <div class="card pad kpi"><div class="rot"><span class="ico">${ic('trend')}</span>Faturado no mês</div><div class="val">${brl(VL)}</div><small>${T.meta ? Math.round(pctN(VL, T.meta) * 10) / 10 + '% da soma das metas' : 'sem metas lançadas'}<br>Liquidado (recebido): <b style="color:#1F6FB2">${LQ != null ? brl(LQ) : 'não importado'}</b></small></div>
 <div class="card pad kpi"><div class="rot"><span class="ico">${ic('coin')}</span>Comissões do mês</div><div class="val">${brl(T.com + G)}</div><small>Vendas ${brl(T.com)} + geral ${brl(G)}</small></div>
@@ -2458,6 +2459,7 @@ async function vFormas() {
   let pgs = [];
   for (let de = 0; ; de += 1000) { let qq = sb.from('vendas_pagto').select('unidade,codigo,data,forma,valor').eq('mes', S.mes).range(de, de + 999);
     if (fu) qq = qq.eq('unidade', fu); if (fc) qq = qq.eq('codigo', fc); const pg = await q(qq).catch(() => []); pgs = pgs.concat(pg); if (pg.length < 1000) break; }
+  pgs = pgs.filter((x) => x.forma !== SEM_FIN); // não entra no caixa: tem tela própria de conferência
   if (pgs.length) return vFormasPagto({ pgs, fu, fc, codigos, nomeCod });
   // sem o relatório de formas para este filtro: cai na estimativa pelo vencimento (avisa na tela)
   const outrasTem = (fu || fc) ? ((await sb.from('vendas_pagto').select('id', { count: 'exact', head: true }).eq('mes', S.mes)).count || 0) > 0 : false;
@@ -2528,8 +2530,9 @@ function cardMesAMes(hist, SER) {
   return `<div class="card pad" style="margin-bottom:16px"><div style="display:flex;flex-wrap:wrap;gap:10px;justify-content:space-between;align-items:baseline"><h2 style="font-size:23px">Mês a mês</h2><small style="color:var(--suave)">${meses.length === 1 ? 'Só ' + mesLabel(meses[0]) + ' importado até agora: os outros meses aparecem aqui quando forem importados.' : 'Uma barra por mês para cada forma de pagamento'}</small></div><div class="mm">${linhas}</div></div>`;
 }
 async function vFormasPagto({ pgs: todos, fu, fc, codigos, nomeCod }) {
+  const sfAv = await avisoSemFin();
   let hist = []; const ini = addMes(S.mes, -5);
-  for (let de = 0; ; de += 1000) { let qq = sb.from('vendas_pagto').select('mes,forma,valor').gte('mes', ini).lte('mes', S.mes).range(de, de + 999);
+  for (let de = 0; ; de += 1000) { let qq = sb.from('vendas_pagto').select('mes,forma,valor').gte('mes', ini).lte('mes', S.mes).neq('forma', SEM_FIN).range(de, de + 999);
     if (fu) qq = qq.eq('unidade', fu); if (fc) qq = qq.eq('codigo', fc); const pg = await q(qq).catch(() => []); hist = hist.concat(pg); if (pg.length < 1000) break; }
   const diasDisp = [...new Set(todos.map((x) => x.data))].sort(), hoje = hojeISO(), ontem = addDiaISO(hoje, -1);
   const fd = diasDisp.includes(S._vd) ? S._vd : '';
@@ -2562,7 +2565,7 @@ async function vFormasPagto({ pgs: todos, fu, fc, codigos, nomeCod }) {
   const barrasV = vends.map((v) => `<div class="bv" data-tip="${esc(v.nome + ' · ' + SER.filter(([k]) => v.x[k]).map(([k, n]) => `${n}: ${brl(v.x[k])}`).join(' · '))}"><div class="bv-n">${esc(v.nome)}</div><div class="bv-b"><div style="width:${Math.max(1, (v.total / maxV) * 100)}%;display:flex;gap:2px">${SER.map(([k, , cor]) => (v.x[k] > 0 ? `<i style="flex:${v.x[k]};background:${cor}"></i>` : '')).join('')}</div></div><div class="bv-v">${brl(v.total)}<small>${ff ? esc(ff) : (v.total ? Math.round(((v.x['Pix'] || 0) / v.total) * 100) : 0) + '% no Pix'}</small></div></div>`).join('');
   const tip = (l) => `${dataBR(l.data)} · ${SER.filter(([k]) => l.valores[k]).map(([k, n]) => `${n}: ${brl(l.valores[k])}`).join(' · ')} · Total ${brl(l.total)}`;
   const rows = vends.map((v) => `<tr><td><b>${esc(v.nome)}</b></td>${SER.map(([k]) => `<td class="r">${v.x[k] ? brl(v.x[k]) : '—'}</td>`).join('')}<td class="r"><b>${brl(v.total)}</b></td>${DEV.n ? `<td class="r">${devV[v.c] ? brl(devV[v.c]) : '—'}</td><td class="r">${brl(v.total + (devV[v.c] || 0))}</td>` : ''}<td class="r">${v.total ? Math.round((somaPrazo(v.x) / v.total) * 100) : 0}%</td></tr>`).join('');
-  shell('formas', `${topo('Formas de pagamento', 'Vendas · Pix, dinheiro, cartão e a prazo, do relatório do Órix', `<a class="btn" href="#/importar">${ic('plus', 18)} Importar do Órix</a>`)}
+  shell('formas', `${topo('Formas de pagamento', 'Vendas · Pix, dinheiro, cartão e a prazo, do relatório do Órix', `<a class="btn" href="#/importar">${ic('plus', 18)} Importar do Órix</a>`)}${sfAv}
 <div class="card pad filtro-box${fu || fc ? ' ativo' : ''}" style="margin-bottom:16px">
 ${fu || fc || fd || ff ? `<div class="filtro-ativo">${ic('check', 16)} Mostrando: <b>${fu ? curtoUnid(fu) : 'todas as lojas'}</b> · <b>${fc ? esc(nomeF) : 'todos os vendedores'}</b> · <b>${fd ? dataBR(fd) : 'todos os dias'}</b>${ff ? ` · <b>só ${esc(ff)}</b>` : ''}</div>` : ''}
 <div style="display:flex;flex-wrap:wrap;gap:12px;align-items:flex-end">
@@ -2610,6 +2613,60 @@ ${vends.map((v) => `<div class="pv-l" data-tip="${esc(v.nome + ' · ' + SER.filt
       X.utils.book_append_sheet(wb, X.utils.aoa_to_sheet(cab.concat([['Dia', ...tit, 'Total']], dias.map((d) => [dataBR(d.data), ...SER.map(([k]) => Math.round((d.valores[k] || 0) * 100) / 100), Math.round(d.total * 100) / 100]))), 'Dia a dia');
       X.writeFile(wb, `formas-pagamento-${S.mes.slice(0, 7)}${fu ? '-' + fu : ''}.xlsx`);
     } catch (err) { toast('Não foi possível gerar o Excel: ' + (err.message || err), 5000); } xb.disabled = false; };
+}
+/* ---------------- Notas "Sem financeiro": conferir o que cada uma é ---------------- */
+const SEM_FIN = 'Sem financeiro';
+const SF_TIPOS = [['bonificacao', 'Bonificação', '🎁'], ['transferencia', 'Transferência entre lojas', '🔁'], ['remessa', 'Remessa', '📦'], ['ja_pago', 'Já paga em outra nota', '🧾'], ['venda_errada', 'Venda com a forma errada', '⚠️'], ['outro', 'Outro', '✏️']];
+const sfTipo = (k) => SF_TIPOS.find((x) => x[0] === k);
+const podeSF = (u) => !S.me._sim && ((S.me.is_admin && !S.me.soLeitura) || (!!S.me.soLeitura && S.me.unidade === u));
+// aviso (Painel e Formas de pagamento): notas Sem financeiro que ninguém conferiu ainda
+async function avisoSemFin() {
+  let qq = sb.from('vendas_pagto').select('unidade,valor').eq('forma', SEM_FIN).eq('mes', S.mes).is('sf_tipo', null).limit(1000);
+  if (S.me.soLeitura && S.me.unidade) qq = qq.eq('unidade', S.me.unidade);
+  const rs = await q(qq).catch(() => []); if (!rs.length) return '';
+  const v = rs.reduce((a, x) => a + Number(x.valor), 0); const lojas = [...new Set(rs.map((x) => x.unidade))].map(curtoUnid).join(' e ');
+  return `<div class="aviso laranja" style="margin-bottom:16px">${ic('info')}<div><b>⚠️ ${rs.length} nota${rs.length > 1 ? 's' : ''} "Sem financeiro" para conferir · ${brl(v)}</b> (${lojas}). Elas não geram nada a receber e não entram no faturado. Marque o que é cada uma (bonificação, transferência, remessa…) ou corrija a forma de pagamento no Órix. <a href="#/semfin"><b>Conferir notas →</b></a></div></div>`;
+}
+async function vSemFin() {
+  await D.unidades();
+  const F = S._sf || (S._sf = { u: S.me.soLeitura && S.me.unidade ? S.me.unidade : '', st: 'pend', t: '' });
+  let rs = [];
+  for (let de = 0; ; de += 1000) { const pg = await q(sb.from('vendas_pagto').select('id,unidade,mes,data,serie,nota,codigo,valor,sf_tipo,sf_obs,sf_por,sf_em').eq('forma', SEM_FIN).eq('mes', S.mes).order('data', { ascending: false }).range(de, de + 999)); rs = rs.concat(pg); if (pg.length < 1000) break; }
+  const [ov, ps] = await Promise.all([q(sb.from('orix_vendedores').select('codigo,nome,pessoa')).catch(() => []), D.pessoas()]);
+  const P = {}; ps.forEach((p) => (P[p.id] = p)); const NV = {}; ov.forEach((o) => (NV[o.codigo] = (o.pessoa && P[o.pessoa] && P[o.pessoa].nome) || o.nome));
+  const vend = (c) => (c && NV[c] ? esc(NV[c]) : `Código ${esc(c || '—')} <span class="chip al" title="Esse código de vendedor não está cadastrado no Órix">sem cadastro</span>`);
+  const daLoja = rs.filter((x) => !F.u || x.unidade === F.u);
+  const lista = daLoja.filter((x) => (F.st === 'pend' ? !x.sf_tipo : F.st === 'ok' ? !!x.sf_tipo : true) && (!F.t || x.sf_tipo === F.t));
+  const soma = (a) => a.reduce((s, x) => s + Number(x.valor), 0);
+  const pend = daLoja.filter((x) => !x.sf_tipo), ok = daLoja.filter((x) => x.sf_tipo);
+  const porLoja = S.unidades.map((u) => { const a = rs.filter((x) => x.unidade === u.id); if (!a.length) return ''; const p = a.filter((x) => !x.sf_tipo);
+    return `<div class="card pad kpi"><div class="rot"><span class="ico">${ic('shop')}</span>${esc(curtoUnid(u.id))}</div><div class="val">${brl(soma(a))}</div><small>${a.length} nota${a.length > 1 ? 's' : ''} · ${p.length ? `<b style="color:var(--alerta-fg)">${p.length} para conferir</b>` : '<b style="color:var(--g700)">tudo conferido ✅</b>'}</small></div>`; }).join('');
+  const porTipo = SF_TIPOS.map(([k, n, e]) => { const a = ok.filter((x) => x.sf_tipo === k); return a.length ? `<button class="chip-btn ${F.t === k ? 'on' : ''}" data-sf-f="t" data-v="${k}">${e} ${esc(n)} · ${a.length} · ${brl(soma(a))}</button>` : ''; }).join('');
+  const linha = (x) => { const t = sfTipo(x.sf_tipo), pode = podeSF(x.unidade);
+    const quem = x.sf_tipo ? `<small style="color:var(--suave)">Marcada por ${esc(x.sf_por || '—')}${x.sf_em ? ' em ' + new Date(x.sf_em).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : ''}</small>` : '';
+    const form = pode ? `<div class="sf-form"><select class="inp" data-sf-t="${x.id}"><option value="">O que é essa nota?</option>${SF_TIPOS.map(([k, n, e]) => `<option value="${k}" ${x.sf_tipo === k ? 'selected' : ''}>${e} ${esc(n)}</option>`).join('')}</select><input class="inp" data-sf-o="${x.id}" maxlength="500" placeholder="Observação (opcional): cliente, nota de origem…" value="${esc(x.sf_obs || '')}"><button class="btn" data-sf-ok="${x.id}">${ic('check', 16)} Salvar</button>${x.sf_tipo ? `<button class="btn sec" data-sf-x="${x.id}" title="Voltar para 'a conferir'">Desmarcar</button>` : ''}</div>`
+      : `<div>${t ? `<span class="chip ${x.sf_tipo === 'venda_errada' ? 'al' : 'ok'}">${t[2]} ${esc(t[1])}</span>` : '<span class="chip al">A conferir</span>'}${x.sf_obs ? ` <small>${esc(x.sf_obs)}</small>` : ''}</div>`;
+    return `<div class="card pad sf-l${x.sf_tipo ? ' feito' : ''}"><div class="sf-cab"><div><b>Nota ${esc(String(x.nota).replace(/^0+/, ''))}</b>${x.serie ? ` <small>série ${esc(x.serie)}</small>` : ''} · ${dataBR(x.data)} · ${esc(curtoUnid(x.unidade))}<br><small style="color:var(--suave)">Vendedor: ${vend(x.codigo)}</small></div><b class="sf-v">${brl(x.valor)}</b></div>
+${pode && t ? `<div style="margin:6px 0"><span class="chip ${x.sf_tipo === 'venda_errada' ? 'al' : 'ok'}">${t[2]} ${esc(t[1])}</span></div>` : ''}${form}${quem}</div>`; };
+  shell('semfin', `${topo('Notas "Sem financeiro"', 'Vendas · notas sem nada a receber, para conferir o que é cada uma', `<button class="btn sec" id="sf-xls">${ic('print', 18)} Baixar Excel</button>`)}
+<div class="aviso" style="margin-bottom:16px">${ic('info')}<div><b>O que é isso?</b> "Sem financeiro" é uma condição de pagamento do Órix para notas que <b>não geram nada a receber</b> (não criam boleto nem parcela). Normalmente é bonificação, transferência entre lojas, remessa ou mercadoria já paga em outra nota.<br><b>Hoje essas notas não entram no faturado, na meta nem na comissão</b>, e também não somam no caixa da tela Formas de pagamento.<br>Se alguma for <b>venda de verdade</b>, marque "Venda com a forma errada", corrija a condição de pagamento no Órix e importe de novo o faturamento e as formas de pagamento.</div></div>
+<div class="grid" style="margin-bottom:16px">${porLoja}<div class="card pad kpi"><div class="rot"><span class="ico">${ic('check')}</span>Conferidas</div><div class="val">${ok.length} de ${daLoja.length}</div><small>${pend.length ? `faltam ${brl(soma(pend))}` : 'nada pendente'}</small></div></div>
+<div class="card pad filtro-box" style="margin-bottom:16px"><div style="display:flex;flex-wrap:wrap;gap:12px;align-items:flex-end">
+<label class="campo" style="flex:1 1 160px">Loja<select class="inp" data-sf-f="u"><option value="">Todas</option>${S.unidades.map((u) => `<option value="${u.id}" ${F.u === u.id ? 'selected' : ''}>${esc(curtoUnid(u.id))}</option>`).join('')}</select></label>
+<label class="campo" style="flex:1 1 180px">Situação<select class="inp" data-sf-f="st"><option value="pend" ${F.st === 'pend' ? 'selected' : ''}>A conferir (${pend.length})</option><option value="ok" ${F.st === 'ok' ? 'selected' : ''}>Já conferidas (${ok.length})</option><option value="" ${!F.st ? 'selected' : ''}>Todas (${daLoja.length})</option></select></label></div>
+${porTipo ? `<div class="fp-atalhos" style="margin-top:10px"><span>Já conferidas:</span><button class="chip-btn ${!F.t ? 'on' : ''}" data-sf-f="t" data-v="">Todos os tipos</button>${porTipo}</div>` : ''}</div>
+${lista.length ? `<div class="sf-lista">${lista.map(linha).join('')}</div><p style="text-align:right;color:var(--suave)">${lista.length} nota${lista.length > 1 ? 's' : ''} · <b>${brl(soma(lista))}</b></p>` : `<div class="card vazio">${F.st === 'pend' && daLoja.length ? 'Tudo conferido por aqui! ✅' : 'Nenhuma nota "Sem financeiro" em ${mesLabel(S.mes)} com esse filtro.'}</div>`}`);
+  ligaMes();
+  $app.querySelectorAll('select[data-sf-f]').forEach((s) => (s.onchange = () => { F[s.dataset.sfF] = s.value; if (s.dataset.sfF === 'st' && s.value === 'pend') F.t = ''; render(); }));
+  $app.querySelectorAll('button[data-sf-f]').forEach((b) => (b.onclick = () => { F.t = b.dataset.v; if (F.t) F.st = 'ok'; render(); }));
+  const salvar = async (id, tipo, obs, btn) => { btn.disabled = true; try { await q(sb.rpc('classificar_sem_fin', { p_id: Number(id), p_tipo: tipo, p_obs: obs })); toast(tipo ? 'Nota marcada: ' + sfTipo(tipo)[1] + '.' : 'Nota voltou para "a conferir".'); render(); } catch (e) { erro(e); btn.disabled = false; } };
+  $app.querySelectorAll('[data-sf-ok]').forEach((b) => (b.onclick = () => { const id = b.dataset.sfOk, t = $app.querySelector(`[data-sf-t="${id}"]`).value; if (!t) return toast('Escolha o que é essa nota.');
+    salvar(id, t, $app.querySelector(`[data-sf-o="${id}"]`).value, b); }));
+  $app.querySelectorAll('[data-sf-x]').forEach((b) => (b.onclick = () => salvar(b.dataset.sfX, null, '', b)));
+  document.getElementById('sf-xls').onclick = async (ev) => { const b = ev.currentTarget; b.disabled = true; try { await carregaScript('https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js'); const X = window.XLSX, wb = X.utils.book_new();
+      const lin = lista.map((x) => [dataBR(x.data), curtoUnid(x.unidade), String(x.nota).replace(/^0+/, ''), x.serie || '', x.codigo && NV[x.codigo] ? NV[x.codigo] : 'Código ' + (x.codigo || '—') + ' (sem cadastro)', Math.round(Number(x.valor) * 100) / 100, x.sf_tipo ? sfTipo(x.sf_tipo)[1] : 'A conferir', x.sf_obs || '', x.sf_por || '']);
+      X.utils.book_append_sheet(wb, X.utils.aoa_to_sheet([['Rede do Campo · Notas "Sem financeiro"'], [`Loja: ${F.u ? curtoUnid(F.u) : 'todas'}`], [], ['Data', 'Loja', 'Nota', 'Série', 'Vendedor', 'Valor', 'O que é', 'Observação', 'Marcada por']].concat(lin)), 'Sem financeiro');
+      X.writeFile(wb, `sem-financeiro${F.u ? '-' + F.u : ''}.xlsx`); } catch (err) { toast('Não foi possível gerar o Excel: ' + (err.message || err), 5000); } b.disabled = false; };
 }
 const ROTAS_ESCRITA = new Set(['importar']);
 /* ---------------- Histórico: tudo o que foi feito no sistema, por quem e quando ---------------- */
@@ -2926,14 +2983,14 @@ ${muito ? `<br><b>Atenção: muitos títulos sumiram (${sim.recebidos} de ${sim.
     } catch (e) { res.innerHTML = `<div class="aviso laranja" style="margin:0">${ic('info')}<div>${esc(e.message || String(e))}</div></div>`; } };
   document.getElementById('rci-u').onchange = go; document.getElementById('rci-arq').onchange = go;
 }
-const ROTAS = { historico: vHistorico, receber: vReceber, contas: vContasPagar, estoque: () => vEstoque(false), precos: vPrecos, uso: vUso, tarefas: vTarefas, sugestoes: vSugestoes, projecao: () => vEstoque(true), painel: vPainel, lancar: vLancar, fechamento: vFechamento, metas: vMetas, avisos: vAvisos, vendas: () => { location.hash = '#/faturamento'; }, faturamento: () => { S._vt = 'faturado'; return vVendas(); }, liquidado: () => { S._vt = 'liquidado'; return vVendas(); }, formas: () => vFormas(), importar: vImportar, tabela: vTabela, geral: vGeral, pagar: vPagar, pessoas: vPessoas, backup: vBackup, meu: () => vMeu(S.me._sim ? S.me : undefined), ver: vVer };
+const ROTAS = { historico: vHistorico, receber: vReceber, contas: vContasPagar, estoque: () => vEstoque(false), precos: vPrecos, uso: vUso, tarefas: vTarefas, sugestoes: vSugestoes, projecao: () => vEstoque(true), painel: vPainel, lancar: vLancar, fechamento: vFechamento, metas: vMetas, avisos: vAvisos, vendas: () => { location.hash = '#/faturamento'; }, faturamento: () => { S._vt = 'faturado'; return vVendas(); }, liquidado: () => { S._vt = 'liquidado'; return vVendas(); }, formas: () => vFormas(), semfin: vSemFin, importar: vImportar, tabela: vTabela, geral: vGeral, pagar: vPagar, pessoas: vPessoas, backup: vBackup, meu: () => vMeu(S.me._sim ? S.me : undefined), ver: vVer };
 async function render() {
   if (S.recuperando) return vLogin('recuperar');
   if (!S.session) return vLogin();
   if (!S.me) { $app.innerHTML = '<div class="carregando">Carregando…</div>'; return; }
   if (precisaCadastro()) return vCompletar();
   let r = (location.hash.replace(/^#\/?/, '') || '').split('?')[0];
-  const ok = menu().map((x) => x[0]); if (S.me.is_admin) ok.push('ver', 'importar'); if (S.me.soLeitura) ROTAS_ESCRITA.forEach((x) => ok.splice(ok.indexOf(x) >>> 0, ok.includes(x) ? 1 : 0));
+  const ok = menu().map((x) => x[0]); if (S.me.is_admin) ok.push('ver', 'importar', 'semfin'); if (S.me.soLeitura) ROTAS_ESCRITA.forEach((x) => ok.splice(ok.indexOf(x) >>> 0, ok.includes(x) ? 1 : 0));
   if (!ok.includes(r)) { r = rotaPadrao(); if (r !== 'sem-acesso' && location.hash !== '#/' + r) { history.replaceState(null, '', '#/' + r); } }
   if (r === 'sem-acesso') { $app.innerHTML = `<div class="login-form" style="min-height:100vh"><div class="box card pad" style="text-align:center"><img src="logo.png" alt=""><h1 style="font-size:26px">Acesso ainda não liberado</h1><p style="color:var(--suave)">Seu login existe, mas o administrador ainda não definiu o seu perfil. Fale com ele.</p><button class="btn sec" id="sair">Sair</button></div></div>`; document.getElementById('sair').onclick = () => sb.auth.signOut(); return; }
   try { await ROTAS[r](); } catch (e) { erro(e); $app.querySelector('.wrap') || ($app.innerHTML = `<div class="carregando">Não foi possível carregar. ${esc(e.message || e)}<br><br><button class="btn" onclick="location.reload()">Tentar de novo</button></div>`); }
