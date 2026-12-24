@@ -1055,8 +1055,8 @@ ${blocoFormas({ T, Q, rotulo: rot, extraEsq: `<div class="vh-mes">No mês até a
    Administrador, quem só visualiza (Ismael: só a loja dele) e financeiro. Cada cartão só
    aparece quando tem algo para resolver, com o link para resolver. Embaixo, o resumo das vendas. */
 function cartaoAt({ e, tit, val, sub, linhas, nota, href, nivel = 'sol', lbl = 'Ver' }) {
-  const IC = { '📋': 'check', '👥': 'users', '💸': 'coin', '💰': 'coin', '🧾': 'doc', '📦': 'box', '🔄': 'clock', '🌾': 'bulb', '💬': 'chat' };
-  return `<a class="card pad kpi at-c${nivel === 'al' ? ' urg' : ''}" href="${href}"><div class="rot"><span class="ico">${ic(IC[e] || 'info')}</span>${tit}</div>${val ? `<div class="val">${val}</div>` : ''}${sub ? `<small>${sub}</small>` : ''}${linhas ? `<div class="at-l">${linhas}</div>` : ''}${nota ? `<small class="at-n">${nota}</small>` : ''}<div class="at-ir">${lbl} →</div></a>`;
+  // uma linha por assunto, no estilo da lista do Top 5 / aniversários
+  return `<a class="at-r${nivel === 'al' ? ' urg' : ''}" href="${href}"><span class="at-e">${e}</span><div class="at-t"><b>${tit}</b>${sub ? `<small>${sub}</small>` : ''}${linhas ? `<small class="at-l">${linhas}</small>` : ''}${nota ? `<small class="at-n">${nota}</small>` : ''}</div><div class="at-v">${val || ''}</div><span class="at-ir">${lbl} →</span></a>`;
 }
 async function vInicio() {
   await D.unidades();
@@ -1076,30 +1076,29 @@ async function vInicio() {
     sub: [n(tf.atrasadas) && n(tf.pendentes_aprov) ? `${n(tf.pendentes_aprov)} esperando aprovação` : '', n(tf.hoje_abertas) ? `${n(tf.hoje_abertas)} abertas hoje` : ''].filter(Boolean).join(' · '), href: '#/tarefas', nivel: n(tf.atrasadas) ? 'al' : 'sol' }));
   // contas a pagar
   const pg = at.pagar || {};
-  if (n(pg.venc_n) || n(pg.hoje_n) || n(pg.amanha_n)) C.push(cartaoAt({ e: '💸', tit: 'Contas a pagar', val: n(pg.hoje_n) ? `${brl(pg.hoje_v)} vencem hoje` : n(pg.venc_n) ? `${brl(pg.venc_v)} vencidas` : `${brl(pg.amanha_v)} vencem amanhã`,
-    linhas: [n(pg.venc_n) ? `<span class="al">Vencidas (últimos 30 dias): <b>${n(pg.venc_n)}</b> · ${brl(pg.venc_v)}</span>` : '', n(pg.hoje_n) ? `<span>Hoje: <b>${n(pg.hoje_n)}</b> · ${brl(pg.hoje_v)}</span>` : '', n(pg.amanha_n) ? `<span>Amanhã: <b>${n(pg.amanha_n)}</b> · ${brl(pg.amanha_v)}</span>` : '', n(pg.semana_n) ? `<span>Próximos 7 dias: <b>${n(pg.semana_n)}</b> · ${brl(pg.semana_v)}</span>` : ''].join(''),
-    nota: n(pg.antigas_n) ? `E mais ${n(pg.antigas_n)} em aberto vencidas há mais de 30 dias (${brl(pg.antigas_v)}): confira se já foram pagas.` : '', href: '#/contas', nivel: n(pg.venc_n) || n(pg.hoje_n) ? 'al' : 'sol' }));
+  if (n(pg.venc_n) || n(pg.hoje_n) || n(pg.amanha_n)) C.push(cartaoAt({ e: '💸', tit: 'Contas a pagar', val: n(pg.hoje_n) ? `${brl(pg.hoje_v)} hoje` : n(pg.venc_n) ? `${brl(pg.venc_v)} vencidas` : `${brl(pg.amanha_v)} amanhã`,
+    sub: [n(pg.venc_n) ? `Vencidas no mês: ${brl(pg.venc_v)}` : '', n(pg.amanha_n) ? `Amanhã: ${brl(pg.amanha_v)}` : '', n(pg.semana_n) ? `Próx. 7 dias: ${brl(pg.semana_v)}` : ''].filter(Boolean).join(' · '),
+    nota: n(pg.antigas_n) ? `+ ${n(pg.antigas_n)} antigas (mais de 30 dias) em aberto: conferir se já foram pagas` : '', href: '#/contas', nivel: n(pg.venc_n) || n(pg.hoje_n) ? 'al' : 'sol' }));
   // contas a receber
   const rc = at.receber || {};
-  if (n(rc.n)) C.push(cartaoAt({ e: '💰', tit: 'Contas a receber vencidas', val: brl(rc.v), sub: `${s(n(rc.clientes), 'cliente', 'clientes')} · ${s(n(rc.n), 'parcela', 'parcelas')} vencidas nos últimos 30 dias`, href: '#/receber', nivel: 'sol', lbl: 'Cobrar' }));
+  if (n(rc.n)) C.push(cartaoAt({ e: '💰', tit: 'Contas a receber vencidas', val: brl(rc.v), sub: `${s(n(rc.clientes), 'cliente', 'clientes')} · vencidas no último mês`, href: '#/receber', nivel: 'sol', lbl: 'Cobrar' }));
   // notas sem financeiro
   const sf = at.semfin || {};
   if (n(sf.n)) C.push(cartaoAt({ e: '🧾', tit: 'Notas "Sem financeiro"', val: s(n(sf.n), 'para conferir', 'para conferir'), sub: `${brl(sf.v)} sem nada a receber`, href: '#/semfin', nivel: 'sol', lbl: 'Conferir' }));
   // estoque
   const es = Array.isArray(at.estoque) ? at.estoque : [];
   if (es.length) { const fal = es.filter((x) => x.sit === 'falta').length;
-    C.push(cartaoAt({ e: '📦', tit: 'Estoque: vende bem e está acabando', val: s(es.length, 'produto', 'produtos'), sub: `${fal} em falta · ${es.length - fal} dão para menos de uma semana · nenhum com compra a caminho`,
-      linhas: es.slice(0, 4).map((x) => `<span >${esc(x.nome)} <small>${x.sit === 'falta' ? '· em falta' : '· acabando'}</small> <small>${esc(curtoUnid(x.unidade))} · vende ~${String(Math.round(x.mes)).replace('.', ',')}/mês</small></span>`).join(''), href: '#/projecao', nivel: fal ? 'al' : 'sol', lbl: 'Ver compras' })); }
+    C.push(cartaoAt({ e: '📦', tit: 'Estoque acabando', val: `${es.length} produto${es.length > 1 ? 's' : ''}`, sub: `Vendem bem, ${fal} em falta e sem compra a caminho · ex.: ${es.slice(0, 2).map((x) => esc(x.nome.toLowerCase())).join(', ')}`, href: '#/projecao', nivel: fal ? 'al' : 'sol', lbl: 'Ver compras' })); }
   // importação do Órix atrasada
   const im = at.importacao || {};
   lojas.forEach((u) => { const em = im[u.id]; const h = em ? (Date.now() - new Date(em)) / 36e5 : Infinity;
-    if (!soFin && h > 30) C.push(cartaoAt({ e: '🔄', tit: `Faturamento de ${curtoUnid(u.id)}`, val: em ? `Importado há ${Math.floor(h / 24)} dia${Math.floor(h / 24) > 1 ? 's' : ''}` : 'Nunca importado', sub: em ? `Última importação: ${new Date(em).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}. Os números podem estar desatualizados.` : '', href: '#/importar', nivel: h > 72 ? 'al' : 'sol', lbl: me.soLeitura ? 'Ver' : 'Importar' })); });
+    if (!soFin && h > 30) C.push(cartaoAt({ e: '🔄', tit: `Faturamento de ${curtoUnid(u.id)}`, val: em ? `Importado há ${Math.floor(h / 24)} dia${Math.floor(h / 24) > 1 ? 's' : ''}` : 'Nunca importado', sub: em ? `Última: ${new Date(em).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })} · números podem estar desatualizados` : '', href: '#/importar', nivel: h > 72 ? 'al' : 'sol', lbl: me.soLeitura ? 'Ver' : 'Importar' })); });
   // espantalho e mensagens
   if (n(at.sugestoes)) C.push(cartaoAt({ e: '🌾', tit: 'Pergunte ao Espantalho', val: s(n(at.sugestoes), 'sugestão nova', 'sugestões novas'), sub: 'Esperando resposta', href: '#/sugestoes', nivel: 'sol', lbl: 'Responder' }));
   if (n(chatN)) C.push(cartaoAt({ e: '💬', tit: 'Mensagens', val: s(n(chatN), 'não lida', 'não lidas'), href: '#/chat', nivel: 'sol', lbl: 'Abrir' }));
   const bk = me.is_admin && !me.soLeitura ? avisoBackup() : '';
-  const atencao = `<div class="at-box"><div class="at-cab"><h2>Precisa de atenção</h2><small>${minhaLoja ? curtoUnid(minhaLoja) + ' · ' : ''}${new Date().toLocaleDateString('pt-BR', { weekday: 'long', day: '2-digit', month: 'long' }).replace(/^./, (c) => c.toUpperCase())}</small></div>
-${C.length ? `<div class="at-grid">${C.join('')}</div>` : '<div class="card pad at-ok">✅ <b>Tudo em dia!</b> Nada pendente por aqui.</div>'}</div>${bk}`;
+  const atencao = `<div class="card pad at-box"><div class="at-cab"><h2>⚠️ Precisa de atenção</h2><small>${minhaLoja ? curtoUnid(minhaLoja) + ' · ' : ''}${new Date().toLocaleDateString('pt-BR', { weekday: 'long', day: '2-digit', month: 'long' }).replace(/^./, (c) => c.toUpperCase())}</small></div>
+${C.length ? `<div class="at-lista">${C.join('')}</div>` : '<div class="at-ok">✅ <b>Tudo em dia!</b> Nada pendente por aqui.</div>'}</div>${bk}`;
   // resumo das vendas por loja (sem financeiro só)
   let vendas = '';
   if (d) { const dias = (() => { const x = new Date(S.mes + 'T12:00:00'), fim = new Date(x.getFullYear(), x.getMonth() + 1, 0).getDate(); const hj = new Date(); return S.mes.slice(0, 7) === hoje.slice(0, 7) ? Math.max(1, fim - hj.getDate() + 1) : 0; })();
@@ -1592,7 +1591,7 @@ async function faixaHojeVoce(me) {
   const atr = tf.filter((x) => x.data < hoje).length;
   const c = [tf.length ? cartaoAt({ e: '📋', tit: 'Suas tarefas', val: `${tf.length} pendente${tf.length > 1 ? 's' : ''}`, sub: atr ? `${atr} de dias anteriores` : 'para hoje', href: '#/tarefas', nivel: atr ? 'al' : 'sol', lbl: 'Fazer' }) : '',
     Number(ch) ? cartaoAt({ e: '💬', tit: 'Mensagens', val: `${ch} não lida${ch > 1 ? 's' : ''}`, href: '#/chat', nivel: 'sol', lbl: 'Abrir' }) : ''].filter(Boolean);
-  return c.length ? `<div class="at-grid at-meu">${c.join('')}</div>` : '';
+  return c.length ? `<div class="card pad at-box"><div class="at-lista">${c.join('')}</div></div>` : '';
 }
 async function vMeu(alvo) {
   const me = alvo || S.me; const vendo = !!alvo; await D.unidades();
