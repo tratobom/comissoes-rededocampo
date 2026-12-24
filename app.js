@@ -1304,6 +1304,7 @@ async function vMeu(alvo) {
     html += l && (l.vendido != null || l.meta != null) ? `<div class="hero"><small>${l.vendido == null ? 'Sua meta de ' + mesLabel(S.mes) + ' · as vendas aparecem conforme forem importadas' : 'Vendido no mês'}</small><div style="display:flex;flex-wrap:wrap;align-items:baseline;gap:10px"><span class="big">${brl(Number(l.vendido) || 0)}</span><span style="color:#CFE3CF">de ${l.meta != null ? brl(l.meta) : '—'}</span></div><div class="barra"><i style="width:${Math.min(100, p || 0)}%"></i></div>
 <div style="display:flex;justify-content:space-between;margin-top:8px;color:#CFE3CF;font-size:14px"><span>${p != null && p >= 100 ? 'Meta batida!' : p != null ? 'Faltam ' + brl(Math.max(0, l.meta - (Number(l.vendido) || 0))) : ''}</span><b style="color:var(--sol)">${p != null ? Math.round(p) + '%' : ''}</b></div></div>`
       : `<div class="card vazio" style="margin-bottom:16px">Os números de ${mesLabel(S.mes)} ${mesOculto ? 'ainda estão em conferência e serão liberados em breve' : 'ainda não foram lançados'}.</div>`;
+    html += await cardMetaDia(me, vendo);
     html += `<div class="grid"><div class="card pad kpi"><div class="rot"><span class="ico">${ic('coin')}</span>Minha comissão</div><div class="val" style="color:var(--g700)">${l && l.comissao != null ? brl(l.comissao) : '—'}</div><small>${naoBateu(l) ? `<b style="color:var(--alerta-fg)">Meta não batida: sem comissão da Tabela neste mês.</b> ` : ''}${l && Number(l.comissao_especial) ? `Inclui combinado especial de ${brl(l.comissao_especial)}. ` : ''}${l && l.liquidado != null ? 'Sobre ' + brl(l.liquidado) + ' recebidos no mês · ' : ''}${fechado ? 'Mês fechado · pagamento até ' + dataBR(m.prazo || quintoDiaUtil(S.mes)) : 'Em conferência: pode mudar até o fechamento'}</small></div>
 <div class="card pad kpi"><div class="rot"><span class="ico">${ic('trend')}</span>Média dos últimos meses</div><div class="val">${med ? brl(med.media) : '—'}</div><small>${med ? (med.meses < 3 ? (med.meses === 1 ? 'com 1 mês de histórico' : 'com ' + med.meses + ' meses de histórico') : 'últimos 3 meses') : 'ainda sem histórico'}</small></div></div>`;
     html += await cardRankingEquipe(me, vendo);
@@ -1317,6 +1318,26 @@ async function vMeu(alvo) {
 <div style="font-family:'Barlow Condensed';font-size:36px;font-weight:700;color:${Number(g.valor) ? 'var(--g700)' : 'var(--alerta-fg)'}">${brl(g.valor)}</div><small style="color:var(--suave)">${g.bateu ? (g.liquidado_base != null ? String(g.pct).replace('.', ',') + '% sobre o liquidado da unidade (' + brl(g.liquidado_base) + ' recebidos)' : 'Aguardando os liquidados do mês') : 'A unidade não bateu a meta da loja neste mês'} · ${fechado ? 'mês fechado' : 'em conferência'}</small>` : '<p class="vazio">Ainda não calculada para este mês.</p>'}</div>`;
   }
   shell(vendo && !S.me._sim ? 'ver' : 'meu', html); ligaMes(); fa.ligar();
+}
+
+/* Meta do dia: (meta do mês − vendido até ontem) ÷ dias de trabalho que faltam (seg a sáb, sem feriados, contando hoje).
+   Fica fixa durante o dia; o "vendido hoje" sobe conforme o faturamento é importado. */
+async function cardMetaDia(me, vendo) {
+  if (S.mes.slice(0, 7) !== hojeISO().slice(0, 7)) return '';
+  let r; try { r = (await q(sb.rpc('meta_do_dia', vendo ? { p_pessoa: me.id } : {})))[0]; } catch (e) { return ''; }
+  if (!r) return '';
+  const meta = Number(r.meta), ant = Number(r.ate_ontem), hj = Number(r.hoje_vendido), md = Number(r.meta_dia), dias = r.dias_restantes;
+  const faltaMes = meta - ant, nome = esc(me.nome.split(' ')[0]);
+  const at = r.atualizado_em ? new Date(r.atualizado_em) : null;
+  const atHoje = at && hojeISO() === `${at.getFullYear()}-${String(at.getMonth() + 1).padStart(2, '0')}-${String(at.getDate()).padStart(2, '0')}`;
+  const quando = at ? (atHoje ? `Vendas de hoje atualizadas às ${at.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}.` : `As vendas de hoje ainda não foram atualizadas (última atualização em ${at.toLocaleDateString('pt-BR')}).`) : '';
+  const domingo = new Date().getDay() === 0;
+  if (faltaMes <= 0) return `<div class="card pad md-card md-ok"><div class="md-top"><span class="md-ico">🏆</span><div><b class="md-tit">Meta do mês batida!</b><small>Parabéns, ${nome}! Tudo o que vender agora é extra. Hoje você já vendeu <b>${brl(hj)}</b>.</small></div></div></div>`;
+  const pc = md > 0 ? Math.round((hj / md) * 100) : 0, bateu = hj >= md && md > 0, falta = Math.max(0, md - hj);
+  return `<div class="card pad md-card ${bateu ? 'md-ok' : ''}"><div class="md-top"><span class="md-ico">${bateu ? '🎉' : '🎯'}</span><div><b class="md-tit">${domingo ? 'Sua meta para os próximos dias' : 'Sua meta de hoje'}</b><small>${domingo ? 'Hoje é domingo. A partir de amanhã, venda por dia' : `Para bater a meta do mês, venda hoje`}:</small></div><div class="md-val">${brl(md)}</div></div>
+${domingo ? '' : `<div class="md-linha"><span>Vendido hoje: <b>${brl(hj)}</b></span><b class="md-pc">${pc}%</b></div><div class="barra md-barra"><i style="width:${Math.min(100, pc)}%"></i></div>
+<div class="md-msg">${bateu ? `<b>Meta do dia batida!</b> Cada venda a mais deixa os próximos dias mais leves.` : `Faltam <b>${brl(falta)}</b> para bater a meta de hoje.${pc >= 70 ? ' Falta pouco!' : ''}`}</div>`}
+<small class="md-pe">Faltam ${brl(faltaMes)} para a meta do mês (${brl(meta)}), divididos por ${dias} dia${dias === 1 ? '' : 's'} de trabalho (seg a sáb, contando hoje). ${quando}</small></div>`;
 }
 
 /* ---------------- Avisos ----------------
