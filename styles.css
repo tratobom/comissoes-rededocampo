@@ -799,3 +799,11 @@ button.sino-i:hover{background:#F6F3EB}
   .ch-b{max-width:84%}
   .ch-cab .btn{padding:7px 10px;font-size:13px}
 }
+/* botão flutuante de mensagens (todas as telas) */
+.ch-fab{position:fixed;right:22px;bottom:22px;z-index:40;width:58px;height:58px;border-radius:50%;background:var(--g700,#2E6B33);color:#fff;display:grid;place-items:center;box-shadow:0 6px 18px rgba(0,0,0,.25);text-decoration:none;transition:transform .15s}
+.ch-fab:hover{transform:scale(1.06)}
+.ch-fab .tf-bdg{position:absolute;top:-4px;right:-4px;margin:0;min-width:24px;height:24px;font-size:13px;border:2px solid #fff}
+.ch-fab.novo{animation:chFab 2.4s ease-in-out infinite}
+@keyframes chFab{0%,100%{transform:scale(1)}8%{transform:scale(1.14) rotate(-8deg)}16%{transform:scale(1) rotate(6deg)}24%{transform:rotate(0)}}
+@media (max-width:860px){.ch-fab{right:14px;bottom:86px;width:52px;height:52px}}
+@media print{.ch-fab{display:none}}

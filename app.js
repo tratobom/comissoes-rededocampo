@@ -903,7 +903,7 @@ function shell(rota, html) {
 <aside class="side"><div class="logo"><img src="logo.png" alt="Rede do Campo · Trato Bom"></div>${sim ? '' : `<button type="button" class="sino sino-d" data-sino>${ic('bell')}<span>Notificações</span><i class="sino-n" hidden></i></button>`}<nav${agrupar ? ' class="agrupado"' : ''}>${side}</nav>
 <div class="eu"><span class="avatar">${ini}</span><div class="nm">${esc(me.nome)}<small>${papel}</small></div><button class="icon-btn" data-sair aria-label="Sair" style="color:#B8D4B9">${ic('logout', 18)}</button></div></aside>
 <main class="main">${sim ? `<div class="sim-faixa nao-print">${ic('eye', 18)}<span>Você está vendo o sistema como <b>${esc(me.nome)}</b> (${esc(papel)}). Nada pode ser alterado aqui.</span><button type="button" id="sim-sair">Voltar para mim</button></div>` : ''}<div class="wrap">${me.soLeitura && !sim && !['tarefas', 'semfin', 'chat'].includes(rota) ? `<div class="aviso nao-print" style="margin-bottom:14px">${ic('eye')}<div><b>Modo somente leitura.</b> Você vê tudo, mas não consegue alterar nada.</div></div>` : ''}${faixaAniversario()}<div id="tf-aviso"></div>${!sim && !['meu', 'painel', 'ver', 'chat'].includes(rota) && localStorage.getItem('esp-ola-' + me.id) !== hojeISO() ? saudacaoEsp(me, { fechar: true }) : ''}${html}</div></main>
-${it.length > 1 ? `<nav class="mnav" aria-label="Menu">${mob}</nav>` : ''}</div>`;
+${it.length > 1 ? `<nav class="mnav" aria-label="Menu">${mob}</nav>` : ''}${sim || rota === 'chat' || !me.ativo ? '' : `<a href="#/chat" class="ch-fab nao-print" aria-label="Mensagens" title="Mensagens">${ic('chat', 28)}</a>`}</div>`;
   $app.querySelectorAll('[data-sair]').forEach((b) => (b.onclick = async () => { if (S.eu) return sairVerComo(); await sb.auth.signOut(); }));
   const ss = document.getElementById('sim-sair'); if (ss) ss.onclick = sairVerComo;
   if (!sim) ligaSino();
@@ -2710,6 +2710,7 @@ async function avisoChat(forcar) {
   }
   const n = S._chAv.n;
   $app.querySelectorAll('a[href="#/chat"], [data-grp="msg"] > span:first-of-type').forEach((a) => { const b = a.querySelector('.tf-bdg'); if (b) b.remove(); if (n) a.insertAdjacentHTML('beforeend', `<span class="tf-bdg">${n > 99 ? '99+' : n}</span>`); });
+  const fab = $app.querySelector('.ch-fab'); if (fab) { fab.classList.toggle('novo', n > 0); fab.title = n ? `${n} mensage${n > 1 ? 'ns' : 'm'} nova${n > 1 ? 's' : ''}` : 'Mensagens'; }
   if (!S._chGlobal && sb.channel) { // um canal só, para o sistema todo
     S._chGlobal = sb.channel('chat-global').on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'chat_msgs' }, (ev) => {
       const m = ev.new || {}; if (!m.autor || m.autor === S.me.id) return;
