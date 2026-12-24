@@ -587,3 +587,4 @@ button.sino-i:hover{background:#F6F3EB}
 .ac-num b{font-family:'Barlow Condensed';font-size:22px;color:var(--g900);line-height:1}
 .ac-num small{color:var(--suave);font-size:12px}
 @media (max-width:520px){.ac-rk{grid-template-columns:38px 1fr 54px 60px;gap:8px}}
+.ac-eu{background:#F3F8EF;border-radius:12px;padding-left:8px;padding-right:8px}

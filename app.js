@@ -433,6 +433,31 @@ ${trocada ? '<br><b>Atenção: pelo nome, o arquivo parece ser da outra loja. Co
     } catch (e) { if (minha === vez) res.innerHTML = `<div class="aviso laranja" style="margin:0">${ic('info')}<div>${esc(e.message || String(e))}</div></div>`; } };
   arq.onchange = () => { const l = arq.files[0] && pelaNome(arq.files[0].name); if (l) sel.value = l; go(); }; sel.onchange = go;
 }
+/* ---------------- Ranking de acessos (toda a equipe vê) ----------------
+   Só posição, dias em que entrou, entradas e último dia. O detalhe (horários, o que fez) fica no Histórico, só para a administração. */
+async function vUso() {
+  const F = S._uso || (S._uso = { per: '30' });
+  const hoje = new Date(); const meia = (d) => { const x = new Date(hoje); x.setHours(0, 0, 0, 0); x.setDate(x.getDate() - d); return x; };
+  const desde = F.per === '7' ? meia(6) : F.per === '30' ? meia(29) : F.per === 'mes' ? new Date(hojeISO().slice(0, 8) + '01T00:00:00') : new Date('2026-01-01T00:00:00');
+  const totDias = F.per === '7' ? 7 : F.per === '30' ? 30 : F.per === 'mes' ? Number(hojeISO().slice(8, 10)) : 0;
+  const lista = await q(sb.rpc('ranking_acessos', { p_desde: desde.toISOString() })); await D.unidades();
+  lista.sort((a, b) => b.dias - a.dias || b.entradas - a.entradas || a.nome.localeCompare(b.nome));
+  const maxN = Math.max(1, ...lista.map((r) => r.entradas));
+  const dia = (em) => { if (!em) return 'não entrou no período'; const d = new Date(em); const k = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    return 'Último acesso: ' + (k === hojeISO() ? 'hoje' : k === addDiaISO(hojeISO(), -1) ? 'ontem' : d.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' })); };
+  let pos = 0, antes = null; const eu = lista.find((r) => r.eu);
+  const linhas = lista.map((r, i) => { const ch = r.dias + '|' + r.entradas; if (ch !== antes) { pos = i + 1; antes = ch; } r._pos = r.entradas ? pos : null;
+    return `<div class="ac-rk ${r.entradas ? '' : 'zero'} ${r.eu ? 'ac-eu' : ''}"><div class="ac-pos ${r.entradas && pos <= 3 ? 'p' + pos : ''}">${r.entradas ? pos + 'º' : '—'}</div>
+<div class="ac-quem"><b>${esc(r.nome)}${r.eu ? ' <span class="chip ok">você</span>' : ''}</b><small>${r.unidade ? esc(curtoUnid(r.unidade)) + ' · ' : ''}${dia(r.ultimo)}</small><div class="ac-barra"><i style="width:${Math.round((r.entradas / maxN) * 100)}%"></i></div></div>
+<div class="ac-num"><b>${r.dias}</b><small>dia${r.dias === 1 ? '' : 's'}${totDias ? ` de ${totDias}` : ''}</small></div><div class="ac-num"><b>${r.entradas}</b><small>entrada${r.entradas === 1 ? '' : 's'}</small></div></div>`; }).join('');
+  const PER = [['7', '7 dias'], ['30', '30 dias'], ['mes', 'Este mês'], ['tudo', 'Desde o começo']];
+  shell('uso', `${topo('Ranking de acessos', 'Quem mais usa o sistema. Conta os dias em que a pessoa entrou e, no empate, quantas vezes entrou.', '', false)}
+${eu ? `<div class="aviso ${eu._pos && eu._pos <= 3 ? '' : 'amarelo'}" style="margin-bottom:14px">${ic('target')}<div>${eu._pos ? `Você está em <b>${eu._pos}º lugar</b>, com ${eu.dias} dia${eu.dias === 1 ? '' : 's'} de acesso${totDias ? ` em ${totDias}` : ''}.${eu._pos > 3 ? ' Entre todo dia para subir no ranking!' : ' Parabéns!'}` : 'Você ainda não entrou neste período.'}</div></div>` : ''}
+<div class="card pad" style="margin-bottom:16px"><div style="display:flex;flex-wrap:wrap;gap:8px">${PER.map(([k, l]) => `<button class="chip-btn ${F.per === k ? 'on' : ''}" data-uso="${k}">${esc(l)}</button>`).join('')}</div>
+<small style="color:var(--suave);display:block;margin-top:10px">Cada vez que a pessoa abre o sistema conta como uma entrada (várias vezes em menos de 30 minutos contam uma só).</small></div>
+<div class="card pad">${linhas || '<div class="vazio" style="padding:30px 0;text-align:center;color:var(--suave)">Ninguém para mostrar.</div>'}</div>`);
+  $app.querySelectorAll('[data-uso]').forEach((b) => (b.onclick = () => { F.per = b.dataset.uso; render(); }));
+}
 /* ---------------- Consulta de preços ----------------
    Para todo mundo (vendedores e colaboradores): preço e se tem o produto em cada loja (Tem / Pouco / Em falta),
    sem mostrar quantidade. Preço vem da lista importada do Órix; a situação vem do último estoque importado. */
@@ -598,12 +623,12 @@ function menu() {
   if (me.is_admin) it.push(['painel', 'home', 'Painel', 'Painel'], ['lancar', 'plus', 'Lançar comissões', 'Lançar'], ['fechamento', 'chart', 'Relatórios e fechamento', 'Fechamento'], ['metas', 'cal', 'Metas do ano', 'Metas'], ['tabela', 'coin', 'Tabela de comissão', 'Tabela'], ['geral', 'shop', 'Comissão geral', 'Geral'], ['pagar', 'coin', 'Comissões a pagar', 'A pagar'], ['importar', 'plus', 'Importação Órix', 'Importar'], ['faturamento', 'trend', 'Faturamento', 'Faturamento'], ['liquidado', 'check', 'Liquidado', 'Liquidado'], ['formas', 'coin', 'Formas de pagamento', 'Formas'], ['receber', 'cal', 'Contas a receber', 'Receber'], ['contas', 'coin', 'Contas a pagar', 'Pagar contas'], ['estoque', 'box', 'Estoque', 'Estoque'], ['projecao', 'trend', 'Projeção de compras', 'Projeção'], ['pessoas', 'users', 'Pessoas e permissões', 'Pessoas'], ['avisos', 'bell', 'Avisos', 'Avisos'], ['historico', 'clock', 'Histórico do sistema', 'Histórico'], ['backup', 'lock', 'Backup dos dados', 'Backup']);
   else if (me.is_financeiro) it.push(['pagar', 'coin', 'Comissões a pagar', 'A pagar'], ['receber', 'cal', 'Contas a receber', 'Receber'], ['contas', 'coin', 'Contas a pagar', 'Pagar contas'], ['estoque', 'box', 'Estoque', 'Estoque'], ['projecao', 'trend', 'Projeção de compras', 'Projeção']);
   if (!me.is_admin && (me.is_vendedor || Number(me.pct_geral) > 0)) it.push(['meu', 'home', 'Meu painel', 'Início']);
-  if (me.ativo) it.push(['precos', 'tag', 'Consulta de preços', 'Preços']); // todo mundo
+  if (me.ativo) it.push(['precos', 'tag', 'Consulta de preços', 'Preços'], ['uso', 'target', 'Ranking de acessos', 'Ranking']); // todo mundo
   return me.soLeitura ? it.filter((x) => x[0] !== 'importar') : it; // somente leitura não importa
 }
 /* Áreas do sistema: cada tela pertence a uma. Área nova = uma linha em GRUPOS + as telas em GRUPO_DA. */
-const GRUPOS = [['com', 'coin', 'Comissões'], ['ven', 'trend', 'Vendas'], ['fin', 'cal', 'Financeiro'], ['est', 'box', 'Estoque'], ['adm', 'users', 'Administração']];
-const GRUPO_DA = { painel: 'com', lancar: 'com', fechamento: 'com', metas: 'com', tabela: 'com', geral: 'com', pagar: 'com', meu: 'com', vendas: 'ven', importar: 'ven', faturamento: 'ven', liquidado: 'ven', formas: 'ven', receber: 'fin', contas: 'fin', estoque: 'est', projecao: 'est', precos: 'est', pessoas: 'adm', avisos: 'adm', historico: 'adm', backup: 'adm' };
+const GRUPOS = [['com', 'coin', 'Comissões'], ['ven', 'trend', 'Vendas'], ['fin', 'cal', 'Financeiro'], ['est', 'box', 'Estoque'], ['eqp', 'target', 'Equipe'], ['adm', 'users', 'Administração']];
+const GRUPO_DA = { painel: 'com', lancar: 'com', fechamento: 'com', metas: 'com', tabela: 'com', geral: 'com', pagar: 'com', meu: 'com', vendas: 'ven', importar: 'ven', faturamento: 'ven', liquidado: 'ven', formas: 'ven', receber: 'fin', contas: 'fin', estoque: 'est', projecao: 'est', precos: 'est', uso: 'eqp', pessoas: 'adm', avisos: 'adm', historico: 'adm', backup: 'adm' };
 const gruposMenu = (it) => GRUPOS.map(([id, i, l]) => ({ id, i, l, itens: it.filter((x) => (GRUPO_DA[x[0]] || 'com') === id) })).filter((g) => g.itens.length);
 function gruposAbertos() { try { return new Set(JSON.parse(localStorage.getItem('menu-aberto') || '[]')); } catch (e) { return new Set(); } }
 function salvaAbertos(s) { try { localStorage.setItem('menu-aberto', JSON.stringify([...s])); } catch (e) {} }
@@ -614,7 +639,7 @@ function abreLista(titulo, itens) {
   w.onclick = (ev) => { if (ev.target === w || ev.target.closest('[data-x]') || ev.target.closest('a')) fecha(); };
 }
 // somente leitura: trava tudo que grava; deixa navegar, filtrar, abrir detalhes, imprimir e baixar
-const LIVRE = '#sim-sair, [data-hs-modo], [data-ac-vis], .mes-pick button, [role=tab], [data-vt], [data-vc], [data-vg], [data-itn], [data-excel], [data-copia], [data-lido], [data-rk], [data-aba], [data-sem], [data-ir], [data-aniv-x], [data-per], [data-u], [data-juros], [data-cp], [data-zap], [data-cpix], [data-forma], [data-dia], [id^=hs-], [id^=es-], [data-es-u], [data-es-m], [data-es-b], [data-es-ver], [data-es-por], [data-es-s], [data-es-volta], [id^=pr-], [data-pr-loja], #rc-vend, #rc-busca, #rc-mais, #rc-xls, #cp-cat, #cp-busca, #cp-mais, #cp-xls, #fp-excel, #imprimir, #v-ok, #v-limpa, #v-u, #v-c, #v-g, #sel-ano, #bk-ok';
+const LIVRE = '#sim-sair, [data-uso], [data-hs-modo], [data-ac-vis], .mes-pick button, [role=tab], [data-vt], [data-vc], [data-vg], [data-itn], [data-excel], [data-copia], [data-lido], [data-rk], [data-aba], [data-sem], [data-ir], [data-aniv-x], [data-per], [data-u], [data-juros], [data-cp], [data-zap], [data-cpix], [data-forma], [data-dia], [id^=hs-], [id^=es-], [data-es-u], [data-es-m], [data-es-b], [data-es-ver], [data-es-por], [data-es-s], [data-es-volta], [id^=pr-], [data-pr-loja], #rc-vend, #rc-busca, #rc-mais, #rc-xls, #cp-cat, #cp-busca, #cp-mais, #cp-xls, #fp-excel, #imprimir, #v-ok, #v-limpa, #v-u, #v-c, #v-g, #sel-ano, #bk-ok';
 function travaLeitura() {
   const trava = () => $app.querySelectorAll('main button, main input, main select, main textarea').forEach((el) => {
     if (el.matches(LIVRE) || el.closest('.mes-pick, .filtro-box')) return; el.disabled = true; el.title = 'Somente leitura'; });
@@ -2580,7 +2605,7 @@ ${muito ? `<br><b>Atenção: muitos títulos sumiram (${sim.recebidos} de ${sim.
     } catch (e) { res.innerHTML = `<div class="aviso laranja" style="margin:0">${ic('info')}<div>${esc(e.message || String(e))}</div></div>`; } };
   document.getElementById('rci-u').onchange = go; document.getElementById('rci-arq').onchange = go;
 }
-const ROTAS = { historico: vHistorico, receber: vReceber, contas: vContasPagar, estoque: () => vEstoque(false), precos: vPrecos, projecao: () => vEstoque(true), painel: vPainel, lancar: vLancar, fechamento: vFechamento, metas: vMetas, avisos: vAvisos, vendas: () => { location.hash = '#/faturamento'; }, faturamento: () => { S._vt = 'faturado'; return vVendas(); }, liquidado: () => { S._vt = 'liquidado'; return vVendas(); }, formas: () => vFormas(), importar: vImportar, tabela: vTabela, geral: vGeral, pagar: vPagar, pessoas: vPessoas, backup: vBackup, meu: () => vMeu(S.me._sim ? S.me : undefined), ver: vVer };
+const ROTAS = { historico: vHistorico, receber: vReceber, contas: vContasPagar, estoque: () => vEstoque(false), precos: vPrecos, uso: vUso, projecao: () => vEstoque(true), painel: vPainel, lancar: vLancar, fechamento: vFechamento, metas: vMetas, avisos: vAvisos, vendas: () => { location.hash = '#/faturamento'; }, faturamento: () => { S._vt = 'faturado'; return vVendas(); }, liquidado: () => { S._vt = 'liquidado'; return vVendas(); }, formas: () => vFormas(), importar: vImportar, tabela: vTabela, geral: vGeral, pagar: vPagar, pessoas: vPessoas, backup: vBackup, meu: () => vMeu(S.me._sim ? S.me : undefined), ver: vVer };
 async function render() {
   if (S.recuperando) return vLogin('recuperar');
   if (!S.session) return vLogin();
