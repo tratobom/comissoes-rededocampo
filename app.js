@@ -436,7 +436,7 @@ ${trocada ? '<br><b>Atenção: pelo nome, o arquivo parece ser da outra loja. Co
 }
 /* ---------------- Sugestões e melhorias ----------------
    Qualquer pessoa manda e acompanha as suas. Só o administrador vê todas, muda a situação e responde. */
-const NOME_SUG = 'Pergunte ao jardineiro';
+const NOME_SUG = 'Pergunte ao Espantalho';
 const SG_TIPO = { melhoria: ['Melhoria no sistema', '🛠️'], problema: ['Algo não está funcionando', '⚠️'], ideia: ['Ideia para a loja', '💡'] };
 const SG_ST = { nova: ['Nova', 'sol'], analise: ['Em análise', 'cinza'], aprovada: ['Aprovada', 'ok'], recusada: ['Não aprovada', 'al'], feita: ['Feita ✓', 'ok'] };
 async function vSugestoes() {
@@ -467,12 +467,12 @@ ${!gerir && x.status === 'nova' ? `<div class="sg-acoes"><button class="btn sec 
 ${lista.some((x) => x.status === 'aprovada') ? `<button class="btn sec" id="sg-copiar" style="margin-left:auto;min-height:38px">Copiar as aprovadas</button>` : ''}</div>
 <div class="card pad">${vis.map((x) => item(x, true)).join('') || '<div class="vazio" style="padding:24px 0;text-align:center;color:var(--suave)">Nada por aqui.</div>'}</div>`;
   } else {
-    corpo = form + `<div class="card pad"><h2 style="font-size:23px;margin-bottom:6px">Minhas sugestões</h2>${minhas.map((x) => item(x, false)).join('') || '<div class="vazio" style="padding:20px 0;color:var(--suave)">Você ainda não mandou nenhuma. O jardineiro está esperando a primeira semente! 🌱</div>'}</div>`;
+    corpo = form + `<div class="card pad"><h2 style="font-size:23px;margin-bottom:6px">Minhas sugestões</h2>${minhas.map((x) => item(x, false)).join('') || '<div class="vazio" style="padding:20px 0;color:var(--suave)">Você ainda não mandou nenhuma. O Espantalho está esperando a primeira semente! 🌱</div>'}</div>`;
   }
   const novas = lista.filter((x) => x.status === 'nova').length;
-  const fala = verTudo ? `Oi! Aqui ficam as ideias da equipe. ${novas ? `Tem <b>${novas} nova${novas > 1 ? 's' : ''}</b> esperando você.` : 'Nenhuma nova por enquanto.'} O que for aprovado, a gente planta no sistema. 🌱`
-    : `Oi! Eu sou o <b>Jardineiro</b>. Tem uma ideia para melhorar o sistema ou a loja, ou viu algo que não está funcionando? Me conta aqui que eu levo para a administração. Ideia boa a gente planta e vê crescer! 🌱`;
-  shell('sugestoes', `${topo(NOME_SUG, 'Sugestões e melhorias', '', false)}<div class="jd-cab"><img src="jardineiro.svg" alt="Jardineiro, o mascote" class="jd-img"><div class="jd-fala">${fala}</div></div>${corpo}`);
+  const fala = verTudo ? `Oi! Aqui ficam as ideias da equipe. ${novas ? `Tem <b>${novas} nova${novas > 1 ? 's' : ''}</b> esperando você.` : 'Nenhuma nova por enquanto.'} Eu fico de olho na plantação, e o que for aprovado a gente planta no sistema. 🌱`
+    : `Oi! Eu sou o <b>Espantalho</b>, tomo conta da plantação da Rede do Campo. Tem uma ideia para melhorar o sistema ou a loja, ou viu algo que não está funcionando? Me conta aqui que eu levo para a administração. Ideia boa a gente planta e vê crescer! 🌾`;
+  shell('sugestoes', `${topo(NOME_SUG, 'Sugestões e melhorias', '', false)}<div class="jd-cab"><img src="espantalho.svg" alt="Espantalho, o mascote da Rede do Campo" class="jd-img"><div class="jd-fala">${fala}</div></div>${corpo}`);
   const fs = document.getElementById('f-sg');
   if (fs) fs.onsubmit = async (e) => { e.preventDefault(); const f = new FormData(fs); const bt = fs.querySelector('[type=submit]'); bt.disabled = true;
     try { await q(sb.from('sugestoes').insert({ tipo: f.get('tipo'), titulo: String(f.get('titulo')).trim(), texto: String(f.get('texto')).trim() })); toast('Sugestão enviada. Obrigado!', 3500); render(); } catch (err) { erro(err); bt.disabled = false; } };
@@ -681,7 +681,7 @@ function menu() {
   if (me.is_admin) it.push(['painel', 'home', 'Painel', 'Painel'], ['lancar', 'plus', 'Lançar comissões', 'Lançar'], ['fechamento', 'chart', 'Relatórios e fechamento', 'Fechamento'], ['metas', 'cal', 'Metas do ano', 'Metas'], ['tabela', 'coin', 'Tabela de comissão', 'Tabela'], ['geral', 'shop', 'Comissão geral', 'Geral'], ['pagar', 'coin', 'Comissões a pagar', 'A pagar'], ['importar', 'plus', 'Importação Órix', 'Importar'], ['faturamento', 'trend', 'Faturamento', 'Faturamento'], ['liquidado', 'check', 'Liquidado', 'Liquidado'], ['formas', 'coin', 'Formas de pagamento', 'Formas'], ['receber', 'cal', 'Contas a receber', 'Receber'], ['contas', 'coin', 'Contas a pagar', 'Pagar contas'], ['estoque', 'box', 'Estoque', 'Estoque'], ['projecao', 'trend', 'Projeção de compras', 'Projeção'], ['pessoas', 'users', 'Pessoas e permissões', 'Pessoas'], ['avisos', 'bell', 'Avisos', 'Avisos'], ['historico', 'clock', 'Histórico do sistema', 'Histórico'], ['backup', 'lock', 'Backup dos dados', 'Backup']);
   else if (me.is_financeiro) it.push(['pagar', 'coin', 'Comissões a pagar', 'A pagar'], ['receber', 'cal', 'Contas a receber', 'Receber'], ['contas', 'coin', 'Contas a pagar', 'Pagar contas'], ['estoque', 'box', 'Estoque', 'Estoque'], ['projecao', 'trend', 'Projeção de compras', 'Projeção']);
   if (!me.is_admin && (me.is_vendedor || Number(me.pct_geral) > 0)) it.push(['meu', 'home', 'Meu painel', 'Início']);
-  if (me.ativo) it.push(['precos', 'tag', 'Consulta de preços', 'Preços'], ['uso', 'target', 'Ranking de acessos', 'Ranking'], ['sugestoes', 'bulb', NOME_SUG, 'Jardineiro']); // todo mundo
+  if (me.ativo) it.push(['precos', 'tag', 'Consulta de preços', 'Preços'], ['uso', 'target', 'Ranking de acessos', 'Ranking'], ['sugestoes', 'bulb', NOME_SUG, 'Espantalho']); // todo mundo
   return me.soLeitura ? it.filter((x) => x[0] !== 'importar') : it; // somente leitura não importa
 }
 /* Áreas do sistema: cada tela pertence a uma. Área nova = uma linha em GRUPOS + as telas em GRUPO_DA. */

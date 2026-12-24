@@ -1,0 +1,54 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 220 240" role="img" aria-label="Espantalho, o mascote da Rede do Campo">
+  <!-- chão e sombra -->
+  <ellipse cx="110" cy="232" rx="62" ry="7" fill="#0B3D22" opacity=".12"/>
+  <!-- estaca de madeira -->
+  <rect x="104" y="150" width="12" height="84" rx="3" fill="#8A5A2B"/>
+  <rect x="20" y="118" width="180" height="11" rx="5" fill="#9C6A35"/>
+  <!-- palha saindo das mãos -->
+  <path d="M22 122l-14-8M22 124l-16 2M22 127l-13 10M24 129l-6 14" stroke="#E3B23C" stroke-width="4" stroke-linecap="round"/>
+  <path d="M198 122l14-8M198 124l16 2M198 127l13 10M196 129l6 14" stroke="#E3B23C" stroke-width="4" stroke-linecap="round"/>
+  <!-- mangas da camisa xadrez -->
+  <path d="M28 114h56v22H28z" fill="#E8743B"/>
+  <path d="M136 114h56v22h-56z" fill="#E8743B"/>
+  <path d="M42 114v22M58 114v22M72 114v22M150 114v22M164 114v22M178 114v22M28 125h56M136 125h56" stroke="#B9542A" stroke-width="2.5" opacity=".7"/>
+  <!-- corpo: camisa + jardineira verde -->
+  <path d="M76 108h68l8 82H68z" fill="#E8743B"/>
+  <path d="M86 108v82M98 108v82M122 108v82M134 108v82M72 130h76M70 152h80M69 172h82" stroke="#B9542A" stroke-width="2.5" opacity=".6"/>
+  <path d="M76 146h68l6 56H70z" fill="#2E7D3A"/>
+  <path d="M86 146l-4-34M134 146l4-34" stroke="#2E7D3A" stroke-width="8" stroke-linecap="round"/>
+  <rect x="94" y="156" width="32" height="20" rx="4" fill="#1F6A2F"/>
+  <circle cx="84" cy="148" r="4" fill="#F2C230"/><circle cx="136" cy="148" r="4" fill="#F2C230"/>
+  <!-- remendo -->
+  <rect x="80" y="182" width="16" height="13" rx="2" fill="#B9C82C" transform="rotate(-8 88 188)"/>
+  <path d="M82 184l12 9M84 194l10-10" stroke="#7E8C1C" stroke-width="1.6"/>
+  <!-- palha saindo da calça -->
+  <path d="M74 202l-4 12M84 203l-2 14M136 203l2 14M146 202l4 12" stroke="#E3B23C" stroke-width="4" stroke-linecap="round"/>
+  <!-- cabeça de saco de pano -->
+  <path d="M110 40c26 0 40 18 40 38s-14 34-40 34-40-14-40-34 14-38 40-38z" fill="#E9D3A8"/>
+  <path d="M84 98q26 12 52 0" stroke="#9C6A35" stroke-width="3" fill="none" stroke-linecap="round"/>
+  <path d="M90 100l-6 10M110 104v12M130 100l6 10" stroke="#E3B23C" stroke-width="4" stroke-linecap="round"/>
+  <!-- olhos de botão -->
+  <circle cx="96" cy="74" r="7" fill="#3B2A12"/><circle cx="124" cy="74" r="7" fill="#3B2A12"/>
+  <circle cx="94" cy="72" r="2" fill="#fff"/><circle cx="122" cy="72" r="2" fill="#fff"/>
+  <!-- bochechas e sorriso costurado -->
+  <circle cx="86" cy="86" r="5.5" fill="#F29C8A" opacity=".55"/><circle cx="134" cy="86" r="5.5" fill="#F29C8A" opacity=".55"/>
+  <path d="M96 88q14 12 28 0" stroke="#3B2A12" stroke-width="3" fill="none" stroke-linecap="round"/>
+  <path d="M99 89l-2 5M105 92l-1 5M111 93v5M117 92l1 5M123 89l2 5" stroke="#3B2A12" stroke-width="1.8" stroke-linecap="round"/>
+  <!-- nariz triangular -->
+  <path d="M110 78l-5 8h10z" fill="#E8743B"/>
+  <!-- chapéu de palha amassado -->
+  <ellipse cx="110" cy="46" rx="58" ry="11" fill="#E3B23C" transform="rotate(-5 110 46)"/>
+  <path d="M80 46c-2-20 10-34 30-34s32 12 30 32z" fill="#F2C230"/>
+  <path d="M81 38c18 4 40 4 58-2l1 8c-20 5-40 6-59 2z" fill="#2E7D3A"/>
+  <path d="M96 20l4 16M116 14l-2 22M130 22l-4 14" stroke="#D9A42E" stroke-width="2" opacity=".7"/>
+  <!-- broto no chapéu -->
+  <path d="M136 36c2-8 4-12 8-16" stroke="#3E9B47" stroke-width="3" stroke-linecap="round" fill="none"/>
+  <path d="M144 22c-2-9 4-15 12-15 1 9-4 15-12 15z" fill="#6CBF4B"/>
+  <!-- passarinho amigo no braço -->
+  <ellipse cx="170" cy="108" rx="11" ry="8" fill="#F2C230"/>
+  <circle cx="178" cy="101" r="6" fill="#F2C230"/>
+  <circle cx="180" cy="100" r="1.6" fill="#3B2A12"/>
+  <path d="M184 101l6 2-6 2z" fill="#E8743B"/>
+  <path d="M160 106l-8-4 2 8z" fill="#D9A42E"/>
+  <path d="M168 115v4M173 115v4" stroke="#8A5A2B" stroke-width="2" stroke-linecap="round"/>
+</svg>
