@@ -2115,6 +2115,7 @@ async function vHistorico() {
   const F = S._hf || (S._hf = { per: '7', area: '', quem: '', busca: '', pag: 0, semAcesso: true });
   const pessoas = await D.pessoas();
   const NOME = {}; pessoas.forEach((p) => { if (p.auth_id) NOME[p.auth_id] = p.nome; });
+  if (F.modo === 'acessos') return vAcessos(F, pessoas, NOME);
   const { data, count, error } = await filtroHist(sb.from('alteracoes').select('*', { count: 'exact' }), F).order('em', { ascending: false }).range(F.pag * POR_PAG_HIST, F.pag * POR_PAG_HIST + POR_PAG_HIST - 1);
   if (error) throw error;
   const quem = (a) => (a.autor ? NOME[a.autor] || 'Usuário removido' : 'Sistema (automático)');
@@ -2128,6 +2129,7 @@ async function vHistorico() {
   const ativos = pessoas.filter((p) => p.auth_id).sort((a, b) => a.nome.localeCompare(b.nome));
   shell('historico', `${topo('Histórico do sistema', 'Tudo o que é feito no sistema: quem fez, o quê e quando. Fica registrado automaticamente e ninguém consegue apagar.', `<button class="btn sec" id="hs-xls">${ic('print', 18)} Baixar Excel</button>`, false)}
 <div class="card pad" style="margin-bottom:16px;display:flex;flex-direction:column;gap:12px">
+${hsModos(F)}
 <div style="display:flex;flex-wrap:wrap;gap:8px">${PER.map(([k, l]) => `<button class="chip-btn ${F.per === k ? 'on' : ''}" data-per="${k}">${esc(l)}</button>`).join('')}</div>
 <div class="hs-filtros">
 <label class="campo">Quem fez<select class="inp" id="hs-quem"><option value="">Todos</option>${ativos.map((p) => `<option value="${p.auth_id}" ${F.quem === p.auth_id ? 'selected' : ''}>${esc(p.nome)}</option>`).join('')}<option value="sistema" ${F.quem === 'sistema' ? 'selected' : ''}>Sistema (automático)</option></select></label>
@@ -2142,6 +2144,7 @@ ${linhas || '<div class="vazio" style="padding:30px 0;text-align:center;color:va
 ${pags > 1 ? `<div style="display:flex;gap:8px;justify-content:center;margin-top:14px"><button class="btn sec" id="hs-ant" ${F.pag ? '' : 'disabled'}>‹ Mais novos</button><button class="btn sec" id="hs-prox" ${F.pag + 1 < pags ? '' : 'disabled'}>Mais antigos ›</button></div>` : ''}
 </div>`);
   const ir = (m) => { Object.assign(F, m); render(); };
+  $app.querySelectorAll('[data-hs-modo]').forEach((b) => (b.onclick = () => ir({ modo: b.dataset.hsModo, pag: 0 })));
   $app.querySelectorAll('[data-per]').forEach((b) => (b.onclick = () => ir({ per: b.dataset.per, pag: 0 })));
   document.getElementById('hs-quem').onchange = (e) => ir({ quem: e.target.value, pag: 0 });
   document.getElementById('hs-area').onchange = (e) => ir({ area: e.target.value, pag: 0 });
@@ -2157,6 +2160,52 @@ ${pags > 1 ? `<div style="display:flex;gap:8px;justify-content:center;margin-top
     const ws = X.utils.aoa_to_sheet([['Data', 'Hora', 'Quem fez', 'Área', 'O que foi feito'], ...tudo.map((a) => { const d = new Date(a.em); return [d.toLocaleDateString('pt-BR'), d.toLocaleTimeString('pt-BR'), quem(a), a.area || 'Outros', a.descricao]; })]);
     ws['!cols'] = [{ wch: 11 }, { wch: 9 }, { wch: 22 }, { wch: 18 }, { wch: 110 }]; X.utils.book_append_sheet(wb, ws, 'Histórico');
     X.writeFile(wb, `historico-${new Date().toISOString().slice(0, 10)}.xlsx`);
+  } catch (e) { erro(e); } xb.disabled = false; };
+}
+const hsModos = (F) => `<div class="hs-modos">${[['acoes', 'O que foi feito'], ['acessos', 'Acessos: quem entrou e quando']].map(([k, l]) => `<button class="chip-btn ${(F.modo || 'acoes') === k ? 'on' : ''}" data-hs-modo="${k}">${esc(l)}</button>`).join('')}</div>`;
+/* Acessos: cada abertura do sistema fica registrada (no máximo 1 por pessoa a cada 30 min, para não encher). */
+async function vAcessos(F, pessoas, NOME) {
+  const { data, error } = await filtroHist(sb.from('alteracoes').select('autor,em'), { ...F, area: 'Acesso', busca: '', semAcesso: false }).order('em', { ascending: false }).limit(10000);
+  if (error) throw error;
+  const contas = pessoas.filter((p) => p.auth_id && p.ativo !== false).sort((a, b) => a.nome.localeCompare(b.nome));
+  const hora = (em) => new Date(em).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+  const chaveDia = (em) => { const d = new Date(em); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+  const diaDe = (k) => new Date(k + 'T12:00:00').toLocaleDateString('pt-BR', { weekday: 'long', day: '2-digit', month: 'long', year: 'numeric' }).replace(/^./, (c) => c.toUpperCase());
+  const DIAS = new Map(); // dia -> autor -> [em...]
+  (data || []).forEach((a) => { const k = chaveDia(a.em); if (!DIAS.has(k)) DIAS.set(k, new Map()); const m = DIAS.get(k); if (!m.has(a.autor)) m.set(a.autor, []); m.get(a.autor).push(a.em); });
+  if (F.per === 'hoje' && !DIAS.has(hojeISO())) DIAS.set(hojeISO(), new Map());
+  const ULT = {}; (data || []).forEach((a) => { if (!ULT[a.autor]) ULT[a.autor] = a.em; });
+  const nomeDe = (id) => NOME[id] || 'Usuário removido';
+  let corpo = '';
+  DIAS.forEach((m, k) => {
+    const lista = [...m.entries()].map(([id, ems]) => ({ id, ems: ems.slice().sort() })).sort((a, b) => a.ems[0].localeCompare(b.ems[0]));
+    const faltam = F.quem ? [] : contas.filter((p) => !m.has(p.auth_id));
+    corpo += `<div class="hs-dia">${esc(diaDe(k))} <small style="font-family:inherit;font-weight:500;color:var(--suave);font-size:14px">· ${lista.length} pessoa${lista.length === 1 ? '' : 's'} entr${lista.length === 1 ? 'ou' : 'aram'}</small></div>`;
+    corpo += lista.map((x) => `<div class="hs-lin ac-lin"><div class="hs-hora">${hora(x.ems[0])}</div><div class="hs-txt"><div class="hs-top"><b>${esc(nomeDe(x.id))}</b><span class="chip cinza">${x.ems.length} vez${x.ems.length === 1 ? '' : 'es'}</span></div><div style="color:var(--suave)">${x.ems.length === 1 ? 'Entrou às ' + hora(x.ems[0]) : 'Horários: ' + x.ems.map(hora).join(' · ')}</div></div></div>`).join('') || '<div style="padding:10px 0;color:var(--suave);font-size:14px">Ninguém entrou neste dia.</div>';
+    if (faltam.length) corpo += `<details class="ac-falta"><summary>Não entraram neste dia (${faltam.length})</summary><div>${faltam.map((p) => esc(p.nome)).join(' · ')}</div></details>`;
+  });
+  const PER = [['hoje', 'Hoje'], ['7', '7 dias'], ['30', '30 dias'], ['mes', mesLabel(S.mes)], ['tudo', 'Tudo']];
+  const semAcessoNoPeriodo = F.quem ? [] : contas.filter((p) => !ULT[p.auth_id]);
+  shell('historico', `${topo('Histórico do sistema', 'Quem entrou no sistema, em que dia e a que horas. Vale para todo mundo: vendedores, administração e quem só visualiza.', `<button class="btn sec" id="hs-xls">${ic('print', 18)} Baixar Excel</button>`, false)}
+<div class="card pad" style="margin-bottom:16px;display:flex;flex-direction:column;gap:12px">
+${hsModos(F)}
+<div style="display:flex;flex-wrap:wrap;gap:8px">${PER.map(([k, l]) => `<button class="chip-btn ${F.per === k ? 'on' : ''}" data-per="${k}">${esc(l)}</button>`).join('')}</div>
+<div class="hs-filtros"><label class="campo">Pessoa<select class="inp" id="hs-quem"><option value="">Todas</option>${contas.map((p) => `<option value="${p.auth_id}" ${F.quem === p.auth_id ? 'selected' : ''}>${esc(p.nome)}</option>`).join('')}</select></label></div>
+<small style="color:var(--suave)">Cada vez que a pessoa abre o sistema conta como uma entrada. Se ela abrir várias vezes em menos de 30 minutos, conta uma só.</small>
+</div>
+${semAcessoNoPeriodo.length && F.per !== 'hoje' ? `<div class="card pad ac-aviso" style="margin-bottom:16px"><b>Não entraram nenhuma vez ${F.per === 'tudo' ? 'desde que o sistema começou' : 'neste período'} (${semAcessoNoPeriodo.length}):</b> ${semAcessoNoPeriodo.map((p) => esc(p.nome)).join(' · ')}</div>` : ''}
+<div class="card pad">${corpo || '<div class="vazio" style="padding:30px 0;text-align:center;color:var(--suave)">Nenhum acesso neste período.</div>'}</div>`);
+  const ir = (m) => { Object.assign(F, m); render(); };
+  $app.querySelectorAll('[data-hs-modo]').forEach((b) => (b.onclick = () => ir({ modo: b.dataset.hsModo, pag: 0 })));
+  $app.querySelectorAll('[data-per]').forEach((b) => (b.onclick = () => ir({ per: b.dataset.per })));
+  document.getElementById('hs-quem').onchange = (e) => ir({ quem: e.target.value });
+  const xb = document.getElementById('hs-xls');
+  xb.onclick = async () => { xb.disabled = true; try {
+    await carregaScript('https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js'); const X = window.XLSX, wb = X.utils.book_new();
+    const rows = [['Data', 'Pessoa', 'Primeira entrada', 'Última entrada', 'Vezes', 'Horários']];
+    DIAS.forEach((m, k) => [...m.entries()].map(([id, ems]) => [id, ems.slice().sort()]).sort((a, b) => a[1][0].localeCompare(b[1][0])).forEach(([id, ems]) => rows.push([k.split('-').reverse().join('/'), nomeDe(id), hora(ems[0]), hora(ems[ems.length - 1]), ems.length, ems.map(hora).join(' · ')])));
+    const ws = X.utils.aoa_to_sheet(rows); ws['!cols'] = [{ wch: 11 }, { wch: 22 }, { wch: 15 }, { wch: 15 }, { wch: 7 }, { wch: 60 }]; X.utils.book_append_sheet(wb, ws, 'Acessos');
+    X.writeFile(wb, `acessos-${new Date().toISOString().slice(0, 10)}.xlsx`);
   } catch (e) { erro(e); } xb.disabled = false; };
 }
 /* ---------------- Contas a receber ----------------
