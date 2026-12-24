@@ -540,7 +540,8 @@ async function vTarefas() {
 <button class="tf-ck ${t.status === 'feita' ? 'on' : ''}" data-tf-ok ${marca ? '' : 'disabled'} title="${t.status === 'feita' ? 'Desmarcar' : 'Marcar como feita'}">${ic('check', 20)}</button>
 <div class="tf-txt"><b>${esc(t.titulo)}</b><small>${info(t, false) || '&nbsp;'}</small>${extra(t)}</div>
 ${marca && t.status === 'aberta' ? `<button class="btn sec tf-b" data-tf-nc>Não consegui</button>` : ''}${marca && t.status === 'nao_consegui' ? `<button class="btn sec tf-b" data-tf-volta>Desfazer</button>` : ''}</div>`;
-  const vMinhas = `<div class="card pad">${minhas.length ? `<div class="tf-prog"><b>${nFeitas} de ${minhas.length}</b> feita${nFeitas === 1 ? '' : 's'}${nFeitas === minhas.length ? ' 🎉 Tudo pronto!' : ''}<div class="ac-barra"><i style="width:${Math.round((nFeitas / minhas.length) * 100)}%"></i></div></div>` : ''}
+  const minhasAtr = F.data === hoje ? atras.filter((t) => t.responsavel === S.me.id && t.aprovacao === 'aprovada') : [];
+  const vMinhas = `${minhasAtr.length ? `<div class="card pad tf-pend" style="margin-bottom:14px"><div class="tf-pcab"><b>⚠️ Ficaram pendentes</b><small>de dias anteriores, ainda para fazer</small></div>${minhasAtr.map((t) => itMinha(t).replace('<small>', `<small>${dLabel(t.data)} · `)).join('')}</div>` : ''}<div class="card pad">${minhas.length ? `<div class="tf-prog"><b>${nFeitas} de ${minhas.length}</b> feita${nFeitas === 1 ? '' : 's'}${nFeitas === minhas.length ? ' 🎉 Tudo pronto!' : ''}<div class="ac-barra"><i style="width:${Math.round((nFeitas / minhas.length) * 100)}%"></i></div></div>` : ''}
 ${minhas.map(itMinha).join('') || `<div class="vazio tf-vazio">Nenhuma tarefa para você ${F.data === hoje ? 'hoje' : 'neste dia'}. 🌾</div>`}</div>`;
 
   // ---- equipe
@@ -598,8 +599,9 @@ ${fixas.map((m) => `<div class="tf-it ${m.ativo ? '' : 'cancelada'}" data-tf-mod
 ${pode && alcanca(m.responsavel) ? `<div class="tf-acs"><button class="btn sec tf-b" data-tf-mod-ativo="${m.ativo ? 0 : 1}">${m.ativo ? 'Desligar' : 'Ligar de novo'}</button></div>` : ''}</div></div>`).join('') || '<div class="vazio tf-vazio">Nenhuma tarefa fixa ainda.</div>'}</div>`;
 
   const nav = `<div class="card pad tf-nav"><button class="btn sec" data-tf-d="-1" title="Dia anterior">‹</button><b>${dLabel(F.data)}</b><button class="btn sec" data-tf-d="1" title="Próximo dia">›</button>${F.data !== hoje ? '<button class="chip-btn" data-tf-d="0">Voltar para hoje</button>' : ''}</div>`;
-  const tabs = abas.length > 1 ? `<div class="tf-abas">${abas.map(([k, l]) => `<button class="chip-btn ${F.aba === k ? 'on' : ''}" data-tf-aba="${k}">${l}${k === 'aprovar' && nAprovar ? ` (${nAprovar})` : k === 'minhas' && minhas.length ? ` (${minhas.length - nFeitas})` : ''}</button>`).join('')}</div>` : '';
+  const tabs = abas.length > 1 ? `<div class="tf-abas">${abas.map(([k, l]) => `<button class="chip-btn ${F.aba === k ? 'on' : ''}" data-tf-aba="${k}">${l}${k === 'aprovar' && nAprovar ? ` (${nAprovar})` : k === 'minhas' && minhas.length - nFeitas + minhasAtr.length ? ` (${minhas.length - nFeitas + minhasAtr.length})` : ''}</button>`).join('')}</div>` : '';
   const corpo = F.aba === 'equipe' ? nav + vEquipe : F.aba === 'aprovar' ? vAprovar : F.aba === 'fixas' ? vFixas : nav + vMinhas;
+  S._tfAv = null;
   shell('tarefas', `${topo('Tarefas do dia', gestor ? 'Monte o dia da equipe e acompanhe o que foi feito.' : 'O que você tem para fazer. Toque no quadrado quando terminar.', '', false)}${tabs}${corpo}`);
 
   // ---- ações
@@ -607,7 +609,7 @@ ${pode && alcanca(m.responsavel) ? `<div class="tf-acs"><button class="btn sec t
   const idDe = (b) => Number(b.closest('[data-tf]').dataset.tf);
   $app.querySelectorAll('[data-tf-aba]').forEach((b) => (b.onclick = () => { F.aba = b.dataset.tfAba; render(); }));
   $app.querySelectorAll('[data-tf-d]').forEach((b) => (b.onclick = () => { const n = Number(b.dataset.tfD); F.data = n ? addDiaISO(F.data, n) : hoje; render(); }));
-  $app.querySelectorAll('[data-tf-ok]').forEach((b) => (b.onclick = () => { const t = minhas.find((x) => x.id === idDe(b));
+  $app.querySelectorAll('[data-tf-ok]').forEach((b) => (b.onclick = () => { const t = [...minhas, ...minhasAtr].find((x) => x.id === idDe(b));
     run(sb.rpc('marcar_tarefa', { p_id: t.id, p_status: t.status === 'feita' ? 'aberta' : 'feita' }), t.status === 'feita' ? '' : 'Boa! Tarefa feita. ✅'); }));
   $app.querySelectorAll('[data-tf-nc]').forEach((b) => (b.onclick = () => { const m = window.prompt('O que aconteceu? Por que não deu para fazer?'); if (m == null) return;
     if (!m.trim()) return toast('Conte o motivo para o gerente saber.'); run(sb.rpc('marcar_tarefa', { p_id: idDe(b), p_status: 'nao_consegui', p_motivo: m.trim() }), 'Avisado. O gerente vai ver o motivo.'); }));
@@ -873,11 +875,11 @@ function shell(rota, html) {
 <header class="mtop"><a href="#/" class="mlogo"><img src="logo.png" alt="Rede do Campo · Trato Bom"></a><div style="display:flex;align-items:center;gap:6px">${sim ? '' : `<button class="icon-btn sino" data-sino aria-label="Notificações">${ic('bell', 22)}<i class="sino-n" hidden></i></button>`}<span class="avatar" title="${esc(me.nome)}">${ini}</span><button class="icon-btn" data-sair aria-label="Sair">${ic('logout')}</button></div></header>
 <aside class="side"><div class="logo"><img src="logo.png" alt="Rede do Campo · Trato Bom"></div>${sim ? '' : `<button type="button" class="sino sino-d" data-sino>${ic('bell')}<span>Notificações</span><i class="sino-n" hidden></i></button>`}<nav${agrupar ? ' class="agrupado"' : ''}>${side}</nav>
 <div class="eu"><span class="avatar">${ini}</span><div class="nm">${esc(me.nome)}<small>${papel}</small></div><button class="icon-btn" data-sair aria-label="Sair" style="color:#B8D4B9">${ic('logout', 18)}</button></div></aside>
-<main class="main">${sim ? `<div class="sim-faixa nao-print">${ic('eye', 18)}<span>Você está vendo o sistema como <b>${esc(me.nome)}</b> (${esc(papel)}). Nada pode ser alterado aqui.</span><button type="button" id="sim-sair">Voltar para mim</button></div>` : ''}<div class="wrap">${me.soLeitura && !sim && rota !== 'tarefas' ? `<div class="aviso nao-print" style="margin-bottom:14px">${ic('eye')}<div><b>Modo somente leitura.</b> Você vê tudo, mas não consegue alterar nada.</div></div>` : ''}${faixaAniversario()}${!sim && rota !== 'meu' && rota !== 'painel' && rota !== 'ver' && localStorage.getItem('esp-ola-' + me.id) !== hojeISO() ? saudacaoEsp(me, { fechar: true }) : ''}${html}</div></main>
+<main class="main">${sim ? `<div class="sim-faixa nao-print">${ic('eye', 18)}<span>Você está vendo o sistema como <b>${esc(me.nome)}</b> (${esc(papel)}). Nada pode ser alterado aqui.</span><button type="button" id="sim-sair">Voltar para mim</button></div>` : ''}<div class="wrap">${me.soLeitura && !sim && rota !== 'tarefas' ? `<div class="aviso nao-print" style="margin-bottom:14px">${ic('eye')}<div><b>Modo somente leitura.</b> Você vê tudo, mas não consegue alterar nada.</div></div>` : ''}${faixaAniversario()}<div id="tf-aviso"></div>${!sim && rota !== 'meu' && rota !== 'painel' && rota !== 'ver' && localStorage.getItem('esp-ola-' + me.id) !== hojeISO() ? saudacaoEsp(me, { fechar: true }) : ''}${html}</div></main>
 ${it.length > 1 ? `<nav class="mnav" aria-label="Menu">${mob}</nav>` : ''}</div>`;
   $app.querySelectorAll('[data-sair]').forEach((b) => (b.onclick = async () => { if (S.eu) return sairVerComo(); await sb.auth.signOut(); }));
   const ss = document.getElementById('sim-sair'); if (ss) ss.onclick = sairVerComo;
-  if (!sim) ligaSino();
+  if (!sim) { ligaSino(); avisoTarefas(rota); }
   const ex = $app.querySelector('[data-esp-x]'); if (ex) ex.onclick = () => { localStorage.setItem('esp-ola-' + me.id, hojeISO()); ex.closest('.esp-ola').remove(); };
   if (me.soLeitura && (sim || rota !== 'tarefas')) travaLeitura();
   const fx = $app.querySelector('[data-aniv-x]'); if (fx) fx.onclick = () => { const f = fx.closest('[data-aniv]'); try { localStorage.setItem('aniv-visto', f.dataset.aniv); } catch (e) {} f.remove(); };
@@ -1565,7 +1567,30 @@ function saudacaoEsp(me, o = {}) {
   const extra = dia === 1 && h < 12 ? 'Começo de semana! ' : dia === 6 ? 'Sábado animado! ' : dia === 0 ? 'Hoje é domingo, descansa! ' : '';
   const nome = esc(String(me.nome || '').trim().split(' ')[0] || '');
   const av = o.avisos ? ` <b>Tenho ${o.avisos} aviso${o.avisos > 1 ? 's' : ''} para você aqui embaixo. 👇</b>` : '';
-  return `<div class="esp-ola nao-print ${o.fechar ? 'fecha' : ''}"><img src="espantalho.png" alt="" class="esp-mini" width="286" height="400"><div class="esp-bal"><b class="esp-tit">${ola}${nome ? ', ' + nome : ''}! ${emoji}</b><span>${extra}${esc(fr)}${av}</span>${o.fechar ? '<button class="esp-x" data-esp-x aria-label="Fechar" title="Fechar">×</button>' : ''}</div></div>`;
+  return `<div class="esp-ola nao-print ${o.fechar ? 'fecha' : ''}"><img src="espantalho.png" alt="" class="esp-mini" width="286" height="400"><div class="esp-bal"><b class="esp-tit">${ola}${nome ? ', ' + nome : ''}! ${emoji}</b><span>${extra}${esc(fr)}${av}</span><span class="esp-tf" hidden></span>${o.fechar ? '<button class="esp-x" data-esp-x aria-label="Fechar" title="Fechar">×</button>' : ''}</div></div>`;
+}
+
+/* Aviso de tarefas: o Espantalho conta quantas tarefas a pessoa tem hoje (e, para Matheus/Ismael, quantas esperam aprovação).
+   Aparece no balão dele; se o balão não estiver na tela, vira uma faixa. Também põe o número no menu. */
+async function avisoTarefas(rota) {
+  const me = S.me; if (!me || me._sim || !me.ativo) return;
+  const hoje = hojeISO();
+  if (!S._tfAv || S._tfAv.de !== me.id || S._tfAv.dia !== hoje || Date.now() - S._tfAv.em > 120000) {
+    try {
+      const [mi, gs] = await Promise.all([q(sb.from('tarefas').select('id,data').eq('responsavel', me.id).lte('data', hoje).gte('data', addDiaISO(hoje, -14)).eq('aprovacao', 'aprovada').eq('status', 'aberta')),
+        q(sb.from('tarefa_gestores').select('*').eq('pessoa', me.id))]);
+      let ap = 0;
+      if (gs[0] && gs[0].aprova) { const [pt, pm] = await Promise.all([q(sb.from('tarefas').select('id,responsavel,criado_por').eq('aprovacao', 'pendente').gte('data', hoje)), q(sb.from('tarefa_modelos').select('id').eq('aprovacao', 'pendente'))]); ap = pt.length + pm.length; }
+      S._tfAv = { de: me.id, dia: hoje, em: Date.now(), n: mi.length, atr: mi.filter((t) => t.data < hoje).length, ap };
+    } catch (e) { return; }
+  }
+  const { n, atr, ap } = S._tfAv; const tot = n + ap;
+  $app.querySelectorAll('a[href="#/tarefas"], [data-area="eqp"], [data-grp="eqp"] > span:first-of-type').forEach((a) => { const b = a.querySelector('.tf-bdg'); if (b) b.remove(); if (tot) a.insertAdjacentHTML('beforeend', `<span class="tf-bdg">${tot}</span>`); });
+  if (!tot || rota === 'tarefas') return;
+  const txt = [n ? `📋 Você tem <b>${n} tarefa${n > 1 ? 's' : ''} pendente${n > 1 ? 's' : ''}</b>${atr ? ` (${atr} de dias anteriores)` : ' para hoje'}.` : '', ap ? `✅ <b>${ap}</b> esperando sua aprovação.` : ''].filter(Boolean).join(' ') + ' <a href="#/tarefas">Ver tarefas</a>';
+  const tf = $app.querySelector('.esp-tf');
+  if (tf) { tf.innerHTML = txt; tf.hidden = false; return; }
+  const slot = $app.querySelector('#tf-aviso'); if (slot) slot.innerHTML = `<div class="aviso amarelo nao-print" style="margin-bottom:14px">${ic('check')}<div>${txt}</div></div>`;
 }
 
 /* ---------------- Avisos ----------------

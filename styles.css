@@ -687,3 +687,9 @@ button.sino-i:hover{background:#F6F3EB}
   .tf-grid{grid-template-columns:1fr 1fr}.tf-grid label:first-child{grid-column:1/-1}
   .tf-it{flex-wrap:wrap}.tf-it>.tf-ck+.tf-txt{flex-basis:calc(100% - 50px)}.tf-it>.btn.tf-b{margin-left:50px}
 }
+.esp-tf{display:block;margin-top:4px;font-weight:600}
+.esp-tf a,#tf-aviso a{color:var(--g700);font-weight:700;text-decoration:underline;white-space:nowrap}
+.tf-bdg{display:inline-flex;align-items:center;justify-content:center;min-width:19px;height:19px;padding:0 5px;margin-left:auto;border-radius:999px;background:#E0432B;color:#fff;font-size:11.5px;font-weight:700;line-height:1}
+.mnav a{position:relative}.mnav a .tf-bdg{position:absolute;top:2px;left:calc(50% + 6px);margin:0}
+.grp-cab .tf-bdg{margin-left:8px}
+.tf-pend{border-color:#F2C230;background:#FFFBEA}
