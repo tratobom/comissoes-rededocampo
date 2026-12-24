@@ -619,7 +619,7 @@ button.sino-i:hover{background:#F6F3EB}
 .sg-tipos input:checked+span{background:var(--g900);color:#fff;border-color:var(--g900)}
 .sg-tipos input:focus-visible+span{outline:2px solid var(--sol)}
 .jd-cab{display:flex;align-items:flex-end;gap:10px;margin:-4px 0 16px}
-.jd-img{width:128px;height:auto;flex:none}
+.jd-img{width:130px;height:auto;flex:none;filter:drop-shadow(0 4px 6px rgba(59,42,18,.18))}
 .jd-fala{position:relative;background:#fff;border:1px solid #E7E2D6;border-radius:16px;padding:12px 16px;font-size:15px;line-height:1.5;margin-bottom:22px;box-shadow:0 2px 8px rgba(11,61,34,.06)}
 .jd-fala:before{content:"";position:absolute;left:-9px;bottom:16px;width:16px;height:16px;background:#fff;border-left:1px solid #E7E2D6;border-bottom:1px solid #E7E2D6;transform:rotate(45deg)}
-@media (max-width:520px){.jd-img{width:104px;margin-left:-8px}.jd-fala{font-size:14px}}
+@media (max-width:520px){.jd-img{width:108px;margin-left:-6px}.jd-fala{font-size:14px}}

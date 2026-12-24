@@ -472,7 +472,7 @@ ${lista.some((x) => x.status === 'aprovada') ? `<button class="btn sec" id="sg-c
   const novas = lista.filter((x) => x.status === 'nova').length;
   const fala = verTudo ? `Oi! Aqui ficam as ideias da equipe. ${novas ? `Tem <b>${novas} nova${novas > 1 ? 's' : ''}</b> esperando você.` : 'Nenhuma nova por enquanto.'} Eu fico de olho na plantação, e o que for aprovado a gente planta no sistema. 🌱`
     : `Oi! Eu sou o <b>Espantalho</b> e tomo conta da plantação da Rede do Campo. Tem uma ideia para o sistema ou a loja, ou viu algo que não funciona? Me conta aqui! Ideia boa a gente planta e vê crescer. 🌾`;
-  shell('sugestoes', `${topo(NOME_SUG, 'Sugestões e melhorias', '', false)}<div class="jd-cab"><img src="espantalho.svg" alt="Espantalho, o mascote da Rede do Campo" class="jd-img"><div class="jd-fala">${fala}</div></div>${corpo}`);
+  shell('sugestoes', `${topo(NOME_SUG, 'Sugestões e melhorias', '', false)}<div class="jd-cab"><img src="espantalho.png" alt="Espantalho, o mascote da Rede do Campo" class="jd-img" width="286" height="400"><div class="jd-fala">${fala}</div></div>${corpo}`);
   const fs = document.getElementById('f-sg');
   if (fs) fs.onsubmit = async (e) => { e.preventDefault(); const f = new FormData(fs); const bt = fs.querySelector('[type=submit]'); bt.disabled = true;
     try { await q(sb.from('sugestoes').insert({ tipo: f.get('tipo'), titulo: String(f.get('titulo')).trim(), texto: String(f.get('texto')).trim() })); toast('Sugestão enviada. Obrigado!', 3500); render(); } catch (err) { erro(err); bt.disabled = false; } };
