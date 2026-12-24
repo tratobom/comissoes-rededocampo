@@ -462,7 +462,8 @@ ${!gerir && x.status === 'nova' ? `<div class="sg-acoes"><button class="btn sec 
     const filtra = (x) => F.st === 'todas' || (F.st === 'abertas' ? ['nova', 'analise'].includes(x.status) : x.status === F.st);
     const cont = (k) => lista.filter((x) => k === 'todas' || (k === 'abertas' ? ['nova', 'analise'].includes(x.status) : x.status === k)).length;
     const vis = lista.filter(filtra);
-    corpo = `<div class="card pad" style="margin-bottom:16px;display:flex;flex-wrap:wrap;gap:8px;align-items:center">${FIL.map(([k, l]) => `<button class="chip-btn ${F.st === k ? 'on' : ''}" data-sg-f="${k}">${l} (${cont(k)})</button>`).join('')}
+    corpo = (adm ? `<details class="card pad sg-novo" style="margin-bottom:16px"><summary style="cursor:pointer;font-weight:700;color:var(--g900)">${ic('bulb', 16)} Mandar uma sugestão minha</summary><div style="margin-top:12px">${form.replace('class="card pad" id="f-sg"', 'id="f-sg"').replace('<h2 style="font-size:23px">Mandar uma sugestão</h2>', '')}</div></details>` : '')
+      + `<div class="card pad" style="margin-bottom:16px;display:flex;flex-wrap:wrap;gap:8px;align-items:center">${FIL.map(([k, l]) => `<button class="chip-btn ${F.st === k ? 'on' : ''}" data-sg-f="${k}">${l} (${cont(k)})</button>`).join('')}
 ${lista.some((x) => x.status === 'aprovada') ? `<button class="btn sec" id="sg-copiar" style="margin-left:auto;min-height:38px">Copiar as aprovadas</button>` : ''}</div>
 <div class="card pad">${vis.map((x) => item(x, true)).join('') || '<div class="vazio" style="padding:24px 0;text-align:center;color:var(--suave)">Nada por aqui.</div>'}</div>`;
   } else {
