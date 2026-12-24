@@ -446,14 +446,14 @@ async function vPrecos() {
     const [lista, imp, custos] = await Promise.all([lerTudo(() => sb.rpc('consulta_produtos').order('codigo')), q(sb.from('precos_importacoes').select('em').order('em', { ascending: false }).limit(1)).catch(() => []),
       souAdm ? lerTudo(() => sb.from('produtos_custos').select('codigo,custo').order('codigo')).catch(() => []) : [], D.unidades()]);
     const CU = {}; custos.forEach((c) => (CU[c.codigo] = c.custo)); lista.forEach((p) => { if (CU[p.codigo] != null) p.custo = Number(CU[p.codigo]); });
-    lista.forEach((p) => (p._k = semAcento([p.nome, p.codigo, p.fabricante].join(' '))));
+    lista.forEach((p) => (p._k = ' ' + semAcento([p.nome, p.codigo, p.fabricante].join(' ')).replace(/[^a-z0-9]+/g, ' ')));
     lista.sort((a, b) => String(a.nome).localeCompare(String(b.nome), 'pt-BR'));
     S._prd = { em: Date.now(), lista, atualizado: imp[0] && imp[0].em };
   }
   const { lista, atualizado } = S._prd;
   const grupos = [...new Set(lista.map((p) => p.grupo).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'pt-BR'));
-  const termos = semAcento(F.busca).split(/\s+/).filter(Boolean);
-  const casam = lista.filter((p) => (!F.grupo || p.grupo === F.grupo) && (!F.soTem || p.ita === 'tem' || p.ita === 'pouco' || p.pa === 'tem' || p.pa === 'pouco') && termos.every((t) => p._k.includes(t)));
+  const termos = semAcento(F.busca).replace(/[^a-z0-9]+/g, ' ').split(' ').filter(Boolean);
+  const casam = lista.filter((p) => (!F.grupo || p.grupo === F.grupo) && (!F.soTem || p.ita === 'tem' || p.ita === 'pouco' || p.pa === 'tem' || p.pa === 'pouco') && termos.every((t) => p._k.includes(' ' + t)));
   const achados = F.parados ? casam : casam.filter((p) => p.movimenta), nParados = casam.length - casam.filter((p) => p.movimenta).length;
   const margem = (p) => (p.custo != null && p.preco ? ((p.preco - p.custo) / p.preco) * 100 : null);
   if (souAdm && F.ordem) { const m = (p) => margem(p) ?? (F.ordem === 'menor' ? Infinity : -Infinity); achados.sort((a, b) => (F.ordem === 'menor' ? m(a) - m(b) : m(b) - m(a))); }
@@ -598,7 +598,7 @@ function abreLista(titulo, itens) {
   w.onclick = (ev) => { if (ev.target === w || ev.target.closest('[data-x]') || ev.target.closest('a')) fecha(); };
 }
 // somente leitura: trava tudo que grava; deixa navegar, filtrar, abrir detalhes, imprimir e baixar
-const LIVRE = '.mes-pick button, [role=tab], [data-vt], [data-vc], [data-vg], [data-itn], [data-excel], [data-copia], [data-lido], [data-rk], [data-aba], [data-sem], [data-ir], [data-aniv-x], [data-per], [data-u], [data-juros], [data-cp], [data-zap], [data-cpix], [data-forma], [data-dia], [id^=hs-], [id^=es-], [data-es-u], [data-es-m], [data-es-b], [data-es-ver], [data-es-por], [data-es-s], [data-es-volta], [id^=pr-], #rc-vend, #rc-busca, #rc-mais, #rc-xls, #cp-cat, #cp-busca, #cp-mais, #cp-xls, #fp-excel, #imprimir, #v-ok, #v-limpa, #v-u, #v-c, #v-g, #sel-ano, #bk-ok';
+const LIVRE = '#sim-sair, .mes-pick button, [role=tab], [data-vt], [data-vc], [data-vg], [data-itn], [data-excel], [data-copia], [data-lido], [data-rk], [data-aba], [data-sem], [data-ir], [data-aniv-x], [data-per], [data-u], [data-juros], [data-cp], [data-zap], [data-cpix], [data-forma], [data-dia], [id^=hs-], [id^=es-], [data-es-u], [data-es-m], [data-es-b], [data-es-ver], [data-es-por], [data-es-s], [data-es-volta], [id^=pr-], #rc-vend, #rc-busca, #rc-mais, #rc-xls, #cp-cat, #cp-busca, #cp-mais, #cp-xls, #fp-excel, #imprimir, #v-ok, #v-limpa, #v-u, #v-c, #v-g, #sel-ano, #bk-ok';
 function travaLeitura() {
   const trava = () => $app.querySelectorAll('main button, main input, main select, main textarea').forEach((el) => {
     if (el.matches(LIVRE) || el.closest('.mes-pick, .filtro-box')) return; el.disabled = true; el.title = 'Somente leitura'; });
@@ -608,27 +608,28 @@ function travaLeitura() {
 function rotaPadrao() { const m = menu(); return m.length ? m[0][0] : 'sem-acesso'; }
 function shell(rota, html) {
   const it = menu(); const me = S.me; const ini = esc((me.nome || '?').trim().slice(0, 1).toUpperCase());
-  const papel = me.soLeitura ? 'Administrador · leitura' : me.is_admin ? 'Administrador' : me.is_financeiro ? 'Financeiro' : me.is_vendedor ? 'Vendedor' : 'Colaborador';
+  const papel = me._papel || papelDe(me); const sim = !!me._sim;
   const link = ([r, i, l]) => `<a href="#/${r}" class="${r === rota ? 'on' : ''}"${r === rota ? ' aria-current="page"' : ''}>${ic(i)}<span>${l}</span></a>`;
   const gs = gruposMenu(it); const agrupar = it.length > 3; const ab = gruposAbertos();
   const ativo = (g) => g.itens.some((x) => x[0] === rota);
   // computador: áreas que abrem e fecham; a área da tela atual fica sempre aberta
   const side = agrupar ? gs.map((g) => { const on = ativo(g), open = on || ab.has(g.id);
     return `<div class="grp${open ? ' aberto' : ''}${on ? ' ativo' : ''}"><button type="button" class="grp-cab" data-grp="${g.id}" aria-expanded="${open}">${ic(g.i)}<span>${g.l}</span><span class="seta">${ic('down', 16)}</span></button><div class="grp-itens">${g.itens.map(link).join('')}</div></div>`; }).join('')
-    : it.map(link).join('');
+    : gs.map((g) => `<div class="rot">${g.l}</div>${g.itens.map(link).join('')}`).join('');
   // celular: um botão por área; área com várias telas abre a lista dela
   const mob = agrupar ? gs.map((g) => g.itens.length === 1
       ? `<a href="#/${g.itens[0][0]}" class="${ativo(g) ? 'on' : ''}"><span class="i">${ic(g.i, 22)}</span>${g.l}</a>`
       : `<a href="#" data-area="${g.id}" class="${ativo(g) ? 'on' : ''}"><span class="i">${ic(g.i, 22)}</span>${g.l}</a>`).join('')
     : it.map(([r, i, , c]) => `<a href="#/${r}" class="${r === rota ? 'on' : ''}"><span class="i">${ic(i, 22)}</span>${c}</a>`).join('');
   $app.innerHTML = `<div class="shell">
-<header class="mtop"><img src="simbolo.png" alt="Rede do Campo"><div style="display:flex;align-items:center;gap:6px"><button class="icon-btn sino" data-sino aria-label="Notificações">${ic('bell', 22)}<i class="sino-n" hidden></i></button><span class="avatar" title="${esc(me.nome)}">${ini}</span><button class="icon-btn" data-sair aria-label="Sair">${ic('logout')}</button></div></header>
-<aside class="side"><div class="logo"><img src="logo.png" alt="Rede do Campo · Trato Bom"></div><button type="button" class="sino sino-d" data-sino>${ic('bell')}<span>Notificações</span><i class="sino-n" hidden></i></button>${agrupar ? '' : '<div class="rot">Comissões</div>'}<nav${agrupar ? ' class="agrupado"' : ''}>${side}</nav>
+<header class="mtop"><img src="simbolo.png" alt="Rede do Campo"><div style="display:flex;align-items:center;gap:6px">${sim ? '' : `<button class="icon-btn sino" data-sino aria-label="Notificações">${ic('bell', 22)}<i class="sino-n" hidden></i></button>`}<span class="avatar" title="${esc(me.nome)}">${ini}</span><button class="icon-btn" data-sair aria-label="Sair">${ic('logout')}</button></div></header>
+<aside class="side"><div class="logo"><img src="logo.png" alt="Rede do Campo · Trato Bom"></div>${sim ? '' : `<button type="button" class="sino sino-d" data-sino>${ic('bell')}<span>Notificações</span><i class="sino-n" hidden></i></button>`}<nav${agrupar ? ' class="agrupado"' : ''}>${side}</nav>
 <div class="eu"><span class="avatar">${ini}</span><div class="nm">${esc(me.nome)}<small>${papel}</small></div><button class="icon-btn" data-sair aria-label="Sair" style="color:#B8D4B9">${ic('logout', 18)}</button></div></aside>
-<main class="main"><div class="wrap">${me.soLeitura ? `<div class="aviso nao-print" style="margin-bottom:14px">${ic('eye')}<div><b>Modo somente leitura.</b> Você vê tudo, mas não consegue alterar nada.</div></div>` : ''}${faixaAniversario()}${html}</div></main>
+<main class="main">${sim ? `<div class="sim-faixa nao-print">${ic('eye', 18)}<span>Você está vendo o sistema como <b>${esc(me.nome)}</b> (${esc(papel)}). Nada pode ser alterado aqui.</span><button type="button" id="sim-sair">Voltar para mim</button></div>` : ''}<div class="wrap">${me.soLeitura && !sim ? `<div class="aviso nao-print" style="margin-bottom:14px">${ic('eye')}<div><b>Modo somente leitura.</b> Você vê tudo, mas não consegue alterar nada.</div></div>` : ''}${faixaAniversario()}${html}</div></main>
 ${it.length > 1 ? `<nav class="mnav" aria-label="Menu">${mob}</nav>` : ''}</div>`;
-  $app.querySelectorAll('[data-sair]').forEach((b) => (b.onclick = async () => { await sb.auth.signOut(); }));
-  ligaSino();
+  $app.querySelectorAll('[data-sair]').forEach((b) => (b.onclick = async () => { if (S.eu) return sairVerComo(); await sb.auth.signOut(); }));
+  const ss = document.getElementById('sim-sair'); if (ss) ss.onclick = sairVerComo;
+  if (!sim) ligaSino();
   if (me.soLeitura) travaLeitura();
   const fx = $app.querySelector('[data-aniv-x]'); if (fx) fx.onclick = () => { const f = fx.closest('[data-aniv]'); try { localStorage.setItem('aniv-visto', f.dataset.aniv); } catch (e) {} f.remove(); };
   $app.querySelectorAll('[data-grp]').forEach((b) => (b.onclick = () => {
@@ -1206,12 +1207,21 @@ async function vVer() {
   const id = param('p'); await D.unidades();
   const ps = await D.pessoas(); const alvo = ps.find((x) => x.id === id);
   if (!alvo) {
-    const op = ps.filter((x) => x.ativo && (x.is_vendedor || Number(x.pct_geral) > 0));
-    shell('ver', `${topo('Ver como a pessoa vê', 'Escolha de quem é o painel que você quer ver', '', false)}<div class="card">${op.map((x) => `<a class="lin" href="#/ver?p=${x.id}" style="text-decoration:none">${ic('eye')}<div class="t"><b>${esc(x.nome)}</b><small>${curtoUnid(x.unidade)}</small></div></a>`).join('') || '<div class="vazio">Ninguém para mostrar.</div>'}</div>`);
+    const op = ps.filter((x) => x.ativo && x.id !== S.me.id);
+    shell('ver', `${topo('Ver como a pessoa vê', 'Escolha a pessoa: o sistema inteiro fica como ela vê (menu e telas), sem poder alterar nada', '', false)}<div class="card">${op.map((x) => `<a class="lin" href="#/ver?p=${x.id}" style="text-decoration:none">${ic('eye')}<div class="t"><b>${esc(x.nome)}</b><small>${curtoUnid(x.unidade)}</small></div></a>`).join('') || '<div class="vazio">Ninguém para mostrar.</div>'}</div>`);
     return;
   }
-  return vMeu(alvo);
+  verComo(alvo);
 }
+/* "Ver como": o sistema inteiro (menu, telas, celular) fica como a pessoa vê, em somente leitura. O acesso continua sendo o do admin. */
+const papelDe = (m) => (m.is_admin && m.soLeitura ? 'Administrador · leitura' : m.is_admin ? 'Administrador' : m.is_financeiro ? 'Financeiro' : m.is_vendedor ? 'Vendedor' : 'Colaborador');
+function verComo(alvo) {
+  const sim = { ...alvo }; if (sim.is_leitura && !sim.is_admin) { sim.is_admin = true; sim.soLeitura = true; }
+  sim._papel = papelDe(sim); sim.soLeitura = true; sim._sim = true;
+  S.eu = S.eu || S.me; S.me = sim; S._prd = null;
+  const r = rotaPadrao(); if (location.hash === '#/' + r) render(); else location.hash = '#/' + r;
+}
+function sairVerComo() { if (!S.eu) return; S.me = S.eu; S.eu = null; S._prd = null; location.hash = '#/pessoas'; render(); }
 /* Até quando vão as vendas importadas (faturamento) da loja da pessoa — para saber se está atualizado */
 async function faixaAtualizacao(me) {
   const ua = await q(sb.rpc('ultima_atualizacao', { p_mes: S.mes })).catch(() => []);
@@ -1243,7 +1253,7 @@ async function vMeu(alvo) {
   hist = hist.filter((x) => !OC.has(x.mes)); if (mesOculto) geral = [];
   const l = hist.find((x) => x.mes === S.mes); const fechado = m.status === 'fechado';
   const med = medias(hist, S.mes)[me.id];
-  let html = (vendo ? `<div class="aviso amarelo nao-print">${ic('eye')}<div style="flex:1"><b>Você está vendo o painel de ${esc(me.nome)}</b>, exatamente como ${esc(me.nome.split(' ')[0])} vê. Somente leitura.</div><a class="btn sec" href="#/ver" style="min-height:38px">${ic('back', 16)} Outra pessoa</a></div>` : '')
+  let html = (vendo && !S.me._sim ? `<div class="aviso amarelo nao-print">${ic('eye')}<div style="flex:1"><b>Você está vendo o painel de ${esc(me.nome)}</b>, exatamente como ${esc(me.nome.split(' ')[0])} vê. Somente leitura.</div><a class="btn sec" href="#/ver" style="min-height:38px">${ic('back', 16)} Outra pessoa</a></div>` : '')
     + topo('Olá, ' + esc(me.nome), 'Seus números de ' + mesLabel(S.mes)) + fa.html + (me.is_vendedor ? await faixaAtualizacao(me) : '');
   if (me.is_vendedor && me.sem_comissao) {
     html += l && l.vendido != null ? `<div class="hero"><small>Vendido no mês</small><div class="big">${brl(l.vendido)}</div><div style="color:#CFE3CF;font-size:14px;margin-top:6px">Suas vendas entram no total da loja ${curtoUnid(me.unidade)}.</div></div>`
@@ -1265,7 +1275,7 @@ async function vMeu(alvo) {
     html += `<div class="card pad" style="margin-top:16px"><h2 style="font-size:23px">Comissão geral · ${curtoUnid(me.base_geral)}</h2>${g ? `<p style="margin:8px 0;color:var(--suave)">Vendido na unidade: <b style="color:var(--madeira)">${brl(g.vendido_base)}</b> de ${g.meta_loja != null ? brl(g.meta_loja) : 'meta não definida'} ${g.meta_loja ? chipPct(pctN(g.vendido_base, g.meta_loja)) : ''}</p>
 <div style="font-family:'Barlow Condensed';font-size:36px;font-weight:700;color:${Number(g.valor) ? 'var(--g700)' : 'var(--alerta-fg)'}">${brl(g.valor)}</div><small style="color:var(--suave)">${g.bateu ? (g.liquidado_base != null ? String(g.pct).replace('.', ',') + '% sobre o liquidado da unidade (' + brl(g.liquidado_base) + ' recebidos)' : 'Aguardando os liquidados do mês') : 'A unidade não bateu a meta da loja neste mês'} · ${fechado ? 'mês fechado' : 'em conferência'}</small>` : '<p class="vazio">Ainda não calculada para este mês.</p>'}</div>`;
   }
-  shell(vendo ? 'ver' : 'meu', html); ligaMes(); fa.ligar();
+  shell(vendo && !S.me._sim ? 'ver' : 'meu', html); ligaMes(); fa.ligar();
 }
 
 /* ---------------- Avisos ----------------
@@ -1921,7 +1931,7 @@ async function vPessoas() {
   const papeis = (p) => [p.is_admin && '<span class="chip cinza">Administrador</span>', !p.is_admin && p.is_leitura && '<span class="chip cinza">Administrador · leitura</span>', p.is_vendedor && (p.sem_comissao ? '<span class="chip cinza">Vende · sem comissão</span>' : '<span class="chip ok">Vendedor</span>'), p.is_financeiro && '<span class="chip" style="background:#E3EEF8;color:#1F4E79">Financeiro</span>', Number(p.pct_geral) > 0 && `<span class="chip sol">Comissão geral ${String(p.pct_geral).replace('.', ',')}%</span>`].filter(Boolean).join(' ') || '<span class="chip al">Sem permissão</span>';
   const conta = (p) => (!p.ativo ? '<span class="chip cinza">Inativo</span>' : p.auth_id ? ('cadastro_ok_em' in p && !p.cadastro_ok_em ? '<span class="chip sol">Conta criada · dados pendentes</span>' : '<span class="chip ok">Conta criada</span>') : '<span class="chip sol">Aguardando cadastro</span>');
   const conv = (p) => (!p.auth_id && p.ativo ? `<button class="btn sec" data-conv="${p.id}">Copiar convite</button>` : '')
-    + (p.ativo && (p.is_vendedor || Number(p.pct_geral) > 0) ? `<a class="btn sec" href="#/ver?p=${p.id}" title="Ver o painel como ${esc(p.nome)} vê" aria-label="Ver o painel de ${esc(p.nome)}">${ic('eye', 16)}</a>` : '');
+    + (p.ativo && p.id !== S.me.id ? `<a class="btn sec" href="#/ver?p=${p.id}" title="Ver o sistema como ${esc(p.nome)} vê" aria-label="Ver o sistema como ${esc(p.nome)}">${ic('eye', 16)}</a>` : '');
   const rows = ps.map((p) => `<tr style="${p.ativo ? '' : 'opacity:.5'}"><td><b>${esc(p.nome)}</b>${p.nome_completo ? ` <small style="color:var(--suave)">· ${esc(p.nome_completo)}</small>` : ''}<br><small style="color:var(--suave)">${esc(p.email)}${p.celular ? ' · ' + esc(celFmt(p.celular)) : ''}</small></td><td>${papeis(p)}</td><td>${curtoUnid(p.unidade)}</td><td>${conta(p)}</td><td class="r"><div style="display:flex;gap:8px;justify-content:flex-end">${conv(p)}<button class="btn sec" data-ed="${p.id}">${ic('edit', 16)} Editar</button></div></td></tr>`).join('');
   const mrows = ps.map((p) => `<div class="lin" style="${p.ativo ? '' : 'opacity:.5'};flex-wrap:wrap"><div class="t"><b>${esc(p.nome)}</b><small>${curtoUnid(p.unidade)} · ${esc(p.email)}</small><div style="margin-top:6px;display:flex;flex-wrap:wrap;gap:4px">${papeis(p)} ${conta(p)}</div></div><div style="display:flex;gap:8px">${conv(p)}<button class="btn sec" data-ed="${p.id}" aria-label="Editar ${esc(p.nome)}">${ic('edit', 16)}</button></div></div>`).join('');
   shell('pessoas', `${topo('Pessoas e permissões', 'Cadastre a equipe e escolha o que cada um pode ver', `<button class="btn" id="nova">${ic('plus', 18)} Cadastrar pessoa</button>`, false)}
@@ -2537,7 +2547,7 @@ ${muito ? `<br><b>Atenção: muitos títulos sumiram (${sim.recebidos} de ${sim.
     } catch (e) { res.innerHTML = `<div class="aviso laranja" style="margin:0">${ic('info')}<div>${esc(e.message || String(e))}</div></div>`; } };
   document.getElementById('rci-u').onchange = go; document.getElementById('rci-arq').onchange = go;
 }
-const ROTAS = { historico: vHistorico, receber: vReceber, contas: vContasPagar, estoque: () => vEstoque(false), precos: vPrecos, projecao: () => vEstoque(true), painel: vPainel, lancar: vLancar, fechamento: vFechamento, metas: vMetas, avisos: vAvisos, vendas: () => { location.hash = '#/faturamento'; }, faturamento: () => { S._vt = 'faturado'; return vVendas(); }, liquidado: () => { S._vt = 'liquidado'; return vVendas(); }, formas: () => vFormas(), importar: vImportar, tabela: vTabela, geral: vGeral, pagar: vPagar, pessoas: vPessoas, backup: vBackup, meu: () => vMeu(), ver: vVer };
+const ROTAS = { historico: vHistorico, receber: vReceber, contas: vContasPagar, estoque: () => vEstoque(false), precos: vPrecos, projecao: () => vEstoque(true), painel: vPainel, lancar: vLancar, fechamento: vFechamento, metas: vMetas, avisos: vAvisos, vendas: () => { location.hash = '#/faturamento'; }, faturamento: () => { S._vt = 'faturado'; return vVendas(); }, liquidado: () => { S._vt = 'liquidado'; return vVendas(); }, formas: () => vFormas(), importar: vImportar, tabela: vTabela, geral: vGeral, pagar: vPagar, pessoas: vPessoas, backup: vBackup, meu: () => vMeu(S.me._sim ? S.me : undefined), ver: vVer };
 async function render() {
   if (S.recuperando) return vLogin('recuperar');
   if (!S.session) return vLogin();
