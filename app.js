@@ -502,6 +502,7 @@ const TF_PRONTAS = [['Abertura', ['Conferir a temperatura da geladeira de vacina
   ['Fechamento', ['Anotar o que faltou', 'Organizar o depósito', 'Conferir a geladeira de novo']]];
 const DIA_SEM = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
 const TF_ST = { aberta: ['A fazer', 'cinza'], feita: ['Feita ✓', 'ok'], nao_consegui: ['Não consegui', 'al'], cancelada: ['Cancelada', 'cinza'] };
+const tfProxima = (dias, de = hojeISO()) => { for (let i = 0; i < 7; i++) { const d = addDiaISO(de, i); if (dias.includes(new Date(d + 'T12:00:00').getDay())) return d; } return null; };
 const tfMsg = (e) => { const m = String((e && e.message) || e); if (/SEM_PERMISSAO/.test(m)) return 'Você não tem permissão para isso.'; if (/MOTIVO/.test(m)) return 'Conte o motivo.'; return m; };
 async function vTarefas() {
   const hoje = hojeISO(); const F = S._tf || (S._tf = { aba: '', data: hoje });
@@ -595,7 +596,7 @@ ${meu ? `<div class="tf-acs"><button class="btn tf-b" data-tf-ap="1">${ic('check
   const fixas = mods.filter((m) => doTime(m) && m.aprovacao !== 'recusada');
   const vFixas = `<div class="card pad"><small class="tf-sem" style="margin:0 0 8px">Tarefas fixas entram sozinhas nos dias marcados. Para criar uma, use <b>Nova tarefa</b> e marque os dias em "Repetir toda semana".</small>
 ${fixas.map((m) => `<div class="tf-it ${m.ativo ? '' : 'cancelada'}" data-tf-mod="${m.id}"><div class="tf-txt"><div class="tf-l1"><b>${esc(m.titulo)}</b>${m.aprovacao === 'pendente' ? '<span class="chip sol">Esperando aprovação</span>' : m.ativo ? '<span class="chip ok">Ligada</span>' : '<span class="chip cinza">Desligada</span>'}</div>
-<small><b>${esc(NOME[m.responsavel] || '—')}</b> · ${m.dias.length === 7 ? 'todo dia' : m.dias.map((d) => DIA_SEM[d]).join(', ')}${hora(m) ? ' · até ' + hora(m) : ''}${m.urgente ? ' · urgente' : ''}</small>
+<small><b>${esc(NOME[m.responsavel] || '—')}</b> · ${m.dias.length === 7 ? 'todo dia' : m.dias.map((d) => DIA_SEM[d]).join(', ')}${hora(m) ? ' · até ' + hora(m) : ''}${m.urgente ? ' · urgente' : ''}${m.ativo && m.aprovacao === 'aprovada' && tfProxima(m.dias) ? ` · <b>próxima: ${dLabel(tfProxima(m.dias)).toLowerCase()}</b>` : ''}</small>
 ${pode && alcanca(m.responsavel) ? `<div class="tf-acs"><button class="btn sec tf-b" data-tf-mod-ativo="${m.ativo ? 0 : 1}">${m.ativo ? 'Desligar' : 'Ligar de novo'}</button></div>` : ''}</div></div>`).join('') || '<div class="vazio tf-vazio">Nenhuma tarefa fixa ainda.</div>'}</div>`;
 
   const nav = `<div class="card pad tf-nav"><button class="btn sec" data-tf-d="-1" title="Dia anterior">‹</button><b>${dLabel(F.data)}</b><button class="btn sec" data-tf-d="1" title="Próximo dia">›</button>${F.data !== hoje ? '<button class="chip-btn" data-tf-d="0">Voltar para hoje</button>' : ''}</div>`;
@@ -631,7 +632,8 @@ ${pode && alcanca(m.responsavel) ? `<div class="tf-acs"><button class="btn sec t
     ff.onsubmit = async (e) => { e.preventDefault(); const f = new FormData(ff); const dias = f.getAll('dias').map(Number); const bt = ff.querySelector('[type=submit]'); bt.disabled = true;
       try { await q(sb.rpc('criar_tarefa', { p_titulo: String(f.get('titulo')).trim(), p_responsavel: f.get('resp'), p_data: f.get('data') || null, p_hora: f.get('hora') || null,
           p_urgente: !!f.get('urg'), p_descricao: String(f.get('desc') || '').trim() || null, p_dias: dias.length ? dias : null }));
-        toast(G.aprova ? (dias.length ? 'Tarefa fixa criada.' : 'Tarefa publicada.') : 'Mandada para aprovação.', 3500); F.abrirForm = true; render();
+        const px = dias.length ? tfProxima(dias) : null;
+        toast(!G.aprova ? 'Mandada para aprovação.' : dias.length ? `Tarefa fixa criada. ${px === hoje ? 'Já aparece hoje' : 'A primeira aparece ' + dLabel(px).toLowerCase()} para ${(NOME[f.get('resp')] || '').split(' ')[0]}.` : 'Tarefa publicada.', 6000); F.abrirForm = true; render();
       } catch (err) { toast(tfMsg(err), 4000); bt.disabled = false; } };
   }
 }
@@ -879,7 +881,8 @@ function shell(rota, html) {
 ${it.length > 1 ? `<nav class="mnav" aria-label="Menu">${mob}</nav>` : ''}</div>`;
   $app.querySelectorAll('[data-sair]').forEach((b) => (b.onclick = async () => { if (S.eu) return sairVerComo(); await sb.auth.signOut(); }));
   const ss = document.getElementById('sim-sair'); if (ss) ss.onclick = sairVerComo;
-  if (!sim) { ligaSino(); avisoTarefas(rota); }
+  if (!sim) ligaSino();
+  avisoTarefas(rota);
   const ex = $app.querySelector('[data-esp-x]'); if (ex) ex.onclick = () => { localStorage.setItem('esp-ola-' + me.id, hojeISO()); ex.closest('.esp-ola').remove(); };
   if (me.soLeitura && (sim || rota !== 'tarefas')) travaLeitura();
   const fx = $app.querySelector('[data-aniv-x]'); if (fx) fx.onclick = () => { const f = fx.closest('[data-aniv]'); try { localStorage.setItem('aniv-visto', f.dataset.aniv); } catch (e) {} f.remove(); };
@@ -1573,7 +1576,7 @@ function saudacaoEsp(me, o = {}) {
 /* Aviso de tarefas: o Espantalho conta quantas tarefas a pessoa tem hoje (e, para Matheus/Ismael, quantas esperam aprovação).
    Aparece no balão dele; se o balão não estiver na tela, vira uma faixa. Também põe o número no menu. */
 async function avisoTarefas(rota) {
-  const me = S.me; if (!me || me._sim || !me.ativo) return;
+  const me = S.me; if (!me || !me.ativo) return;
   const hoje = hojeISO();
   if (!S._tfAv || S._tfAv.de !== me.id || S._tfAv.dia !== hoje || Date.now() - S._tfAv.em > 120000) {
     try {
