@@ -7,7 +7,7 @@ language sql stable security definer set search_path = public as $$
          count(a.id)::int, max(a.em), p.auth_id = auth.uid()
   from pessoas p
   left join alteracoes a on a.autor = p.auth_id and a.area = 'Acesso' and a.em >= p_desde and a.em < p_ate
-  where p.ativo and p.auth_id is not null and (select public.minha_pessoa()) is not null
+  where p.ativo and p.auth_id is not null and not coalesce(p.is_admin, false) and (select public.minha_pessoa()) is not null  -- administrador fica fora
   group by p.id
 $$;
 revoke all on function public.ranking_acessos(timestamptz, timestamptz) from public, anon;
