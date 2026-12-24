@@ -454,7 +454,7 @@ ${!gerir && x.status === 'nova' ? `<div class="sg-acoes"><button class="btn sec 
   const form = `<form class="card pad" id="f-sg" style="display:flex;flex-direction:column;gap:12px;margin-bottom:16px"><h2 style="font-size:23px">Mandar uma sugestão</h2>
 <div class="sg-tipos">${Object.entries(SG_TIPO).map(([k, [l, e]], i) => `<label><input type="radio" name="tipo" value="${k}" ${i ? '' : 'checked'}><span>${e} ${esc(l)}</span></label>`).join('')}</div>
 <label class="campo">Assunto<input class="inp" name="titulo" maxlength="120" required minlength="3" placeholder="ex.: Mostrar o estoque na consulta de preços pelo celular"></label>
-<label class="campo">Conte com detalhes<textarea class="inp" name="texto" rows="4" maxlength="4000" required minlength="3" placeholder="O que poderia ser melhor? Como você imagina que ficaria?"></textarea></label>
+<label class="campo">Conte com detalhes<textarea class="inp" name="texto" rows="5" maxlength="5000" required minlength="3" placeholder="O que poderia ser melhor? Como você imagina que ficaria?"></textarea></label>
 <div class="acoes" style="justify-content:flex-end"><button class="btn" type="submit">${ic('bulb', 18)} Enviar sugestão</button></div></form>`;
   let corpo;
   if (verTudo) {

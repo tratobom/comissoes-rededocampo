@@ -5,7 +5,7 @@ create table if not exists public.sugestoes (
   criado_em timestamptz not null default now(),
   tipo text not null default 'melhoria' check (tipo in ('melhoria','problema','ideia')),
   titulo text not null check (length(trim(titulo)) between 3 and 120),
-  texto text not null check (length(trim(texto)) between 3 and 4000),
+  texto text not null check (length(trim(texto)) between 3 and 5000),
   status text not null default 'nova' check (status in ('nova','analise','aprovada','recusada','feita')),
   resposta text check (length(resposta) <= 2000),
   respondido_em timestamptz
