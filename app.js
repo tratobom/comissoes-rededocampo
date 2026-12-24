@@ -1055,7 +1055,8 @@ ${blocoFormas({ T, Q, rotulo: rot, extraEsq: `<div class="vh-mes">No mês até a
    Administrador, quem só visualiza (Ismael: só a loja dele) e financeiro. Cada cartão só
    aparece quando tem algo para resolver, com o link para resolver. Embaixo, o resumo das vendas. */
 function cartaoAt({ e, tit, val, sub, linhas, nota, href, nivel = 'sol', lbl = 'Ver' }) {
-  return `<a class="at-c ${nivel}" href="${href}"><span class="at-e">${e}</span><span class="at-t"><b>${tit}</b>${val ? `<strong>${val}</strong>` : ''}${sub ? `<small>${sub}</small>` : ''}${linhas ? `<span class="at-l">${linhas}</span>` : ''}${nota ? `<small class="at-n">${nota}</small>` : ''}<span class="at-ir">${lbl} →</span></span></a>`;
+  const IC = { '📋': 'check', '👥': 'users', '💸': 'coin', '💰': 'coin', '🧾': 'doc', '📦': 'box', '🔄': 'clock', '🌾': 'bulb', '💬': 'chat' };
+  return `<a class="card pad kpi at-c${nivel === 'al' ? ' urg' : ''}" href="${href}"><div class="rot"><span class="ico">${ic(IC[e] || 'info')}</span>${tit}</div>${val ? `<div class="val">${val}</div>` : ''}${sub ? `<small>${sub}</small>` : ''}${linhas ? `<div class="at-l">${linhas}</div>` : ''}${nota ? `<small class="at-n">${nota}</small>` : ''}<div class="at-ir">${lbl} →</div></a>`;
 }
 async function vInicio() {
   await D.unidades();
@@ -1076,7 +1077,7 @@ async function vInicio() {
   // contas a pagar
   const pg = at.pagar || {};
   if (n(pg.venc_n) || n(pg.hoje_n) || n(pg.amanha_n)) C.push(cartaoAt({ e: '💸', tit: 'Contas a pagar', val: n(pg.hoje_n) ? `${brl(pg.hoje_v)} vencem hoje` : n(pg.venc_n) ? `${brl(pg.venc_v)} vencidas` : `${brl(pg.amanha_v)} vencem amanhã`,
-    linhas: [n(pg.venc_n) ? `<span class="al">🔴 Vencidas (últimos 30 dias): <b>${n(pg.venc_n)}</b> · ${brl(pg.venc_v)}</span>` : '', n(pg.hoje_n) ? `<span>🟠 Hoje: <b>${n(pg.hoje_n)}</b> · ${brl(pg.hoje_v)}</span>` : '', n(pg.amanha_n) ? `<span>🟡 Amanhã: <b>${n(pg.amanha_n)}</b> · ${brl(pg.amanha_v)}</span>` : '', n(pg.semana_n) ? `<span>⚪ Próximos 7 dias: <b>${n(pg.semana_n)}</b> · ${brl(pg.semana_v)}</span>` : ''].join(''),
+    linhas: [n(pg.venc_n) ? `<span class="al">Vencidas (últimos 30 dias): <b>${n(pg.venc_n)}</b> · ${brl(pg.venc_v)}</span>` : '', n(pg.hoje_n) ? `<span>Hoje: <b>${n(pg.hoje_n)}</b> · ${brl(pg.hoje_v)}</span>` : '', n(pg.amanha_n) ? `<span>Amanhã: <b>${n(pg.amanha_n)}</b> · ${brl(pg.amanha_v)}</span>` : '', n(pg.semana_n) ? `<span>Próximos 7 dias: <b>${n(pg.semana_n)}</b> · ${brl(pg.semana_v)}</span>` : ''].join(''),
     nota: n(pg.antigas_n) ? `E mais ${n(pg.antigas_n)} em aberto vencidas há mais de 30 dias (${brl(pg.antigas_v)}): confira se já foram pagas.` : '', href: '#/contas', nivel: n(pg.venc_n) || n(pg.hoje_n) ? 'al' : 'sol' }));
   // contas a receber
   const rc = at.receber || {};
@@ -1088,7 +1089,7 @@ async function vInicio() {
   const es = Array.isArray(at.estoque) ? at.estoque : [];
   if (es.length) { const fal = es.filter((x) => x.sit === 'falta').length;
     C.push(cartaoAt({ e: '📦', tit: 'Estoque: vende bem e está acabando', val: s(es.length, 'produto', 'produtos'), sub: `${fal} em falta · ${es.length - fal} dão para menos de uma semana · nenhum com compra a caminho`,
-      linhas: es.slice(0, 4).map((x) => `<span class="ell">${x.sit === 'falta' ? '🔴' : '🟡'} ${esc(x.nome)} <small>${esc(curtoUnid(x.unidade))} · vende ~${String(Math.round(x.mes)).replace('.', ',')}/mês</small></span>`).join(''), href: '#/projecao', nivel: fal ? 'al' : 'sol', lbl: 'Ver compras' })); }
+      linhas: es.slice(0, 4).map((x) => `<span >${esc(x.nome)} <small>${x.sit === 'falta' ? '· em falta' : '· acabando'}</small> <small>${esc(curtoUnid(x.unidade))} · vende ~${String(Math.round(x.mes)).replace('.', ',')}/mês</small></span>`).join(''), href: '#/projecao', nivel: fal ? 'al' : 'sol', lbl: 'Ver compras' })); }
   // importação do Órix atrasada
   const im = at.importacao || {};
   lojas.forEach((u) => { const em = im[u.id]; const h = em ? (Date.now() - new Date(em)) / 36e5 : Infinity;
@@ -1097,12 +1098,12 @@ async function vInicio() {
   if (n(at.sugestoes)) C.push(cartaoAt({ e: '🌾', tit: 'Pergunte ao Espantalho', val: s(n(at.sugestoes), 'sugestão nova', 'sugestões novas'), sub: 'Esperando resposta', href: '#/sugestoes', nivel: 'sol', lbl: 'Responder' }));
   if (n(chatN)) C.push(cartaoAt({ e: '💬', tit: 'Mensagens', val: s(n(chatN), 'não lida', 'não lidas'), href: '#/chat', nivel: 'sol', lbl: 'Abrir' }));
   const bk = me.is_admin && !me.soLeitura ? avisoBackup() : '';
-  const atencao = `<div class="card pad at-box"><div class="at-cab"><h2>⚠️ Precisa de atenção</h2><small>${minhaLoja ? curtoUnid(minhaLoja) + ' · ' : ''}${new Date().toLocaleDateString('pt-BR', { weekday: 'long', day: '2-digit', month: 'long' }).replace(/^./, (c) => c.toUpperCase())}</small></div>
-${C.length ? `<div class="at-grid">${C.join('')}</div>` : '<div class="at-ok">✅ <b>Tudo em dia!</b> Nada pendente por aqui.</div>'}</div>${bk}`;
+  const atencao = `<div class="at-box"><div class="at-cab"><h2>Precisa de atenção</h2><small>${minhaLoja ? curtoUnid(minhaLoja) + ' · ' : ''}${new Date().toLocaleDateString('pt-BR', { weekday: 'long', day: '2-digit', month: 'long' }).replace(/^./, (c) => c.toUpperCase())}</small></div>
+${C.length ? `<div class="at-grid">${C.join('')}</div>` : '<div class="card pad at-ok">✅ <b>Tudo em dia!</b> Nada pendente por aqui.</div>'}</div>${bk}`;
   // resumo das vendas por loja (sem financeiro só)
   let vendas = '';
   if (d) { const dias = (() => { const x = new Date(S.mes + 'T12:00:00'), fim = new Date(x.getFullYear(), x.getMonth() + 1, 0).getDate(); const hj = new Date(); return S.mes.slice(0, 7) === hoje.slice(0, 7) ? Math.max(1, fim - hj.getDate() + 1) : 0; })();
-    vendas = `<div class="card pad" style="margin-bottom:18px"><div class="at-cab"><h2>📈 Vendas de ${mesLabel(S.mes)}</h2><a href="#/painel" class="at-mais">Resumo de comissões →</a></div><div class="vd-grid">${lojas.map((u) => {
+    vendas = `<div class="card pad" style="margin-bottom:18px"><div class="at-cab"><h2>Vendas de ${mesLabel(S.mes)}</h2><a href="#/painel" class="at-mais">Resumo de comissões →</a></div><div class="vd-grid">${lojas.map((u) => {
       const sv = d.vendLoja(u.id), t = d.tot(d.porUnid[u.id] || []), ml = d.ML[u.id] != null ? d.ML[u.id] : t.meta, p = pctN(sv, ml), falta = Math.max(0, (ml || 0) - sv);
       return `<div class="vd-l"><div class="vd-cab"><b>${esc(curtoUnid(u.id))}</b>${chipPct(p)}</div><div class="vd-v">${brl(sv)}</div><small>${ml ? `de ${brl(ml)} da meta` : 'meta da loja não definida'}</small>${barra(p)}
 <small>${ml ? (falta ? `Faltam <b>${brl(falta)}</b>${dias ? ` · ${brl(falta / dias)} por dia até o fim do mês` : ''}` : '<b style="color:var(--g700)">Meta batida! 🎉</b>') : ''}</small></div>`; }).join('')}</div></div>`; }
