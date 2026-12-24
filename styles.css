@@ -693,3 +693,7 @@ button.sino-i:hover{background:#F6F3EB}
 .mnav a{position:relative}.mnav a .tf-bdg{position:absolute;top:2px;left:calc(50% + 6px);margin:0}
 .grp-cab .tf-bdg{margin-left:8px}
 .tf-pend{border-color:#F2C230;background:#FFFBEA}
+.tf-edf{display:flex;flex-direction:column;gap:10px;margin-top:8px;padding:12px;border:1px solid var(--linha);border-radius:12px;background:#FBFAF6}
+.tf-hist{margin-top:8px;padding:10px 12px;border-radius:10px;background:#F6F4EE;font-size:13.5px;display:flex;flex-direction:column;gap:4px}
+.tf-hist small{color:var(--suave)}
+.btn.tf-b.on{background:var(--g700);color:#fff;border-color:var(--g700)}

@@ -508,12 +508,13 @@ async function vTarefas() {
   const hoje = hojeISO(); const F = S._tf || (S._tf = { aba: '', data: hoje });
   const sim = !!S.me._sim;
   if (!sim && F.data >= hoje) await Promise.resolve(sb.rpc('gerar_tarefas', { p_data: F.data })).then(() => {}, () => {});
-  const [gs, ps, doDia, mods, atras, pend] = await Promise.all([
+  const [gs, ps, doDia, mods, atras, pend, hist] = await Promise.all([
     q(sb.from('tarefa_gestores').select('*')), q(sb.rpc('tarefa_pessoas')),
-    q(sb.from('tarefas').select('*').eq('data', F.data).order('hora_limite', { ascending: true, nullsFirst: false }).order('id')),
-    q(sb.from('tarefa_modelos').select('*').order('id')),
-    q(sb.from('tarefas').select('*').lt('data', hoje).gte('data', addDiaISO(hoje, -14)).eq('status', 'aberta').neq('aprovacao', 'recusada').order('data')),
-    q(sb.from('tarefas').select('*').eq('aprovacao', 'pendente').gte('data', hoje).order('data'))]);
+    q(sb.from('tarefas').select('*').eq('data', F.data).eq('excluida', false).order('hora_limite', { ascending: true, nullsFirst: false }).order('id')),
+    q(sb.from('tarefa_modelos').select('*').eq('excluida', false).order('id')),
+    q(sb.from('tarefas').select('*').lt('data', hoje).gte('data', addDiaISO(hoje, -14)).eq('excluida', false).eq('status', 'aberta').neq('aprovacao', 'recusada').order('data')),
+    q(sb.from('tarefas').select('*').eq('aprovacao', 'pendente').eq('excluida', false).gte('data', hoje).order('data')),
+    S._tfH ? q(sb.from('tarefa_historico').select('*').eq(S._tfH > 0 ? 'tarefa' : 'modelo', Math.abs(S._tfH)).order('id')) : Promise.resolve([])]);
   const G = gs.find((g) => g.pessoa === S.me.id);
   const verTudo = S.me.is_admin && !S.me.soLeitura; // administração vê tudo
   const NOME = {}, UN = {}; ps.forEach((p) => { NOME[p.id] = p.nome; UN[p.id] = p.unidade; });
@@ -545,14 +546,26 @@ ${marca && t.status === 'aberta' ? `<button class="btn sec tf-b" data-tf-nc>Não
   const vMinhas = `${minhasAtr.length ? `<div class="card pad tf-pend" style="margin-bottom:14px"><div class="tf-pcab"><b>⚠️ Ficaram pendentes</b><small>de dias anteriores, ainda para fazer</small></div>${minhasAtr.map((t) => itMinha(t).replace('<small>', `<small>${dLabel(t.data)} · `)).join('')}</div>` : ''}<div class="card pad">${minhas.length ? `<div class="tf-prog"><b>${nFeitas} de ${minhas.length}</b> feita${nFeitas === 1 ? '' : 's'}${nFeitas === minhas.length ? ' 🎉 Tudo pronto!' : ''}<div class="ac-barra"><i style="width:${Math.round((nFeitas / minhas.length) * 100)}%"></i></div></div>` : ''}
 ${minhas.map(itMinha).join('') || `<div class="vazio tf-vazio">Nenhuma tarefa para você ${F.data === hoje ? 'hoje' : 'neste dia'}. 🌾</div>`}</div>`;
 
+  // ---- editar / excluir / histórico (k > 0 tarefa do dia, k < 0 tarefa fixa)
+  const btsGerir = (x, k) => `<button class="btn sec tf-b" data-tf-ed="${k}">${ic('edit', 14)} Editar</button><button class="btn sec tf-b" data-tf-del="${k}">Excluir</button><button class="btn sec tf-b ${S._tfH === k ? 'on' : ''}" data-tf-hist="${k}">Histórico</button>`;
+  const edForm = (x, k) => `<form class="tf-edf" data-tf-edf="${k}"><label class="campo">O que fazer<input class="inp" name="titulo" required minlength="3" maxlength="140" value="${esc(x.titulo)}"></label>
+<div class="tf-grid">${k > 0 ? `<label class="campo">Dia<input class="inp" type="date" name="data" value="${x.data}"></label>` : `<div class="tf-rep" style="grid-column:1/2"><b>Dias</b><div>${DIA_SEM.map((d, i) => `<label class="tf-dia"><input type="checkbox" name="dias" value="${i}" ${x.dias.includes(i) ? 'checked' : ''}><span>${d}</span></label>`).join('')}</div></div>`}
+<label class="campo">Até que horas<input class="inp" type="time" name="hora" value="${hora(x)}"></label><label class="tf-chk" style="align-self:end;padding-bottom:10px"><input type="checkbox" name="urg" ${x.urgente ? 'checked' : ''}> <span>Urgente</span></label></div>
+<label class="campo">Detalhes<textarea class="inp" name="desc" rows="2" maxlength="1000">${esc(x.descricao || '')}</textarea></label>
+${G && !G.aprova ? '<small class="tf-esp">Depois de salvar, a tarefa volta para aprovação do Matheus.</small>' : ''}
+<div class="tf-acs"><button class="btn tf-b" type="submit">${ic('check', 14)} Salvar</button><button class="btn sec tf-b" type="button" data-tf-edx>Cancelar</button></div></form>`;
+  const dtH = (em) => new Date(em).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+  const histBox = (k) => (S._tfH === k ? `<div class="tf-hist"><b>Histórico</b>${hist.map((h) => `<div><small>${dtH(h.em)}${h.autor ? ' · ' + esc((NOME[h.autor] || '').split(' ')[0]) : ''}</small> <b>${esc(h.acao)}</b>${h.detalhe ? ' — ' + esc(h.detalhe) : ''}</div>`).join('') || '<div><small>Sem registros.</small></div>'}</div>` : '');
+
   // ---- equipe
   const opcoes = (sel) => time.filter((p) => p.id !== sel).map((p) => `<option value="${p.id}">${esc(p.nome)}${G && G.escopo === 'todas' ? ' · ' + esc(curtoUnid(p.unidade || '')) : ''}</option>`).join('');
   const acoesG = (t, passado) => {
-    if (!pode || !alcanca(t.responsavel)) return '';
-    if (passado) return `<div class="tf-acs"><button class="btn sec tf-b" data-tf-adiar="${hoje}">Passar para hoje</button><button class="btn sec tf-b" data-tf-cancel>Cancelar</button></div>`;
+    if (!pode || !alcanca(t.responsavel)) return histBox(t.id);
+    if (S._tfEd === t.id) return edForm(t, t.id);
+    if (passado) return `<div class="tf-acs"><button class="btn sec tf-b" data-tf-adiar="${hoje}">Passar para hoje</button><button class="btn sec tf-b" data-tf-cancel>Cancelar</button>${btsGerir(t, t.id)}</div>${histBox(t.id)}`;
     const ab = t.status === 'aberta' || t.status === 'nao_consegui';
     return `<div class="tf-acs">${ab ? `<button class="btn sec tf-b" data-tf-adiar="${addDiaISO(t.data, 1)}">Passar para ${t.data === hoje ? 'amanhã' : dDM(addDiaISO(t.data, 1))}</button>
-<select class="inp tf-troca" data-tf-troca><option value="">Trocar pessoa…</option>${opcoes(t.responsavel)}</select><button class="btn sec tf-b" data-tf-cancel>Cancelar</button>` : `<button class="btn sec tf-b" data-tf-reabrir>Reabrir</button>`}</div>`; };
+<select class="inp tf-troca" data-tf-troca><option value="">Trocar pessoa…</option>${opcoes(t.responsavel)}</select><button class="btn sec tf-b" data-tf-cancel>Cancelar</button>` : `<button class="btn sec tf-b" data-tf-reabrir>Reabrir</button>`}${btsGerir(t, t.id)}</div>${histBox(t.id)}`; };
   const itEq = (t, passado) => `<div class="tf-it ${t.status} ${t.urgente ? 'urg' : ''}" data-tf="${t.id}"><div class="tf-txt"><div class="tf-l1"><b>${esc(t.titulo)}</b>${t.aprovacao === 'pendente' ? '<span class="chip sol">Esperando aprovação</span>' : t.aprovacao === 'recusada' ? '<span class="chip al">Não aprovada</span>' : `<span class="chip ${TF_ST[t.status][1]}">${TF_ST[t.status][0]}</span>`}</div>
 <small>${passado ? dLabel(t.data) + ' · ' : ''}${info(t, false)}</small>${extra(t)}${acoesG(t, passado)}</div></div>`;
   const eqDia = doDia.filter(doTime), aprov = eqDia.filter((t) => t.aprovacao === 'aprovada' && t.status !== 'cancelada');
@@ -597,7 +610,7 @@ ${meu ? `<div class="tf-acs"><button class="btn tf-b" data-tf-ap="1">${ic('check
   const vFixas = `<div class="card pad"><small class="tf-sem" style="margin:0 0 8px">Tarefas fixas entram sozinhas nos dias marcados. Para criar uma, use <b>Nova tarefa</b> e marque os dias em "Repetir toda semana".</small>
 ${fixas.map((m) => `<div class="tf-it ${m.ativo ? '' : 'cancelada'}" data-tf-mod="${m.id}"><div class="tf-txt"><div class="tf-l1"><b>${esc(m.titulo)}</b>${m.aprovacao === 'pendente' ? '<span class="chip sol">Esperando aprovação</span>' : m.ativo ? '<span class="chip ok">Ligada</span>' : '<span class="chip cinza">Desligada</span>'}</div>
 <small><b>${esc(NOME[m.responsavel] || '—')}</b> · ${m.dias.length === 7 ? 'todo dia' : m.dias.map((d) => DIA_SEM[d]).join(', ')}${hora(m) ? ' · até ' + hora(m) : ''}${m.urgente ? ' · urgente' : ''}${m.ativo && m.aprovacao === 'aprovada' && tfProxima(m.dias) ? ` · <b>próxima: ${dLabel(tfProxima(m.dias)).toLowerCase()}</b>` : ''}</small>
-${pode && alcanca(m.responsavel) ? `<div class="tf-acs"><button class="btn sec tf-b" data-tf-mod-ativo="${m.ativo ? 0 : 1}">${m.ativo ? 'Desligar' : 'Ligar de novo'}</button></div>` : ''}</div></div>`).join('') || '<div class="vazio tf-vazio">Nenhuma tarefa fixa ainda.</div>'}</div>`;
+${pode && alcanca(m.responsavel) ? (S._tfEd === -m.id ? edForm(m, -m.id) : `<div class="tf-acs"><button class="btn sec tf-b" data-tf-mod-ativo="${m.ativo ? 0 : 1}">${m.ativo ? 'Desligar' : 'Ligar de novo'}</button>${btsGerir(m, -m.id)}</div>`) : ''}${histBox(-m.id)}</div></div>`).join('') || '<div class="vazio tf-vazio">Nenhuma tarefa fixa ainda.</div>'}</div>`;
 
   const nav = `<div class="card pad tf-nav"><button class="btn sec" data-tf-d="-1" title="Dia anterior">‹</button><b>${dLabel(F.data)}</b><button class="btn sec" data-tf-d="1" title="Próximo dia">›</button>${F.data !== hoje ? '<button class="chip-btn" data-tf-d="0">Voltar para hoje</button>' : ''}</div>`;
   const tabs = abas.length > 1 ? `<div class="tf-abas">${abas.map(([k, l]) => `<button class="chip-btn ${F.aba === k ? 'on' : ''}" data-tf-aba="${k}">${l}${k === 'aprovar' && nAprovar ? ` (${nAprovar})` : k === 'minhas' && minhas.length - nFeitas + minhasAtr.length ? ` (${minhas.length - nFeitas + minhasAtr.length})` : ''}</button>`).join('')}</div>` : '';
@@ -625,6 +638,16 @@ ${pode && alcanca(m.responsavel) ? `<div class="tf-acs"><button class="btn sec t
   if (apT) apT.onclick = async () => { const ids = [...pendT.filter((t) => alcanca(t.responsavel, true)).map((t) => t.id), ...pendM.filter((m) => alcanca(m.responsavel, true)).map((m) => -m.id)];
     apT.disabled = true; try { for (const id of ids) await q(sb.rpc('aprovar_tarefa', { p_id: id, p_ok: true })); toast(`${ids.length} tarefa(s) aprovada(s).`); } catch (e) { toast(tfMsg(e), 4000); } render(); };
   $app.querySelectorAll('[data-tf-mod-ativo]').forEach((b) => (b.onclick = () => run(sb.rpc('ativar_modelo', { p_id: Number(b.closest('[data-tf-mod]').dataset.tfMod), p_ativo: b.dataset.tfModAtivo === '1' }), 'Tarefa fixa atualizada.')));
+  $app.querySelectorAll('[data-tf-ed]').forEach((b) => (b.onclick = () => { S._tfEd = Number(b.dataset.tfEd); render(); }));
+  $app.querySelectorAll('[data-tf-edx]').forEach((b) => (b.onclick = () => { S._tfEd = null; render(); }));
+  $app.querySelectorAll('[data-tf-hist]').forEach((b) => (b.onclick = () => { const k = Number(b.dataset.tfHist); S._tfH = S._tfH === k ? null : k; render(); }));
+  $app.querySelectorAll('[data-tf-del]').forEach((b) => (b.onclick = () => { const k = Number(b.dataset.tfDel);
+    const m = window.prompt(`Excluir esta tarefa${k < 0 ? ' fixa (e as próximas que ela ia gerar)' : ''}? Ela some da lista, mas fica no histórico.\n\nMotivo (opcional):`, ''); if (m == null) return;
+    S._tfEd = null; run(sb.rpc('excluir_tarefa', { p_id: k, p_motivo: m.trim() || null }), 'Tarefa excluída. O histórico foi guardado.'); }));
+  $app.querySelectorAll('[data-tf-edf]').forEach((fe) => (fe.onsubmit = async (e) => { e.preventDefault(); const k = Number(fe.dataset.tfEdf); const f = new FormData(fe); const dias = f.getAll('dias').map(Number);
+    if (k < 0 && !dias.length) return toast('Marque pelo menos um dia.');
+    try { await q(sb.rpc('editar_tarefa', { p_id: k, p_titulo: String(f.get('titulo')).trim(), p_descricao: String(f.get('desc') || '').trim() || null, p_hora: f.get('hora') || null, p_urgente: !!f.get('urg'),
+        p_data: k > 0 ? f.get('data') || null : null, p_dias: k < 0 ? dias : null })); S._tfEd = null; toast(G && !G.aprova ? 'Salvo. Voltou para aprovação.' : 'Tarefa atualizada.'); render(); } catch (err) { toast(tfMsg(err), 4000); } }));
   const ff = document.getElementById('f-tf');
   if (ff) {
     const det = ff.closest('details'); det.ontoggle = () => (F.abrirForm = det.open);
@@ -850,7 +873,7 @@ function abreLista(titulo, itens) {
   w.onclick = (ev) => { if (ev.target === w || ev.target.closest('[data-x]') || ev.target.closest('a')) fecha(); };
 }
 // somente leitura: trava tudo que grava; deixa navegar, filtrar, abrir detalhes, imprimir e baixar
-const LIVRE = '#sim-sair, [data-esp-x], [data-tf-aba], [data-tf-d], [data-sg-f], [data-uso], [data-hs-modo], [data-ac-vis], .mes-pick button, [role=tab], [data-vt], [data-vc], [data-vg], [data-itn], [data-excel], [data-copia], [data-lido], [data-rk], [data-aba], [data-sem], [data-ir], [data-aniv-x], [data-per], [data-u], [data-juros], [data-cp], [data-zap], [data-cpix], [data-forma], [data-dia], [id^=hs-], [id^=es-], [data-es-u], [data-es-m], [data-es-b], [data-es-ver], [data-es-por], [data-es-s], [data-es-volta], [id^=pr-], [data-pr-loja], #rc-vend, #rc-busca, #rc-mais, #rc-xls, #cp-cat, #cp-busca, #cp-mais, #cp-xls, #fp-excel, #imprimir, #v-ok, #v-limpa, #v-u, #v-c, #v-g, #sel-ano, #bk-ok';
+const LIVRE = '#sim-sair, [data-esp-x], [data-tf-aba], [data-tf-d], [data-tf-hist], [data-sg-f], [data-uso], [data-hs-modo], [data-ac-vis], .mes-pick button, [role=tab], [data-vt], [data-vc], [data-vg], [data-itn], [data-excel], [data-copia], [data-lido], [data-rk], [data-aba], [data-sem], [data-ir], [data-aniv-x], [data-per], [data-u], [data-juros], [data-cp], [data-zap], [data-cpix], [data-forma], [data-dia], [id^=hs-], [id^=es-], [data-es-u], [data-es-m], [data-es-b], [data-es-ver], [data-es-por], [data-es-s], [data-es-volta], [id^=pr-], [data-pr-loja], #rc-vend, #rc-busca, #rc-mais, #rc-xls, #cp-cat, #cp-busca, #cp-mais, #cp-xls, #fp-excel, #imprimir, #v-ok, #v-limpa, #v-u, #v-c, #v-g, #sel-ano, #bk-ok';
 function travaLeitura() {
   const trava = () => $app.querySelectorAll('main button, main input, main select, main textarea').forEach((el) => {
     if (el.matches(LIVRE) || el.closest('.mes-pick, .filtro-box')) return; el.disabled = true; el.title = 'Somente leitura'; });
@@ -1580,10 +1603,10 @@ async function avisoTarefas(rota) {
   const hoje = hojeISO();
   if (!S._tfAv || S._tfAv.de !== me.id || S._tfAv.dia !== hoje || Date.now() - S._tfAv.em > 120000) {
     try {
-      const [mi, gs] = await Promise.all([q(sb.from('tarefas').select('id,data').eq('responsavel', me.id).lte('data', hoje).gte('data', addDiaISO(hoje, -14)).eq('aprovacao', 'aprovada').eq('status', 'aberta')),
+      const [mi, gs] = await Promise.all([q(sb.from('tarefas').select('id,data').eq('responsavel', me.id).eq('excluida', false).lte('data', hoje).gte('data', addDiaISO(hoje, -14)).eq('aprovacao', 'aprovada').eq('status', 'aberta')),
         q(sb.from('tarefa_gestores').select('*').eq('pessoa', me.id))]);
       let ap = 0;
-      if (gs[0] && gs[0].aprova) { const [pt, pm] = await Promise.all([q(sb.from('tarefas').select('id,responsavel,criado_por').eq('aprovacao', 'pendente').gte('data', hoje)), q(sb.from('tarefa_modelos').select('id').eq('aprovacao', 'pendente'))]); ap = pt.length + pm.length; }
+      if (gs[0] && gs[0].aprova) { const [pt, pm] = await Promise.all([q(sb.from('tarefas').select('id,responsavel,criado_por').eq('aprovacao', 'pendente').eq('excluida', false).gte('data', hoje)), q(sb.from('tarefa_modelos').select('id').eq('aprovacao', 'pendente').eq('excluida', false))]); ap = pt.length + pm.length; }
       S._tfAv = { de: me.id, dia: hoje, em: Date.now(), n: mi.length, atr: mi.filter((t) => t.data < hoje).length, ap };
     } catch (e) { return; }
   }
