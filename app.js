@@ -614,7 +614,7 @@ function abreLista(titulo, itens) {
   w.onclick = (ev) => { if (ev.target === w || ev.target.closest('[data-x]') || ev.target.closest('a')) fecha(); };
 }
 // somente leitura: trava tudo que grava; deixa navegar, filtrar, abrir detalhes, imprimir e baixar
-const LIVRE = '#sim-sair, .mes-pick button, [role=tab], [data-vt], [data-vc], [data-vg], [data-itn], [data-excel], [data-copia], [data-lido], [data-rk], [data-aba], [data-sem], [data-ir], [data-aniv-x], [data-per], [data-u], [data-juros], [data-cp], [data-zap], [data-cpix], [data-forma], [data-dia], [id^=hs-], [id^=es-], [data-es-u], [data-es-m], [data-es-b], [data-es-ver], [data-es-por], [data-es-s], [data-es-volta], [id^=pr-], [data-pr-loja], #rc-vend, #rc-busca, #rc-mais, #rc-xls, #cp-cat, #cp-busca, #cp-mais, #cp-xls, #fp-excel, #imprimir, #v-ok, #v-limpa, #v-u, #v-c, #v-g, #sel-ano, #bk-ok';
+const LIVRE = '#sim-sair, [data-hs-modo], [data-ac-vis], .mes-pick button, [role=tab], [data-vt], [data-vc], [data-vg], [data-itn], [data-excel], [data-copia], [data-lido], [data-rk], [data-aba], [data-sem], [data-ir], [data-aniv-x], [data-per], [data-u], [data-juros], [data-cp], [data-zap], [data-cpix], [data-forma], [data-dia], [id^=hs-], [id^=es-], [data-es-u], [data-es-m], [data-es-b], [data-es-ver], [data-es-por], [data-es-s], [data-es-volta], [id^=pr-], [data-pr-loja], #rc-vend, #rc-busca, #rc-mais, #rc-xls, #cp-cat, #cp-busca, #cp-mais, #cp-xls, #fp-excel, #imprimir, #v-ok, #v-limpa, #v-u, #v-c, #v-g, #sel-ano, #bk-ok';
 function travaLeitura() {
   const trava = () => $app.querySelectorAll('main button, main input, main select, main textarea').forEach((el) => {
     if (el.matches(LIVRE) || el.closest('.mes-pick, .filtro-box')) return; el.disabled = true; el.title = 'Somente leitura'; });
@@ -2354,16 +2354,31 @@ async function vAcessos(F, pessoas, NOME) {
     if (faltam.length) corpo += `<details class="ac-falta"><summary>Não entraram neste dia (${faltam.length})</summary><div>${faltam.map((p) => esc(p.nome)).join(' · ')}</div></details>`;
   });
   const PER = [['hoje', 'Hoje'], ['7', '7 dias'], ['30', '30 dias'], ['mes', mesLabel(S.mes)], ['tudo', 'Tudo']];
+  // ranking: quem mais usa (dias em que entrou e entradas no período)
+  const RK = {}; (data || []).forEach((a) => { const r = RK[a.autor] || (RK[a.autor] = { id: a.autor, n: 0, dias: new Set(), ult: a.em }); r.n++; r.dias.add(chaveDia(a.em)); if (a.em > r.ult) r.ult = a.em; });
+  (F.quem ? [] : contas).forEach((p) => { if (!RK[p.auth_id]) RK[p.auth_id] = { id: p.auth_id, n: 0, dias: new Set(), ult: null }; });
+  const rank = Object.values(RK).filter((r) => !F.quem || r.id === F.quem).sort((a, b) => b.dias.size - a.dias.size || b.n - a.n || nomeDe(a.id).localeCompare(nomeDe(b.id)));
+  const maxN = Math.max(1, ...rank.map((r) => r.n));
+  const totDias = F.per === '7' ? 7 : F.per === '30' ? 30 : F.per === 'mes' ? (hojeISO().slice(0, 7) === S.mes.slice(0, 7) ? Number(hojeISO().slice(8, 10)) : new Date(Number(S.mes.slice(0, 4)), Number(S.mes.slice(5, 7)), 0).getDate()) : 0;
+  const quando = (em) => { if (!em) return 'nunca no período'; const k = chaveDia(em); return (k === hojeISO() ? 'hoje' : k === addDiaISO(hojeISO(), -1) ? 'ontem' : new Date(em).toLocaleDateString('pt-BR')) + ' às ' + hora(em); };
+  let pos = 0, antes = null;
+  const rankHtml = rank.map((r, i) => { const chave = r.dias.size + '|' + r.n; if (chave !== antes) { pos = i + 1; antes = chave; }
+    return `<div class="ac-rk ${r.n ? '' : 'zero'}"><div class="ac-pos ${r.n && pos <= 3 ? 'p' + pos : ''}">${r.n ? pos + 'º' : '—'}</div>
+<div class="ac-quem"><b>${esc(nomeDe(r.id))}</b><small>Último acesso: ${quando(r.ult)}</small><div class="ac-barra"><i style="width:${Math.round((r.n / maxN) * 100)}%"></i></div></div>
+<div class="ac-num"><b>${r.dias.size}</b><small>dia${r.dias.size === 1 ? '' : 's'}${totDias ? ` de ${totDias}` : ''}</small></div><div class="ac-num"><b>${r.n}</b><small>entrada${r.n === 1 ? '' : 's'}</small></div></div>`; }).join('');
+  const vis = F.acVis || 'ranking';
   const semAcessoNoPeriodo = F.quem ? [] : contas.filter((p) => !ULT[p.auth_id]);
   shell('historico', `${topo('Histórico do sistema', 'Quem entrou no sistema, em que dia e a que horas. Vale para todo mundo: vendedores, administração e quem só visualiza.', `<button class="btn sec" id="hs-xls">${ic('print', 18)} Baixar Excel</button>`, false)}
 <div class="card pad" style="margin-bottom:16px;display:flex;flex-direction:column;gap:12px">
 ${hsModos(F)}
 <div style="display:flex;flex-wrap:wrap;gap:8px">${PER.map(([k, l]) => `<button class="chip-btn ${F.per === k ? 'on' : ''}" data-per="${k}">${esc(l)}</button>`).join('')}</div>
 <div class="hs-filtros"><label class="campo">Pessoa<select class="inp" id="hs-quem"><option value="">Todas</option>${contas.map((p) => `<option value="${p.auth_id}" ${F.quem === p.auth_id ? 'selected' : ''}>${esc(p.nome)}</option>`).join('')}</select></label></div>
-<small style="color:var(--suave)">Cada vez que a pessoa abre o sistema conta como uma entrada. Se ela abrir várias vezes em menos de 30 minutos, conta uma só.</small>
+<div style="display:flex;flex-wrap:wrap;gap:8px">${[['ranking', 'Ranking: quem mais usa'], ['dias', 'Dia por dia']].map(([k, l]) => `<button class="chip-btn ${vis === k ? 'on' : ''}" data-ac-vis="${k}">${esc(l)}</button>`).join('')}</div>
+<small style="color:var(--suave)">Cada vez que a pessoa abre o sistema conta como uma entrada. Se ela abrir várias vezes em menos de 30 minutos, conta uma só.${vis === 'ranking' ? ' O ranking ordena por dias em que a pessoa entrou e, no empate, por número de entradas.' : ''}</small>
 </div>
-${semAcessoNoPeriodo.length && F.per !== 'hoje' ? `<div class="card pad ac-aviso" style="margin-bottom:16px"><b>Não entraram nenhuma vez ${F.per === 'tudo' ? 'desde que o sistema começou' : 'neste período'} (${semAcessoNoPeriodo.length}):</b> ${semAcessoNoPeriodo.map((p) => esc(p.nome)).join(' · ')}</div>` : ''}
-<div class="card pad">${corpo || '<div class="vazio" style="padding:30px 0;text-align:center;color:var(--suave)">Nenhum acesso neste período.</div>'}</div>`);
+${vis === 'dias' && semAcessoNoPeriodo.length && F.per !== 'hoje' ? `<div class="card pad ac-aviso" style="margin-bottom:16px"><b>Não entraram nenhuma vez ${F.per === 'tudo' ? 'desde que o sistema começou' : 'neste período'} (${semAcessoNoPeriodo.length}):</b> ${semAcessoNoPeriodo.map((p) => esc(p.nome)).join(' · ')}</div>` : ''}
+<div class="card pad">${vis === 'ranking' ? rankHtml || '<div class="vazio" style="padding:30px 0;text-align:center;color:var(--suave)">Ninguém para mostrar.</div>' : corpo || '<div class="vazio" style="padding:30px 0;text-align:center;color:var(--suave)">Nenhum acesso neste período.</div>'}</div>`);
+  $app.querySelectorAll('[data-ac-vis]').forEach((b) => (b.onclick = () => { F.acVis = b.dataset.acVis; render(); }));
   const ir = (m) => { Object.assign(F, m); render(); };
   $app.querySelectorAll('[data-hs-modo]').forEach((b) => (b.onclick = () => ir({ modo: b.dataset.hsModo, pag: 0 })));
   $app.querySelectorAll('[data-per]').forEach((b) => (b.onclick = () => ir({ per: b.dataset.per })));
@@ -2374,6 +2389,8 @@ ${semAcessoNoPeriodo.length && F.per !== 'hoje' ? `<div class="card pad ac-aviso
     const rows = [['Data', 'Pessoa', 'Primeira entrada', 'Última entrada', 'Vezes', 'Horários']];
     DIAS.forEach((m, k) => [...m.entries()].map(([id, ems]) => [id, ems.slice().sort()]).sort((a, b) => a[1][0].localeCompare(b[1][0])).forEach(([id, ems]) => rows.push([k.split('-').reverse().join('/'), nomeDe(id), hora(ems[0]), hora(ems[ems.length - 1]), ems.length, ems.map(hora).join(' · ')])));
     const ws = X.utils.aoa_to_sheet(rows); ws['!cols'] = [{ wch: 11 }, { wch: 22 }, { wch: 15 }, { wch: 15 }, { wch: 7 }, { wch: 60 }]; X.utils.book_append_sheet(wb, ws, 'Acessos');
+    const wr = X.utils.aoa_to_sheet([['Posição', 'Pessoa', 'Dias em que entrou', 'Entradas', 'Último acesso'], ...rank.map((r, i) => [r.n ? i + 1 : '', nomeDe(r.id), r.dias.size, r.n, r.ult ? new Date(r.ult).toLocaleString('pt-BR') : 'nunca no período'])]);
+    wr['!cols'] = [{ wch: 8 }, { wch: 22 }, { wch: 18 }, { wch: 10 }, { wch: 20 }]; X.utils.book_append_sheet(wb, wr, 'Ranking');
     X.writeFile(wb, `acessos-${new Date().toISOString().slice(0, 10)}.xlsx`);
   } catch (e) { erro(e); } xb.disabled = false; };
 }
