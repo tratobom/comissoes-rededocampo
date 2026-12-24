@@ -2708,18 +2708,17 @@ const sfTipo = (k) => SF_TIPOS.find((x) => x[0] === k);
 // palpite pelo CFOP / natureza do Órix (só pré-seleciona; quem confere é que salva)
 const sfPalpite = (nat) => { const x = String(nat || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase();
   return /BONIFIC|BRINDE|AMOSTRA|DOAC/.test(x) ? 'bonificacao' : /TRANSFER/.test(x) ? 'transferencia' : /REMESSA|COMODATO|DEMONSTRA|CONSERTO|CONSIGNA|ARMAZENA/.test(x) ? 'remessa' : /VENDA/.test(x) ? 'venda_errada' : ''; };
-const podeSF = (u) => !S.me._sim && ((S.me.is_admin && !S.me.soLeitura) || (!!S.me.soLeitura && S.me.unidade === u));
+const podeSF = (u) => !S.me._sim && ((S.me.is_admin && !S.me.soLeitura) || (!!S.me.soLeitura && !!S.me.unidade)); // Ismael: as duas lojas
 // aviso (Painel e Formas de pagamento): notas Sem financeiro que ninguém conferiu ainda
 async function avisoSemFin() {
   let qq = sb.from('vendas_pagto').select('unidade,valor').eq('forma', SEM_FIN).eq('mes', S.mes).is('sf_tipo', null).limit(1000);
-  if (S.me.soLeitura && S.me.unidade) qq = qq.eq('unidade', S.me.unidade);
   const rs = await q(qq).catch(() => []); if (!rs.length) return '';
   const v = rs.reduce((a, x) => a + Number(x.valor), 0); const lojas = [...new Set(rs.map((x) => x.unidade))].map(curtoUnid).join(' e ');
   return `<div class="aviso laranja" style="margin-bottom:16px">${ic('info')}<div><b>⚠️ ${rs.length} nota${rs.length > 1 ? 's' : ''} "Sem financeiro" para conferir · ${brl(v)}</b> (${lojas}). Elas não geram nada a receber e não entram no faturado. Marque o que é cada uma (bonificação, transferência, remessa…) ou corrija a forma de pagamento no Órix. <a href="#/semfin"><b>Conferir notas →</b></a></div></div>`;
 }
 async function vSemFin() {
   await D.unidades();
-  const F = S._sf || (S._sf = { u: S.me.soLeitura && S.me.unidade ? S.me.unidade : '', st: 'pend', t: '' });
+  const F = S._sf || (S._sf = { u: '', st: 'pend', t: '' });
   let rs = [];
   for (let de = 0; ; de += 1000) { const pg = await q(sb.from('vendas_pagto').select('id,unidade,mes,data,serie,nota,codigo,valor,cliente,natureza,itens,sf_tipo,sf_obs,sf_por,sf_em').eq('forma', SEM_FIN).eq('mes', S.mes).order('data', { ascending: false }).range(de, de + 999)); rs = rs.concat(pg); if (pg.length < 1000) break; }
   const [ov, ps, hist] = await Promise.all([q(sb.from('orix_vendedores').select('codigo,nome,pessoa')).catch(() => []), D.pessoas(),
