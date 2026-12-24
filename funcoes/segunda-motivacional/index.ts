@@ -74,7 +74,7 @@ const DICAS = [
   'Antes de abrir a loja, dê uma olhada na Consulta de preços para conferir o que está em falta.',
   'Ofereça um produto complementar: quem leva ração muitas vezes precisa de vermífugo ou sal mineral.',
   'Chame o cliente pelo nome. Faz toda a diferença.',
-  'Confira no seu painel quanto falta para a meta do mês e divida pelos dias que restam.',
+  'Abra o sistema logo cedo: no seu painel aparece a sua meta de hoje, já calculada para você bater a meta do mês.',
   'Se não tiver o produto, ofereça um parecido ou anote para avisar quando chegar.',
   'Mantenha o balcão e as prateleiras organizados: o cliente compra mais quando encontra fácil.',
   'Tirou uma dúvida difícil de um cliente? Compartilhe com o time.',
