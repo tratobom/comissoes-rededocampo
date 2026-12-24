@@ -920,3 +920,4 @@ button.sino-i:hover{background:#F6F3EB}
 .uso-rk{grid-template-columns:44px 1fr 70px}
 .uso-como{margin-top:12px}.uso-como summary{cursor:pointer;font-weight:600;color:var(--g700)}.uso-como ul{list-style:none;margin:10px 0;padding:0;display:grid;gap:6px}.uso-como li b{display:inline-block;min-width:28px;color:var(--g700)}.uso-como small{color:var(--suave)}
 @media (max-width:520px){.uso-rk{grid-template-columns:38px 1fr 58px}}
+.uso-rk.uso-pos{grid-template-columns:44px 1fr}
