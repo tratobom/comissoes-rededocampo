@@ -697,7 +697,7 @@ function abreLista(titulo, itens) {
   w.onclick = (ev) => { if (ev.target === w || ev.target.closest('[data-x]') || ev.target.closest('a')) fecha(); };
 }
 // somente leitura: trava tudo que grava; deixa navegar, filtrar, abrir detalhes, imprimir e baixar
-const LIVRE = '#sim-sair, [data-sg-f], [data-uso], [data-hs-modo], [data-ac-vis], .mes-pick button, [role=tab], [data-vt], [data-vc], [data-vg], [data-itn], [data-excel], [data-copia], [data-lido], [data-rk], [data-aba], [data-sem], [data-ir], [data-aniv-x], [data-per], [data-u], [data-juros], [data-cp], [data-zap], [data-cpix], [data-forma], [data-dia], [id^=hs-], [id^=es-], [data-es-u], [data-es-m], [data-es-b], [data-es-ver], [data-es-por], [data-es-s], [data-es-volta], [id^=pr-], [data-pr-loja], #rc-vend, #rc-busca, #rc-mais, #rc-xls, #cp-cat, #cp-busca, #cp-mais, #cp-xls, #fp-excel, #imprimir, #v-ok, #v-limpa, #v-u, #v-c, #v-g, #sel-ano, #bk-ok';
+const LIVRE = '#sim-sair, [data-esp-x], [data-sg-f], [data-uso], [data-hs-modo], [data-ac-vis], .mes-pick button, [role=tab], [data-vt], [data-vc], [data-vg], [data-itn], [data-excel], [data-copia], [data-lido], [data-rk], [data-aba], [data-sem], [data-ir], [data-aniv-x], [data-per], [data-u], [data-juros], [data-cp], [data-zap], [data-cpix], [data-forma], [data-dia], [id^=hs-], [id^=es-], [data-es-u], [data-es-m], [data-es-b], [data-es-ver], [data-es-por], [data-es-s], [data-es-volta], [id^=pr-], [data-pr-loja], #rc-vend, #rc-busca, #rc-mais, #rc-xls, #cp-cat, #cp-busca, #cp-mais, #cp-xls, #fp-excel, #imprimir, #v-ok, #v-limpa, #v-u, #v-c, #v-g, #sel-ano, #bk-ok';
 function travaLeitura() {
   const trava = () => $app.querySelectorAll('main button, main input, main select, main textarea').forEach((el) => {
     if (el.matches(LIVRE) || el.closest('.mes-pick, .filtro-box')) return; el.disabled = true; el.title = 'Somente leitura'; });
@@ -724,11 +724,12 @@ function shell(rota, html) {
 <header class="mtop"><a href="#/" class="mlogo"><img src="logo.png" alt="Rede do Campo · Trato Bom"></a><div style="display:flex;align-items:center;gap:6px">${sim ? '' : `<button class="icon-btn sino" data-sino aria-label="Notificações">${ic('bell', 22)}<i class="sino-n" hidden></i></button>`}<span class="avatar" title="${esc(me.nome)}">${ini}</span><button class="icon-btn" data-sair aria-label="Sair">${ic('logout')}</button></div></header>
 <aside class="side"><div class="logo"><img src="logo.png" alt="Rede do Campo · Trato Bom"></div>${sim ? '' : `<button type="button" class="sino sino-d" data-sino>${ic('bell')}<span>Notificações</span><i class="sino-n" hidden></i></button>`}<nav${agrupar ? ' class="agrupado"' : ''}>${side}</nav>
 <div class="eu"><span class="avatar">${ini}</span><div class="nm">${esc(me.nome)}<small>${papel}</small></div><button class="icon-btn" data-sair aria-label="Sair" style="color:#B8D4B9">${ic('logout', 18)}</button></div></aside>
-<main class="main">${sim ? `<div class="sim-faixa nao-print">${ic('eye', 18)}<span>Você está vendo o sistema como <b>${esc(me.nome)}</b> (${esc(papel)}). Nada pode ser alterado aqui.</span><button type="button" id="sim-sair">Voltar para mim</button></div>` : ''}<div class="wrap">${me.soLeitura && !sim ? `<div class="aviso nao-print" style="margin-bottom:14px">${ic('eye')}<div><b>Modo somente leitura.</b> Você vê tudo, mas não consegue alterar nada.</div></div>` : ''}${faixaAniversario()}${html}</div></main>
+<main class="main">${sim ? `<div class="sim-faixa nao-print">${ic('eye', 18)}<span>Você está vendo o sistema como <b>${esc(me.nome)}</b> (${esc(papel)}). Nada pode ser alterado aqui.</span><button type="button" id="sim-sair">Voltar para mim</button></div>` : ''}<div class="wrap">${me.soLeitura && !sim ? `<div class="aviso nao-print" style="margin-bottom:14px">${ic('eye')}<div><b>Modo somente leitura.</b> Você vê tudo, mas não consegue alterar nada.</div></div>` : ''}${faixaAniversario()}${!sim && rota !== 'meu' && rota !== 'painel' && rota !== 'ver' && localStorage.getItem('esp-ola-' + me.id) !== hojeISO() ? saudacaoEsp(me, { fechar: true }) : ''}${html}</div></main>
 ${it.length > 1 ? `<nav class="mnav" aria-label="Menu">${mob}</nav>` : ''}</div>`;
   $app.querySelectorAll('[data-sair]').forEach((b) => (b.onclick = async () => { if (S.eu) return sairVerComo(); await sb.auth.signOut(); }));
   const ss = document.getElementById('sim-sair'); if (ss) ss.onclick = sairVerComo;
   if (!sim) ligaSino();
+  const ex = $app.querySelector('[data-esp-x]'); if (ex) ex.onclick = () => { localStorage.setItem('esp-ola-' + me.id, hojeISO()); ex.closest('.esp-ola').remove(); };
   if (me.soLeitura) travaLeitura();
   const fx = $app.querySelector('[data-aniv-x]'); if (fx) fx.onclick = () => { const f = fx.closest('[data-aniv]'); try { localStorage.setItem('aniv-visto', f.dataset.aniv); } catch (e) {} f.remove(); };
   $app.querySelectorAll('[data-grp]').forEach((b) => (b.onclick = () => {
@@ -889,7 +890,7 @@ async function vPainel() {
   const topHTML = top5.length ? `<div class="card pad top5" style="margin-bottom:18px"><h2 style="font-size:23px;margin-bottom:10px">Top 5 do mês · quem mais vendeu</h2>${top5.map((p, i) => `<div class="t5"><span class="pos p${i + 1}">${i + 1}º</span><div class="t5n"><div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap"><b>${esc(p.nome)}</b><span><b style="color:var(--g700)">${brl(vd(p))}</b> <small style="color:var(--suave)">${curtoUnid(p.unidade)}</small></span></div><div class="barra"><i style="width:${maxV ? Math.max(3, (vd(p) / maxV) * 100) : 0}%"></i></div></div></div>`).join('')}</div>` : '';
   const rows = rank.map((p, i) => { const l = d.L[p.id]; const pc = pctN(l.vendido, l.meta); return `<tr><td>${i + 1}</td><td><a href="#/ver?p=${p.id}" title="Ver como ${esc(p.nome)} vê" style="color:inherit;text-decoration:none"><b>${esc(p.nome)}</b></a></td><td>${curtoUnid(p.unidade)}</td><td class="r">${brl(l.meta)}</td><td class="r"><b>${brl(l.vendido)}</b></td><td class="c">${chipPct(pc)}</td><td class="r verde">${brl(l.comissao)}</td></tr>`; }).join('');
   const mrows = rank.map((p, i) => { const l = d.L[p.id]; return `<div class="lin"><span class="chip ${i < 3 ? 'sol' : 'cinza'}">${i + 1}</span><div class="t"><b>${esc(p.nome)}</b><small>${curtoUnid(p.unidade)} · vendido ${brl(l.vendido)}</small></div><div class="v"><b>${brl(l.comissao)}</b>${chipPct(pctN(l.vendido, l.meta))}</div></div>`; }).join('');
-  shell('painel', `${topo('Olá, ' + esc(S.me.nome), 'Resumo das vendas e comissões de ' + mesLabel(S.mes))}${fa.html}
+  shell('painel', `${topo('Olá, ' + esc(S.me.nome), 'Resumo das vendas e comissões de ' + mesLabel(S.mes))}${saudacaoEsp(S.me, { avisos: fa.n })}${fa.html}
 <div class="grid">
 <div class="card pad kpi"><div class="rot"><span class="ico">${ic('trend')}</span>Faturado no mês</div><div class="val">${brl(VL)}</div><small>${T.meta ? Math.round(pctN(VL, T.meta) * 10) / 10 + '% da soma das metas' : 'sem metas lançadas'}<br>Liquidado (recebido): <b style="color:#1F6FB2">${LQ != null ? brl(LQ) : 'não importado'}</b></small></div>
 <div class="card pad kpi"><div class="rot"><span class="ico">${ic('coin')}</span>Comissões do mês</div><div class="val">${brl(T.com + G)}</div><small>Vendas ${brl(T.com)} + geral ${brl(G)}</small></div>
@@ -1353,7 +1354,7 @@ async function vMeu(alvo) {
   const l = hist.find((x) => x.mes === S.mes); const fechado = m.status === 'fechado';
   const med = medias(hist, S.mes)[me.id];
   let html = (vendo && !S.me._sim ? `<div class="aviso amarelo nao-print">${ic('eye')}<div style="flex:1"><b>Você está vendo o painel de ${esc(me.nome)}</b>, exatamente como ${esc(me.nome.split(' ')[0])} vê. Somente leitura.</div><a class="btn sec" href="#/ver" style="min-height:38px">${ic('back', 16)} Outra pessoa</a></div>` : '')
-    + topo('Olá, ' + esc(me.nome), 'Seus números de ' + mesLabel(S.mes)) + fa.html + (me.is_vendedor ? await faixaAtualizacao(me) : '');
+    + topo('Olá, ' + esc(me.nome), 'Seus números de ' + mesLabel(S.mes)) + saudacaoEsp(me, { avisos: fa.n }) + fa.html + (me.is_vendedor ? await faixaAtualizacao(me) : '');
   if (me.is_vendedor && me.sem_comissao) {
     html += l && l.vendido != null ? `<div class="hero"><small>Vendido no mês</small><div class="big">${brl(l.vendido)}</div><div style="color:#CFE3CF;font-size:14px;margin-top:6px">Suas vendas entram no total da loja ${curtoUnid(me.unidade)}.</div></div>`
       : `<div class="card vazio" style="margin-bottom:16px">Os números de ${mesLabel(S.mes)} ${mesOculto ? 'ainda estão em conferência e serão liberados em breve' : 'ainda não foram lançados'}.</div>`;
@@ -1398,6 +1399,26 @@ ${domingo ? '' : `<div class="md-linha"><span>Vendido hoje: <b>${brl(hj)}</b></s
 <small class="md-pe">Faltam ${brl(faltaMes)} para a meta do mês (${brl(meta)}), divididos por ${dias} dia${dias === 1 ? '' : 's'} de trabalho (seg a sáb, contando hoje). ${quando}</small></div>`;
 }
 
+/* ---------------- Espantalho: bom dia no painel ----------------
+   Muda conforme a hora e o dia (uma frase por dia, igual para todos). */
+const ESP_FRASES = [
+  'Bora fazer deste um dia de boas vendas!', 'Cada cliente bem atendido é uma semente plantada.', 'Hoje é dia de colheita: capricha no atendimento!',
+  'Um sorriso no balcão vende mais do que parece.', 'Quem conhece o produto vende com confiança. Use a Consulta de preços!',
+  'Pequenos passos todo dia levam longe.', 'O time unido carrega qualquer peso.', 'Ofereça um produto a mais: o cliente agradece a dica.',
+  'Devagar e sempre, a meta chega.', 'Chame o cliente pelo nome. Faz diferença!', 'Organização hoje é tranquilidade amanhã.',
+  'Depois da chuva vem o sol, e depois do sol, a colheita.', 'Tem uma ideia? Me conta em "Pergunte ao Espantalho"!', 'Faça o simples bem feito. É isso que encanta.',
+];
+function saudacaoEsp(me, o = {}) {
+  const h = new Date().getHours(), dia = new Date().getDay();
+  const ola = h < 5 ? 'Boa noite' : h < 12 ? 'Bom dia' : h < 18 ? 'Boa tarde' : 'Boa noite';
+  const emoji = h >= 5 && h < 12 ? '☀️' : h < 18 && h >= 12 ? '🌤️' : '🌙';
+  const n = Math.floor(Date.now() / 864e5), fr = ESP_FRASES[(n + dia) % ESP_FRASES.length];
+  const extra = dia === 1 && h < 12 ? 'Começo de semana! ' : dia === 6 ? 'Sábado animado! ' : dia === 0 ? 'Hoje é domingo, descansa! ' : '';
+  const nome = esc(String(me.nome || '').trim().split(' ')[0] || '');
+  const av = o.avisos ? ` <b>Tenho ${o.avisos} aviso${o.avisos > 1 ? 's' : ''} para você aqui embaixo. 👇</b>` : '';
+  return `<div class="esp-ola nao-print ${o.fechar ? 'fecha' : ''}"><img src="espantalho.png" alt="" class="esp-mini" width="286" height="400"><div class="esp-bal"><b class="esp-tit">${ola}${nome ? ', ' + nome : ''}! ${emoji}</b><span>${extra}${esc(fr)}${av}</span>${o.fechar ? '<button class="esp-x" data-esp-x aria-label="Fechar" title="Fechar">×</button>' : ''}</div></div>`;
+}
+
 /* ---------------- Avisos ----------------
    Aparecem no topo do painel de quem é destinatário. Os não lidos ficam até a pessoa clicar em
    "Entendi"; os fixados ficam até a data marcada (mesmo depois de lidos). A regra de quem recebe
@@ -1429,7 +1450,7 @@ async function faixaAvisos(pessoa, soLeitura) {
     return `<div class="aviso-card ${fixado(a) ? 'fix' : ''} ${lido ? 'lido' : ''}" data-av="${a.id}"><span class="ai">${ic(fixado(a) ? 'pin' : 'bell')}</span><div style="flex:1;min-width:0"><b>${esc(a.titulo)}</b><div class="msg">${msgHTML(a.mensagem)}</div>
 <small>${new Date(a.criado_em).toLocaleDateString('pt-BR')}${fixado(a) ? ' · fixado até ' + dataBR(a.fixado_ate) : ''}${lido ? ' · lido' : ''}</small></div>
 ${!lido && !soLeitura ? `<button class="btn sec" data-lido="${a.id}" style="min-height:38px">${ic('check', 16)} Entendi</button>` : ''}</div>`; }).join('')}</div>`;
-  return { html, ligar() {
+  return { html, n: lista.filter((a) => !L.has(a.id)).length, ligar() {
     $app.querySelectorAll('[data-lido]').forEach((b) => (b.onclick = async () => { b.disabled = true;
       try { await q(sb.from('avisos_lidos').upsert({ aviso: Number(b.dataset.lido), pessoa: pessoa.id }, { onConflict: 'aviso,pessoa', ignoreDuplicates: true }));
         const c = b.closest('.aviso-card'); if (c.classList.contains('fix')) { c.classList.add('lido'); b.remove(); } else c.remove(); toast('Marcado como lido.'); }
