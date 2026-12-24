@@ -856,15 +856,15 @@ function param(n) { const m = location.hash.match(new RegExp('[?&]' + n + '=([^&
 /* ---------------- estrutura ---------------- */
 function menu() {
   const me = S.me; const it = [];
-  if (me.is_admin) it.push(['painel', 'home', 'Painel', 'Painel'], ['lancar', 'plus', 'Lançar comissões', 'Lançar'], ['fechamento', 'chart', 'Relatórios e fechamento', 'Fechamento'], ['metas', 'cal', 'Metas do ano', 'Metas'], ['tabela', 'coin', 'Tabela de comissão', 'Tabela'], ['geral', 'shop', 'Comissão geral', 'Geral'], ['pagar', 'coin', 'Comissões a pagar', 'A pagar'], ['importar', 'plus', 'Importação Órix', 'Importar'], ['faturamento', 'trend', 'Faturamento', 'Faturamento'], ['liquidado', 'check', 'Liquidado', 'Liquidado'], ['formas', 'coin', 'Formas de pagamento', 'Formas'], ['receber', 'cal', 'Contas a receber', 'Receber'], ['contas', 'coin', 'Contas a pagar', 'Pagar contas'], ['estoque', 'box', 'Estoque', 'Estoque'], ['projecao', 'trend', 'Projeção de compras', 'Projeção'], ['pessoas', 'users', 'Pessoas e permissões', 'Pessoas'], ['avisos', 'bell', 'Avisos', 'Avisos'], ['historico', 'clock', 'Histórico do sistema', 'Histórico'], ['backup', 'lock', 'Backup dos dados', 'Backup']);
-  else if (me.is_financeiro) it.push(['pagar', 'coin', 'Comissões a pagar', 'A pagar'], ['receber', 'cal', 'Contas a receber', 'Receber'], ['contas', 'coin', 'Contas a pagar', 'Pagar contas'], ['estoque', 'box', 'Estoque', 'Estoque'], ['projecao', 'trend', 'Projeção de compras', 'Projeção']);
+  if (me.is_admin) it.push(['inicio', 'home', 'Início', 'Início'], ['painel', 'chart', 'Resumo de comissões', 'Resumo'], ['lancar', 'plus', 'Lançar comissões', 'Lançar'], ['fechamento', 'chart', 'Relatórios e fechamento', 'Fechamento'], ['metas', 'cal', 'Metas do ano', 'Metas'], ['tabela', 'coin', 'Tabela de comissão', 'Tabela'], ['geral', 'shop', 'Comissão geral', 'Geral'], ['pagar', 'coin', 'Comissões a pagar', 'A pagar'], ['importar', 'plus', 'Importação Órix', 'Importar'], ['faturamento', 'trend', 'Faturamento', 'Faturamento'], ['liquidado', 'check', 'Liquidado', 'Liquidado'], ['formas', 'coin', 'Formas de pagamento', 'Formas'], ['receber', 'cal', 'Contas a receber', 'Receber'], ['contas', 'coin', 'Contas a pagar', 'Pagar contas'], ['estoque', 'box', 'Estoque', 'Estoque'], ['projecao', 'trend', 'Projeção de compras', 'Projeção'], ['pessoas', 'users', 'Pessoas e permissões', 'Pessoas'], ['avisos', 'bell', 'Avisos', 'Avisos'], ['historico', 'clock', 'Histórico do sistema', 'Histórico'], ['backup', 'lock', 'Backup dos dados', 'Backup']);
+  else if (me.is_financeiro) it.push(['inicio', 'home', 'Início', 'Início'], ['pagar', 'coin', 'Comissões a pagar', 'A pagar'], ['receber', 'cal', 'Contas a receber', 'Receber'], ['contas', 'coin', 'Contas a pagar', 'Pagar contas'], ['estoque', 'box', 'Estoque', 'Estoque'], ['projecao', 'trend', 'Projeção de compras', 'Projeção']);
   if (!me.is_admin && (me.is_vendedor || Number(me.pct_geral) > 0)) it.push(['meu', 'home', 'Meu painel', 'Início']);
   if (me.ativo) it.push(['precos', 'tag', 'Consulta de preços', 'Preços'], ['tarefas', 'check', 'Tarefas do dia', 'Tarefas'], ['uso', 'target', 'Ranking de acessos', 'Ranking'], ['sugestoes', 'bulb', NOME_SUG, 'Espantalho'], ['chat', 'chat', 'Mensagens', 'Mensagens']); // todo mundo
   return me.soLeitura ? it.filter((x) => x[0] !== 'importar') : it; // somente leitura não importa
 }
 /* Áreas do sistema: cada tela pertence a uma. Área nova = uma linha em GRUPOS + as telas em GRUPO_DA. */
-const GRUPOS = [['com', 'coin', 'Comissões'], ['ven', 'trend', 'Vendas'], ['fin', 'cal', 'Financeiro'], ['est', 'box', 'Estoque'], ['eqp', 'target', 'Equipe'], ['msg', 'chat', 'Mensagens'], ['adm', 'users', 'Administração']];
-const GRUPO_DA = { painel: 'com', lancar: 'com', fechamento: 'com', metas: 'com', tabela: 'com', geral: 'com', pagar: 'com', meu: 'com', vendas: 'ven', importar: 'ven', faturamento: 'ven', liquidado: 'ven', formas: 'ven', receber: 'fin', contas: 'fin', estoque: 'est', projecao: 'est', precos: 'est', tarefas: 'eqp', uso: 'eqp', sugestoes: 'eqp', chat: 'msg', pessoas: 'adm', avisos: 'adm', historico: 'adm', backup: 'adm' };
+const GRUPOS = [['ini', 'home', 'Início'], ['com', 'coin', 'Comissões'], ['ven', 'trend', 'Vendas'], ['fin', 'cal', 'Financeiro'], ['est', 'box', 'Estoque'], ['eqp', 'target', 'Equipe'], ['msg', 'chat', 'Mensagens'], ['adm', 'users', 'Administração']];
+const GRUPO_DA = { inicio: 'ini', painel: 'com', lancar: 'com', fechamento: 'com', metas: 'com', tabela: 'com', geral: 'com', pagar: 'com', meu: 'com', vendas: 'ven', importar: 'ven', faturamento: 'ven', liquidado: 'ven', formas: 'ven', receber: 'fin', contas: 'fin', estoque: 'est', projecao: 'est', precos: 'est', tarefas: 'eqp', uso: 'eqp', sugestoes: 'eqp', chat: 'msg', pessoas: 'adm', avisos: 'adm', historico: 'adm', backup: 'adm' };
 const gruposMenu = (it) => GRUPOS.map(([id, i, l]) => ({ id, i, l, itens: it.filter((x) => (GRUPO_DA[x[0]] || 'com') === id) })).filter((g) => g.itens.length);
 function gruposAbertos() { try { return new Set(JSON.parse(localStorage.getItem('menu-aberto') || '[]')); } catch (e) { return new Set(); } }
 function salvaAbertos(s) { try { localStorage.setItem('menu-aberto', JSON.stringify([...s])); } catch (e) {} }
@@ -891,10 +891,11 @@ function shell(rota, html) {
   const ativo = (g) => g.itens.some((x) => x[0] === rotaM);
   // computador: áreas que abrem e fecham; a área da tela atual fica sempre aberta
   const side = agrupar ? gs.map((g) => { const on = ativo(g), open = on || ab.has(g.id);
+    if (g.itens.length === 1) return `<a href="#/${g.itens[0][0]}" class="grp-solo${on ? ' on' : ''}"${on ? ' aria-current="page"' : ''} data-grp-solo="${g.id}">${ic(g.i)}<span>${g.l}</span></a>`;
     return `<div class="grp${open ? ' aberto' : ''}${on ? ' ativo' : ''}"><button type="button" class="grp-cab" data-grp="${g.id}" aria-expanded="${open}">${ic(g.i)}<span>${g.l}</span><span class="seta">${ic('down', 16)}</span></button><div class="grp-itens">${g.itens.map(link).join('')}</div></div>`; }).join('')
     : gs.map((g) => `<div class="rot">${g.l}</div>${g.itens.map(link).join('')}`).join('');
   // celular: um botão por área; área com várias telas abre a lista dela
-  const mob = agrupar ? gs.map((g) => g.itens.length === 1
+  const mob = agrupar ? gs.filter((g) => g.id !== 'msg').map((g) => g.itens.length === 1
       ? `<a href="#/${g.itens[0][0]}" class="${ativo(g) ? 'on' : ''}"><span class="i">${ic(g.i, 22)}</span>${g.l}</a>`
       : `<a href="#" data-area="${g.id}" class="${ativo(g) ? 'on' : ''}"><span class="i">${ic(g.i, 22)}</span>${g.l}</a>`).join('')
     : it.map(([r, i, , c]) => `<a href="#/${r}" class="${r === rota ? 'on' : ''}"><span class="i">${ic(i, 22)}</span>${c}</a>`).join('');
@@ -902,7 +903,7 @@ function shell(rota, html) {
 <header class="mtop"><a href="#/" class="mlogo"><img src="logo.png" alt="Rede do Campo · Trato Bom"></a><div style="display:flex;align-items:center;gap:6px">${sim ? '' : `<button class="icon-btn sino" data-sino aria-label="Notificações">${ic('bell', 22)}<i class="sino-n" hidden></i></button>`}<span class="avatar" title="${esc(me.nome)}">${ini}</span><button class="icon-btn" data-sair aria-label="Sair">${ic('logout')}</button></div></header>
 <aside class="side"><div class="logo"><img src="logo.png" alt="Rede do Campo · Trato Bom"></div>${sim ? '' : `<button type="button" class="sino sino-d" data-sino>${ic('bell')}<span>Notificações</span><i class="sino-n" hidden></i></button>`}<nav${agrupar ? ' class="agrupado"' : ''}>${side}</nav>
 <div class="eu"><span class="avatar">${ini}</span><div class="nm">${esc(me.nome)}<small>${papel}</small></div><button class="icon-btn" data-sair aria-label="Sair" style="color:#B8D4B9">${ic('logout', 18)}</button></div></aside>
-<main class="main">${sim ? `<div class="sim-faixa nao-print">${ic('eye', 18)}<span>Você está vendo o sistema como <b>${esc(me.nome)}</b> (${esc(papel)}). Nada pode ser alterado aqui.</span><button type="button" id="sim-sair">Voltar para mim</button></div>` : ''}<div class="wrap">${me.soLeitura && !sim && !['tarefas', 'semfin', 'chat'].includes(rota) ? `<div class="aviso nao-print" style="margin-bottom:14px">${ic('eye')}<div><b>Modo somente leitura.</b> Você vê tudo, mas não consegue alterar nada.</div></div>` : ''}${faixaAniversario()}<div id="tf-aviso"></div>${!sim && !['meu', 'painel', 'ver', 'chat'].includes(rota) && localStorage.getItem('esp-ola-' + me.id) !== hojeISO() ? saudacaoEsp(me, { fechar: true }) : ''}${html}</div></main>
+<main class="main">${sim ? `<div class="sim-faixa nao-print">${ic('eye', 18)}<span>Você está vendo o sistema como <b>${esc(me.nome)}</b> (${esc(papel)}). Nada pode ser alterado aqui.</span><button type="button" id="sim-sair">Voltar para mim</button></div>` : ''}<div class="wrap">${me.soLeitura && !sim && !['tarefas', 'semfin', 'chat'].includes(rota) ? `<div class="aviso nao-print" style="margin-bottom:14px">${ic('eye')}<div><b>Modo somente leitura.</b> Você vê tudo, mas não consegue alterar nada.</div></div>` : ''}${faixaAniversario()}<div id="tf-aviso"></div>${!sim && !['meu', 'painel', 'inicio', 'ver', 'chat'].includes(rota) && localStorage.getItem('esp-ola-' + me.id) !== hojeISO() ? saudacaoEsp(me, { fechar: true }) : ''}${html}</div></main>
 ${it.length > 1 ? `<nav class="mnav" aria-label="Menu">${mob}</nav>` : ''}${sim || rota === 'chat' || !me.ativo ? '' : `<a href="#/chat" class="ch-fab nao-print" aria-label="Mensagens" title="Mensagens">${ic('chat', 28)}</a>`}</div>`;
   $app.querySelectorAll('[data-sair]').forEach((b) => (b.onclick = async () => { if (S.eu) return sairVerComo(); await sb.auth.signOut(); }));
   const ss = document.getElementById('sim-sair'); if (ss) ss.onclick = sairVerComo;
@@ -1050,8 +1051,68 @@ async function cardFormasDia() {
 ${blocoFormas({ T, Q, rotulo: rot, extraEsq: `<div class="vh-mes">No mês até agora: <b>${brl(totM)}</b> · ${dia === hoje ? 'hoje' : dataBR(dia).slice(0, 5)} = ${totM ? Math.round((tot / totM) * 100) : 0}%</div>` })}
 <div class="vh-rodape"><a href="#/formas" data-ir-formas>Ver por dia, mês e vendedor →</a></div></div>`;
 }
+/* ---------------- Início: o que precisa de atenção hoje ----------------
+   Administrador, quem só visualiza (Ismael: só a loja dele) e financeiro. Cada cartão só
+   aparece quando tem algo para resolver, com o link para resolver. Embaixo, o resumo das vendas. */
+function cartaoAt({ e, tit, val, sub, linhas, nota, href, nivel = 'sol', lbl = 'Ver' }) {
+  return `<a class="at-c ${nivel}" href="${href}"><span class="at-e">${e}</span><span class="at-t"><b>${tit}</b>${val ? `<strong>${val}</strong>` : ''}${sub ? `<small>${sub}</small>` : ''}${linhas ? `<span class="at-l">${linhas}</span>` : ''}${nota ? `<small class="at-n">${nota}</small>` : ''}<span class="at-ir">${lbl} →</span></span></a>`;
+}
+async function vInicio() {
+  await D.unidades();
+  const me = S.me, hoje = hojeISO(), sim = !!me._sim, soFin = !me.is_admin && me.is_financeiro;
+  const minhaLoja = me.soLeitura && me.unidade ? me.unidade : null;
+  const lojas = S.unidades.filter((u) => !minhaLoja || u.id === minhaLoja);
+  const [at, fa, chatN, minhas, d, formasDia] = await Promise.all([
+    q(sb.rpc('inicio_atencao', { p_unidade: null })).catch((e) => { console.error(e); return {}; }),
+    faixaAvisos(me), sim ? 0 : q(sb.rpc('chat_nao_lidas')).catch(() => 0),
+    q(sb.from('tarefas').select('id,data').eq('responsavel', me.id).eq('excluida', false).eq('aprovacao', 'aprovada').eq('status', 'aberta').lte('data', hoje).gte('data', addDiaISO(hoje, -14))).catch(() => []),
+    soFin ? null : carregarMes(S.mes), soFin ? '' : cardFormasDia()]);
+  const C = [], n = (x) => Number(x) || 0, s = (k, um, v) => `${k} ${k === 1 ? um : v}`;
+  // tarefas
+  const tf = at.tarefas || {}, minhasAtr = minhas.filter((t) => t.data < hoje).length;
+  if (minhas.length) C.push(cartaoAt({ e: '📋', tit: 'Suas tarefas', val: s(minhas.length, 'pendente', 'pendentes'), sub: minhasAtr ? `${minhasAtr} de dias anteriores` : 'para hoje', href: '#/tarefas', nivel: minhasAtr ? 'al' : 'sol' }));
+  if (n(tf.atrasadas) || n(tf.pendentes_aprov)) C.push(cartaoAt({ e: '👥', tit: 'Tarefas da equipe', val: n(tf.atrasadas) ? s(n(tf.atrasadas), 'atrasada', 'atrasadas') : s(n(tf.pendentes_aprov), 'para aprovar', 'para aprovar'),
+    sub: [n(tf.atrasadas) && n(tf.pendentes_aprov) ? `${n(tf.pendentes_aprov)} esperando aprovação` : '', n(tf.hoje_abertas) ? `${n(tf.hoje_abertas)} abertas hoje` : ''].filter(Boolean).join(' · '), href: '#/tarefas', nivel: n(tf.atrasadas) ? 'al' : 'sol' }));
+  // contas a pagar
+  const pg = at.pagar || {};
+  if (n(pg.venc_n) || n(pg.hoje_n) || n(pg.amanha_n)) C.push(cartaoAt({ e: '💸', tit: 'Contas a pagar', val: n(pg.hoje_n) ? `${brl(pg.hoje_v)} vencem hoje` : n(pg.venc_n) ? `${brl(pg.venc_v)} vencidas` : `${brl(pg.amanha_v)} vencem amanhã`,
+    linhas: [n(pg.venc_n) ? `<span class="al">🔴 Vencidas (últimos 30 dias): <b>${n(pg.venc_n)}</b> · ${brl(pg.venc_v)}</span>` : '', n(pg.hoje_n) ? `<span>🟠 Hoje: <b>${n(pg.hoje_n)}</b> · ${brl(pg.hoje_v)}</span>` : '', n(pg.amanha_n) ? `<span>🟡 Amanhã: <b>${n(pg.amanha_n)}</b> · ${brl(pg.amanha_v)}</span>` : '', n(pg.semana_n) ? `<span>⚪ Próximos 7 dias: <b>${n(pg.semana_n)}</b> · ${brl(pg.semana_v)}</span>` : ''].join(''),
+    nota: n(pg.antigas_n) ? `E mais ${n(pg.antigas_n)} em aberto vencidas há mais de 30 dias (${brl(pg.antigas_v)}): confira se já foram pagas.` : '', href: '#/contas', nivel: n(pg.venc_n) || n(pg.hoje_n) ? 'al' : 'sol' }));
+  // contas a receber
+  const rc = at.receber || {};
+  if (n(rc.n)) C.push(cartaoAt({ e: '💰', tit: 'Contas a receber vencidas', val: brl(rc.v), sub: `${s(n(rc.clientes), 'cliente', 'clientes')} · ${s(n(rc.n), 'parcela', 'parcelas')} vencidas nos últimos 30 dias`, href: '#/receber', nivel: 'sol', lbl: 'Cobrar' }));
+  // notas sem financeiro
+  const sf = at.semfin || {};
+  if (n(sf.n)) C.push(cartaoAt({ e: '🧾', tit: 'Notas "Sem financeiro"', val: s(n(sf.n), 'para conferir', 'para conferir'), sub: `${brl(sf.v)} sem nada a receber`, href: '#/semfin', nivel: 'sol', lbl: 'Conferir' }));
+  // estoque
+  const es = Array.isArray(at.estoque) ? at.estoque : [];
+  if (es.length) { const fal = es.filter((x) => x.sit === 'falta').length;
+    C.push(cartaoAt({ e: '📦', tit: 'Estoque: vende bem e está acabando', val: s(es.length, 'produto', 'produtos'), sub: `${fal} em falta · ${es.length - fal} dão para menos de uma semana · nenhum com compra a caminho`,
+      linhas: es.slice(0, 4).map((x) => `<span class="ell">${x.sit === 'falta' ? '🔴' : '🟡'} ${esc(x.nome)} <small>${esc(curtoUnid(x.unidade))} · vende ~${String(Math.round(x.mes)).replace('.', ',')}/mês</small></span>`).join(''), href: '#/projecao', nivel: fal ? 'al' : 'sol', lbl: 'Ver compras' })); }
+  // importação do Órix atrasada
+  const im = at.importacao || {};
+  lojas.forEach((u) => { const em = im[u.id]; const h = em ? (Date.now() - new Date(em)) / 36e5 : Infinity;
+    if (!soFin && h > 30) C.push(cartaoAt({ e: '🔄', tit: `Faturamento de ${curtoUnid(u.id)}`, val: em ? `Importado há ${Math.floor(h / 24)} dia${Math.floor(h / 24) > 1 ? 's' : ''}` : 'Nunca importado', sub: em ? `Última importação: ${new Date(em).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}. Os números podem estar desatualizados.` : '', href: '#/importar', nivel: h > 72 ? 'al' : 'sol', lbl: me.soLeitura ? 'Ver' : 'Importar' })); });
+  // espantalho e mensagens
+  if (n(at.sugestoes)) C.push(cartaoAt({ e: '🌾', tit: 'Pergunte ao Espantalho', val: s(n(at.sugestoes), 'sugestão nova', 'sugestões novas'), sub: 'Esperando resposta', href: '#/sugestoes', nivel: 'sol', lbl: 'Responder' }));
+  if (n(chatN)) C.push(cartaoAt({ e: '💬', tit: 'Mensagens', val: s(n(chatN), 'não lida', 'não lidas'), href: '#/chat', nivel: 'sol', lbl: 'Abrir' }));
+  const bk = me.is_admin && !me.soLeitura ? avisoBackup() : '';
+  const atencao = `<div class="card pad at-box"><div class="at-cab"><h2>⚠️ Precisa de atenção</h2><small>${minhaLoja ? curtoUnid(minhaLoja) + ' · ' : ''}${new Date().toLocaleDateString('pt-BR', { weekday: 'long', day: '2-digit', month: 'long' }).replace(/^./, (c) => c.toUpperCase())}</small></div>
+${C.length ? `<div class="at-grid">${C.join('')}</div>` : '<div class="at-ok">✅ <b>Tudo em dia!</b> Nada pendente por aqui.</div>'}</div>${bk}`;
+  // resumo das vendas por loja (sem financeiro só)
+  let vendas = '';
+  if (d) { const dias = (() => { const x = new Date(S.mes + 'T12:00:00'), fim = new Date(x.getFullYear(), x.getMonth() + 1, 0).getDate(); const hj = new Date(); return S.mes.slice(0, 7) === hoje.slice(0, 7) ? Math.max(1, fim - hj.getDate() + 1) : 0; })();
+    vendas = `<div class="card pad" style="margin-bottom:18px"><div class="at-cab"><h2>📈 Vendas de ${mesLabel(S.mes)}</h2><a href="#/painel" class="at-mais">Resumo de comissões →</a></div><div class="vd-grid">${lojas.map((u) => {
+      const sv = d.vendLoja(u.id), t = d.tot(d.porUnid[u.id] || []), ml = d.ML[u.id] != null ? d.ML[u.id] : t.meta, p = pctN(sv, ml), falta = Math.max(0, (ml || 0) - sv);
+      return `<div class="vd-l"><div class="vd-cab"><b>${esc(curtoUnid(u.id))}</b>${chipPct(p)}</div><div class="vd-v">${brl(sv)}</div><small>${ml ? `de ${brl(ml)} da meta` : 'meta da loja não definida'}</small>${barra(p)}
+<small>${ml ? (falta ? `Faltam <b>${brl(falta)}</b>${dias ? ` · ${brl(falta / dias)} por dia até o fim do mês` : ''}` : '<b style="color:var(--g700)">Meta batida! 🎉</b>') : ''}</small></div>`; }).join('')}</div></div>`; }
+  shell('inicio', `${topo('Olá, ' + esc(me.nome.split(' ')[0]), 'O que precisa da sua atenção hoje')}${saudacaoEsp(me, { avisos: fa.n })}${fa.html}${atencao}${vendas}${formasDia || ''}${soFin ? '' : cardProxAniversarios()}`);
+  ligaMes(); fa.ligar();
+  $app.querySelectorAll('[data-ir-formas]').forEach((a) => (a.onclick = () => { S._vd = ''; S._vf = ''; }));
+  $app.querySelectorAll('.vh [data-forma]').forEach((el) => (el.onclick = () => { S._vd = ''; S._vf = el.dataset.forma; location.hash = '#/formas'; }));
+}
 async function vPainel() {
-  const [d, fa, formasDia, sfAv] = await Promise.all([carregarMes(S.mes), faixaAvisos(S.me), cardFormasDia(), avisoSemFin()]);
+  const d = await carregarMes(S.mes);
   const T = d.tot(d.vend); const G = d.geral.reduce((a, g) => a + Number(g.valor), 0);
   const lanc = d.vend.filter((p) => comissionado(p) && d.L[p.id] && d.L[p.id].vendido != null); // ranking: só comissionados
   const acima = lanc.filter((p) => Number(d.L[p.id].vendido) >= Number(d.L[p.id].meta || Infinity)).length;
@@ -1070,19 +1131,17 @@ async function vPainel() {
   const topHTML = top5.length ? `<div class="card pad top5" style="margin-bottom:18px"><h2 style="font-size:23px;margin-bottom:10px">Top 5 do mês · quem mais vendeu</h2>${top5.map((p, i) => `<div class="t5"><span class="pos p${i + 1}">${i + 1}º</span><div class="t5n"><div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap"><b>${esc(p.nome)}</b><span><b style="color:var(--g700)">${brl(vd(p))}</b> <small style="color:var(--suave)">${curtoUnid(p.unidade)}</small></span></div><div class="barra"><i style="width:${maxV ? Math.max(3, (vd(p) / maxV) * 100) : 0}%"></i></div></div></div>`).join('')}</div>` : '';
   const rows = rank.map((p, i) => { const l = d.L[p.id]; const pc = pctN(l.vendido, l.meta); return `<tr><td>${i + 1}</td><td><a href="#/ver?p=${p.id}" title="Ver como ${esc(p.nome)} vê" style="color:inherit;text-decoration:none"><b>${esc(p.nome)}</b></a></td><td>${curtoUnid(p.unidade)}</td><td class="r">${brl(l.meta)}</td><td class="r"><b>${brl(l.vendido)}</b></td><td class="c">${chipPct(pc)}</td><td class="r verde">${brl(l.comissao)}</td></tr>`; }).join('');
   const mrows = rank.map((p, i) => { const l = d.L[p.id]; return `<div class="lin"><span class="chip ${i < 3 ? 'sol' : 'cinza'}">${i + 1}</span><div class="t"><b>${esc(p.nome)}</b><small>${curtoUnid(p.unidade)} · vendido ${brl(l.vendido)}</small></div><div class="v"><b>${brl(l.comissao)}</b>${chipPct(pctN(l.vendido, l.meta))}</div></div>`; }).join('');
-  shell('painel', `${topo('Olá, ' + esc(S.me.nome), 'Resumo das vendas e comissões de ' + mesLabel(S.mes))}${saudacaoEsp(S.me, { avisos: fa.n })}${fa.html}${sfAv}
+  shell('painel', `${topo('Resumo de comissões', 'Vendas, metas e comissões de ' + mesLabel(S.mes))}
 <div class="grid">
 <div class="card pad kpi"><div class="rot"><span class="ico">${ic('trend')}</span>Faturado no mês</div><div class="val">${brl(VL)}</div><small>${T.meta ? Math.round(pctN(VL, T.meta) * 10) / 10 + '% da soma das metas' : 'sem metas lançadas'}<br>Liquidado (recebido): <b style="color:#1F6FB2">${LQ != null ? brl(LQ) : 'não importado'}</b></small></div>
 <div class="card pad kpi"><div class="rot"><span class="ico">${ic('coin')}</span>Comissões do mês</div><div class="val">${brl(T.com + G)}</div><small>Vendas ${brl(T.com)} + geral ${brl(G)}</small></div>
 <div class="card pad kpi"><div class="rot"><span class="ico">${ic('target')}</span>Acima da meta</div><div class="val">${acima} de ${lanc.length}</div><small>vendedores lançados</small></div>
 <div class="card pad kpi"><div class="rot"><span class="ico">${ic('lock')}</span>Status do mês</div><div class="val" style="font-size:26px">${d.m.status === 'fechado' ? 'Fechado' : 'Em aberto'}</div><small>${d.m.status === 'fechado' ? 'Pagamento até ' + dataBR(d.m.prazo) : 'Falta conferir e fechar'}</small></div></div>
-${formasDia}<div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(min(320px,100%),1fr))">${unid}</div>
+<div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(min(320px,100%),1fr))">${unid}</div>
 ${falta.length ? `<div class="aviso laranja">${ic('info')}<div><b>Falta lançar ${falta.length} vendedor(es):</b> ${falta.map((p) => esc(p.nome)).join(', ')}. <a href="#/lancar">Lançar agora</a></div></div>` : ''}
-${avisoBackup()}${cardProxAniversarios()}${topHTML}<div class="card"><div class="pad" style="display:flex;flex-wrap:wrap;gap:10px;justify-content:space-between;align-items:center"><h2 style="font-size:23px">Ranking do mês</h2><div class="abas" role="tablist" style="margin:0"><button role="tab" data-rk="vend" class="${porPct ? '' : 'on'}">Mais vendeu</button><button role="tab" data-rk="pct" class="${porPct ? 'on' : ''}">% da meta</button></div><a href="#/fechamento">Relatório completo</a></div>
+${topHTML}<div class="card"><div class="pad" style="display:flex;flex-wrap:wrap;gap:10px;justify-content:space-between;align-items:center"><h2 style="font-size:23px">Ranking do mês</h2><div class="abas" role="tablist" style="margin:0"><button role="tab" data-rk="vend" class="${porPct ? '' : 'on'}">Mais vendeu</button><button role="tab" data-rk="pct" class="${porPct ? 'on' : ''}">% da meta</button></div><a href="#/fechamento">Relatório completo</a></div>
 ${rank.length ? `<div class="desk tab-wrap"><table><thead><tr><th>#</th><th>Vendedor</th><th>Unidade</th><th class="r">Meta</th><th class="r">Vendido</th><th class="c">%</th><th class="r">Comissão</th></tr></thead><tbody>${rows}</tbody></table></div><div class="mob">${mrows}</div>` : '<div class="vazio">Nenhum lançamento neste mês ainda.</div>'}</div>`);
-  ligaMes(); fa.ligar();
-  $app.querySelectorAll('[data-ir-formas]').forEach((a) => (a.onclick = () => { S._vd = ''; S._vf = ''; }));
-  $app.querySelectorAll('.vh [data-forma]').forEach((el) => (el.onclick = () => { S._vd = ''; S._vf = el.dataset.forma; location.hash = '#/formas'; })); // clicar numa forma abre só ela
+  ligaMes();
   $app.querySelectorAll('[data-rk]').forEach((b) => (b.onclick = () => { S._rk = b.dataset.rk; render(); }));
 }
 
@@ -1525,6 +1584,15 @@ async function cardRankingEquipe(me, vendo) {
 ${eu ? `<div class="rk-voce">Você está em <b>${eu.pos}º lugar</b> de ${rk.length}${eu.pos === 1 ? '. Parabéns, você lidera o mês! 🏆' : eu.pos <= 3 ? '. Você está no pódio, continue assim!' : '. Cada venda pode te fazer subir!'}</div>` : ''}
 <div class="rk-lista">${linhas}</div><small style="display:block;margin-top:10px;color:var(--suave)">Valor vendido (faturado) no mês. Atualiza a cada importação de vendas.</small></div>`;
 }
+// Meu painel: atalhos do que é da pessoa hoje (tarefas, mensagens, preços)
+async function faixaHojeVoce(me) {
+  const hoje = hojeISO();
+  const [tf, ch] = await Promise.all([q(sb.from('tarefas').select('id,data').eq('responsavel', me.id).eq('excluida', false).eq('aprovacao', 'aprovada').eq('status', 'aberta').lte('data', hoje).gte('data', addDiaISO(hoje, -14))).catch(() => []), q(sb.rpc('chat_nao_lidas')).catch(() => 0)]);
+  const atr = tf.filter((x) => x.data < hoje).length;
+  const c = [tf.length ? cartaoAt({ e: '📋', tit: 'Suas tarefas', val: `${tf.length} pendente${tf.length > 1 ? 's' : ''}`, sub: atr ? `${atr} de dias anteriores` : 'para hoje', href: '#/tarefas', nivel: atr ? 'al' : 'sol', lbl: 'Fazer' }) : '',
+    Number(ch) ? cartaoAt({ e: '💬', tit: 'Mensagens', val: `${ch} não lida${ch > 1 ? 's' : ''}`, href: '#/chat', nivel: 'sol', lbl: 'Abrir' }) : ''].filter(Boolean);
+  return c.length ? `<div class="at-grid at-meu">${c.join('')}</div>` : '';
+}
 async function vMeu(alvo) {
   const me = alvo || S.me; const vendo = !!alvo; await D.unidades();
   let [hist, m, geral, fa, ocultos] = await Promise.all([me.is_vendedor ? D.meus(me.id) : [], D.mes(S.mes), Number(me.pct_geral) > 0 ? D.geral(S.mes) : [], faixaAvisos(me, vendo), q(sb.from('meses').select('mes').eq('visivel', false)).catch(() => [])]);
@@ -1534,7 +1602,7 @@ async function vMeu(alvo) {
   const l = hist.find((x) => x.mes === S.mes); const fechado = m.status === 'fechado';
   const med = medias(hist, S.mes)[me.id];
   let html = (vendo && !S.me._sim ? `<div class="aviso amarelo nao-print">${ic('eye')}<div style="flex:1"><b>Você está vendo o painel de ${esc(me.nome)}</b>, exatamente como ${esc(me.nome.split(' ')[0])} vê. Somente leitura.</div><a class="btn sec" href="#/ver" style="min-height:38px">${ic('back', 16)} Outra pessoa</a></div>` : '')
-    + topo('Olá, ' + esc(me.nome), 'Seus números de ' + mesLabel(S.mes)) + saudacaoEsp(me, { avisos: fa.n }) + fa.html + (me.is_vendedor ? await faixaAtualizacao(me) : '');
+    + topo('Olá, ' + esc(me.nome), 'Seus números de ' + mesLabel(S.mes)) + saudacaoEsp(me, { avisos: fa.n }) + fa.html + (vendo ? '' : await faixaHojeVoce(me)) + (me.is_vendedor ? await faixaAtualizacao(me) : '');
   if (me.is_vendedor && me.sem_comissao) {
     html += l && l.vendido != null ? `<div class="hero"><small>Vendido no mês</small><div class="big">${brl(l.vendido)}</div><div style="color:#CFE3CF;font-size:14px;margin-top:6px">Suas vendas entram no total da loja ${curtoUnid(me.unidade)}.</div></div>`
       : `<div class="card vazio" style="margin-bottom:16px">Os números de ${mesLabel(S.mes)} ${mesOculto ? 'ainda estão em conferência e serão liberados em breve' : 'ainda não foram lançados'}.</div>`;
@@ -1614,7 +1682,7 @@ async function avisoTarefas(rota) {
     } catch (e) { return; }
   }
   const { n, atr, ap } = S._tfAv; const tot = n + ap;
-  $app.querySelectorAll('a[href="#/tarefas"], [data-area="eqp"], [data-grp="eqp"] > span:first-of-type').forEach((a) => { const b = a.querySelector('.tf-bdg'); if (b) b.remove(); if (tot) a.insertAdjacentHTML('beforeend', `<span class="tf-bdg">${tot}</span>`); });
+  $app.querySelectorAll('a[href="#/tarefas"]:not(.at-c), [data-area="eqp"], [data-grp="eqp"] > span:first-of-type').forEach((a) => { const b = a.querySelector('.tf-bdg'); if (b) b.remove(); if (tot) a.insertAdjacentHTML('beforeend', `<span class="tf-bdg">${tot}</span>`); });
   if (!tot || rota === 'tarefas' || rota === 'chat') return;
   const txt = [n ? `📋 Você tem <b>${n} tarefa${n > 1 ? 's' : ''} pendente${n > 1 ? 's' : ''}</b>${atr ? ` (${atr} de dias anteriores)` : ' para hoje'}.` : '', ap ? `✅ <b>${ap}</b> esperando sua aprovação.` : ''].filter(Boolean).join(' ') + ' <a href="#/tarefas">Ver tarefas</a>';
   const tf = $app.querySelector('.esp-tf');
@@ -2716,7 +2784,7 @@ async function avisoChat(forcar) {
     try { S._chAv = { de: me.id, em: Date.now(), n: (await q(sb.rpc('chat_nao_lidas'))) || 0 }; } catch (e) { return; }
   }
   const n = S._chAv.n;
-  $app.querySelectorAll('a[href="#/chat"], [data-grp="msg"] > span:first-of-type').forEach((a) => { const b = a.querySelector('.tf-bdg'); if (b) b.remove(); if (n) a.insertAdjacentHTML('beforeend', `<span class="tf-bdg">${n > 99 ? '99+' : n}</span>`); });
+  $app.querySelectorAll('a[href="#/chat"]:not(.at-c), [data-grp="msg"] > span:first-of-type').forEach((a) => { const b = a.querySelector('.tf-bdg'); if (b) b.remove(); if (n) a.insertAdjacentHTML('beforeend', `<span class="tf-bdg">${n > 99 ? '99+' : n}</span>`); });
   const fab = $app.querySelector('.ch-fab'); if (fab) { fab.classList.toggle('novo', n > 0); fab.title = n ? `${n} mensage${n > 1 ? 'ns' : 'm'} nova${n > 1 ? 's' : ''}` : 'Mensagens'; }
   if (!S._chGlobal && sb.channel) { // um canal só, para o sistema todo
     S._chGlobal = sb.channel('chat-global').on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'chat_msgs' }, (ev) => {
@@ -3245,7 +3313,7 @@ ${muito ? `<br><b>Atenção: muitos títulos sumiram (${sim.recebidos} de ${sim.
     } catch (e) { res.innerHTML = `<div class="aviso laranja" style="margin:0">${ic('info')}<div>${esc(e.message || String(e))}</div></div>`; } };
   document.getElementById('rci-u').onchange = go; document.getElementById('rci-arq').onchange = go;
 }
-const ROTAS = { historico: vHistorico, receber: vReceber, contas: vContasPagar, estoque: () => vEstoque(false), precos: vPrecos, uso: vUso, tarefas: vTarefas, sugestoes: vSugestoes, projecao: () => vEstoque(true), painel: vPainel, lancar: vLancar, fechamento: vFechamento, metas: vMetas, avisos: vAvisos, vendas: () => { location.hash = '#/faturamento'; }, faturamento: () => { S._vt = 'faturado'; return vVendas(); }, liquidado: () => { S._vt = 'liquidado'; return vVendas(); }, formas: () => vFormas(), semfin: vSemFin, chat: vChat, importar: vImportar, tabela: vTabela, geral: vGeral, pagar: vPagar, pessoas: vPessoas, backup: vBackup, meu: () => vMeu(S.me._sim ? S.me : undefined), ver: vVer };
+const ROTAS = { historico: vHistorico, receber: vReceber, contas: vContasPagar, estoque: () => vEstoque(false), precos: vPrecos, uso: vUso, tarefas: vTarefas, sugestoes: vSugestoes, projecao: () => vEstoque(true), painel: vPainel, lancar: vLancar, fechamento: vFechamento, metas: vMetas, avisos: vAvisos, vendas: () => { location.hash = '#/faturamento'; }, faturamento: () => { S._vt = 'faturado'; return vVendas(); }, liquidado: () => { S._vt = 'liquidado'; return vVendas(); }, formas: () => vFormas(), semfin: vSemFin, chat: vChat, inicio: vInicio, importar: vImportar, tabela: vTabela, geral: vGeral, pagar: vPagar, pessoas: vPessoas, backup: vBackup, meu: () => vMeu(S.me._sim ? S.me : undefined), ver: vVer };
 async function render() {
   if (S.recuperando) return vLogin('recuperar');
   if (!S.session) return vLogin();
