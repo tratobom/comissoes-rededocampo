@@ -538,3 +538,19 @@ button.sino-i:hover{background:#F6F3EB}
 .ac-falta summary{cursor:pointer}
 .ac-falta div{padding-top:6px;line-height:1.6}
 .ac-aviso{background:#FFF7E6;border-color:#F1D9A6;font-size:14px;line-height:1.6}
+.pr-filtros{display:flex;flex-direction:column;gap:12px;margin-bottom:16px}
+.pr-busca{font-size:18px;min-height:54px}
+.pr-f2{display:flex;flex-wrap:wrap;gap:12px;align-items:center}
+.pr-f2 select{flex:1;min-width:200px}
+.pr-sotem{display:flex;gap:8px;align-items:center;font-size:14px;color:var(--suave)}
+.pr-lin{display:flex;gap:14px;justify-content:space-between;align-items:flex-start;padding:12px 0;border-bottom:1px solid #F0ECE2}
+.pr-lin:last-child{border-bottom:0}
+.pr-nome{display:flex;flex-direction:column;gap:3px;min-width:0}
+.pr-nome b{font-size:15px;line-height:1.3}
+.pr-nome small{color:var(--suave);font-size:13px}
+.pr-lojas{display:flex;flex-wrap:wrap;gap:10px;margin-top:4px}
+.pr-loja{display:flex;gap:6px;align-items:center}
+.pr-loja small{font-size:12px}
+.pr-preco{text-align:right;white-space:nowrap;display:flex;flex-direction:column;gap:2px}
+.pr-preco b{font-family:'Barlow Condensed';font-size:22px;color:var(--g900)}
+.pr-preco small{color:var(--suave);font-size:12px}
