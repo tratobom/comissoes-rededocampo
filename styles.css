@@ -554,3 +554,12 @@ button.sino-i:hover{background:#F6F3EB}
 .pr-preco{text-align:right;white-space:nowrap;display:flex;flex-direction:column;gap:2px}
 .pr-preco b{font-family:'Barlow Condensed';font-size:22px;color:var(--g900)}
 .pr-preco small{color:var(--suave);font-size:12px}
+.pr-edbtn{min-height:34px;padding:4px 10px;font-size:13px;margin-top:6px;align-self:flex-end}
+.pr-ed{background:#F7F5EE;border:1px solid #E7E2D6;border-radius:12px;padding:14px;margin:0 0 12px;display:grid;grid-template-columns:minmax(220px,1fr) 2fr;gap:18px}
+.pr-edf{display:flex;flex-direction:column;gap:10px}
+.pr-hist{display:flex;flex-direction:column;gap:6px;font-size:14px;min-width:0}
+.pr-hl{display:flex;flex-wrap:wrap;gap:4px 12px;padding:6px 0;border-bottom:1px solid #ECE7DA}
+.pr-hl small{color:var(--suave)}
+.pr-sobe{color:var(--alerta-fg)}
+.pr-desce{color:var(--g700)}
+@media (max-width:860px){.pr-ed{grid-template-columns:1fr}}
