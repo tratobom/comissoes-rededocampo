@@ -59,6 +59,8 @@ const I = {
   tag: '<path d="M3 12V4a1 1 0 011-1h8l9 9-9 9-9-9z"/><circle cx="7.5" cy="7.5" r="1.5"/>',
   box: '<path d="M3 8l9-5 9 5v8l-9 5-9-5V8z"/><path d="M3 8l9 5 9-5M12 13v8"/>',
   bell: '<path d="M6 16V11a6 6 0 0112 0v5l2 2H4l2-2z"/><path d="M10 20a2 2 0 004 0"/>', down: '<path d="m6 9 6 6 6-6"/>', pin: '<path d="M9 3h6l-1 6 4 4H6l4-4-1-6z"/><path d="M12 13v8"/>',
+  chat: '<path d="M4 5h16v11H9l-5 4V5z"/><path d="M8 9h8M8 12h5"/>',
+  clip: '<path d="M20 11.5l-8.2 8.2a5 5 0 01-7.1-7.1l8.5-8.5a3.3 3.3 0 014.7 4.7l-8.5 8.5a1.7 1.7 0 01-2.4-2.4l7.8-7.8"/>', doc: '<path d="M6 3h8l4 4v14H6V3z"/><path d="M14 3v4h4M9 13h6M9 17h6"/>',
   more: '<circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/>', back: '<path d="M15 6l-6 6 6 6"/>',
 };
 const ic = (n, s = 20) => `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${I[n] || ''}</svg>`;
@@ -857,12 +859,12 @@ function menu() {
   if (me.is_admin) it.push(['painel', 'home', 'Painel', 'Painel'], ['lancar', 'plus', 'Lançar comissões', 'Lançar'], ['fechamento', 'chart', 'Relatórios e fechamento', 'Fechamento'], ['metas', 'cal', 'Metas do ano', 'Metas'], ['tabela', 'coin', 'Tabela de comissão', 'Tabela'], ['geral', 'shop', 'Comissão geral', 'Geral'], ['pagar', 'coin', 'Comissões a pagar', 'A pagar'], ['importar', 'plus', 'Importação Órix', 'Importar'], ['faturamento', 'trend', 'Faturamento', 'Faturamento'], ['liquidado', 'check', 'Liquidado', 'Liquidado'], ['formas', 'coin', 'Formas de pagamento', 'Formas'], ['receber', 'cal', 'Contas a receber', 'Receber'], ['contas', 'coin', 'Contas a pagar', 'Pagar contas'], ['estoque', 'box', 'Estoque', 'Estoque'], ['projecao', 'trend', 'Projeção de compras', 'Projeção'], ['pessoas', 'users', 'Pessoas e permissões', 'Pessoas'], ['avisos', 'bell', 'Avisos', 'Avisos'], ['historico', 'clock', 'Histórico do sistema', 'Histórico'], ['backup', 'lock', 'Backup dos dados', 'Backup']);
   else if (me.is_financeiro) it.push(['pagar', 'coin', 'Comissões a pagar', 'A pagar'], ['receber', 'cal', 'Contas a receber', 'Receber'], ['contas', 'coin', 'Contas a pagar', 'Pagar contas'], ['estoque', 'box', 'Estoque', 'Estoque'], ['projecao', 'trend', 'Projeção de compras', 'Projeção']);
   if (!me.is_admin && (me.is_vendedor || Number(me.pct_geral) > 0)) it.push(['meu', 'home', 'Meu painel', 'Início']);
-  if (me.ativo) it.push(['precos', 'tag', 'Consulta de preços', 'Preços'], ['tarefas', 'check', 'Tarefas do dia', 'Tarefas'], ['uso', 'target', 'Ranking de acessos', 'Ranking'], ['sugestoes', 'bulb', NOME_SUG, 'Espantalho']); // todo mundo
+  if (me.ativo) it.push(['precos', 'tag', 'Consulta de preços', 'Preços'], ['tarefas', 'check', 'Tarefas do dia', 'Tarefas'], ['uso', 'target', 'Ranking de acessos', 'Ranking'], ['sugestoes', 'bulb', NOME_SUG, 'Espantalho'], ['chat', 'chat', 'Mensagens', 'Mensagens']); // todo mundo
   return me.soLeitura ? it.filter((x) => x[0] !== 'importar') : it; // somente leitura não importa
 }
 /* Áreas do sistema: cada tela pertence a uma. Área nova = uma linha em GRUPOS + as telas em GRUPO_DA. */
-const GRUPOS = [['com', 'coin', 'Comissões'], ['ven', 'trend', 'Vendas'], ['fin', 'cal', 'Financeiro'], ['est', 'box', 'Estoque'], ['eqp', 'target', 'Equipe'], ['adm', 'users', 'Administração']];
-const GRUPO_DA = { painel: 'com', lancar: 'com', fechamento: 'com', metas: 'com', tabela: 'com', geral: 'com', pagar: 'com', meu: 'com', vendas: 'ven', importar: 'ven', faturamento: 'ven', liquidado: 'ven', formas: 'ven', receber: 'fin', contas: 'fin', estoque: 'est', projecao: 'est', precos: 'est', tarefas: 'eqp', uso: 'eqp', sugestoes: 'eqp', pessoas: 'adm', avisos: 'adm', historico: 'adm', backup: 'adm' };
+const GRUPOS = [['com', 'coin', 'Comissões'], ['ven', 'trend', 'Vendas'], ['fin', 'cal', 'Financeiro'], ['est', 'box', 'Estoque'], ['eqp', 'target', 'Equipe'], ['msg', 'chat', 'Mensagens'], ['adm', 'users', 'Administração']];
+const GRUPO_DA = { painel: 'com', lancar: 'com', fechamento: 'com', metas: 'com', tabela: 'com', geral: 'com', pagar: 'com', meu: 'com', vendas: 'ven', importar: 'ven', faturamento: 'ven', liquidado: 'ven', formas: 'ven', receber: 'fin', contas: 'fin', estoque: 'est', projecao: 'est', precos: 'est', tarefas: 'eqp', uso: 'eqp', sugestoes: 'eqp', chat: 'msg', pessoas: 'adm', avisos: 'adm', historico: 'adm', backup: 'adm' };
 const gruposMenu = (it) => GRUPOS.map(([id, i, l]) => ({ id, i, l, itens: it.filter((x) => (GRUPO_DA[x[0]] || 'com') === id) })).filter((g) => g.itens.length);
 function gruposAbertos() { try { return new Set(JSON.parse(localStorage.getItem('menu-aberto') || '[]')); } catch (e) { return new Set(); } }
 function salvaAbertos(s) { try { localStorage.setItem('menu-aberto', JSON.stringify([...s])); } catch (e) {} }
@@ -900,14 +902,14 @@ function shell(rota, html) {
 <header class="mtop"><a href="#/" class="mlogo"><img src="logo.png" alt="Rede do Campo · Trato Bom"></a><div style="display:flex;align-items:center;gap:6px">${sim ? '' : `<button class="icon-btn sino" data-sino aria-label="Notificações">${ic('bell', 22)}<i class="sino-n" hidden></i></button>`}<span class="avatar" title="${esc(me.nome)}">${ini}</span><button class="icon-btn" data-sair aria-label="Sair">${ic('logout')}</button></div></header>
 <aside class="side"><div class="logo"><img src="logo.png" alt="Rede do Campo · Trato Bom"></div>${sim ? '' : `<button type="button" class="sino sino-d" data-sino>${ic('bell')}<span>Notificações</span><i class="sino-n" hidden></i></button>`}<nav${agrupar ? ' class="agrupado"' : ''}>${side}</nav>
 <div class="eu"><span class="avatar">${ini}</span><div class="nm">${esc(me.nome)}<small>${papel}</small></div><button class="icon-btn" data-sair aria-label="Sair" style="color:#B8D4B9">${ic('logout', 18)}</button></div></aside>
-<main class="main">${sim ? `<div class="sim-faixa nao-print">${ic('eye', 18)}<span>Você está vendo o sistema como <b>${esc(me.nome)}</b> (${esc(papel)}). Nada pode ser alterado aqui.</span><button type="button" id="sim-sair">Voltar para mim</button></div>` : ''}<div class="wrap">${me.soLeitura && !sim && rota !== 'tarefas' && rota !== 'semfin' ? `<div class="aviso nao-print" style="margin-bottom:14px">${ic('eye')}<div><b>Modo somente leitura.</b> Você vê tudo, mas não consegue alterar nada.</div></div>` : ''}${faixaAniversario()}<div id="tf-aviso"></div>${!sim && rota !== 'meu' && rota !== 'painel' && rota !== 'ver' && localStorage.getItem('esp-ola-' + me.id) !== hojeISO() ? saudacaoEsp(me, { fechar: true }) : ''}${html}</div></main>
+<main class="main">${sim ? `<div class="sim-faixa nao-print">${ic('eye', 18)}<span>Você está vendo o sistema como <b>${esc(me.nome)}</b> (${esc(papel)}). Nada pode ser alterado aqui.</span><button type="button" id="sim-sair">Voltar para mim</button></div>` : ''}<div class="wrap">${me.soLeitura && !sim && !['tarefas', 'semfin', 'chat'].includes(rota) ? `<div class="aviso nao-print" style="margin-bottom:14px">${ic('eye')}<div><b>Modo somente leitura.</b> Você vê tudo, mas não consegue alterar nada.</div></div>` : ''}${faixaAniversario()}<div id="tf-aviso"></div>${!sim && !['meu', 'painel', 'ver', 'chat'].includes(rota) && localStorage.getItem('esp-ola-' + me.id) !== hojeISO() ? saudacaoEsp(me, { fechar: true }) : ''}${html}</div></main>
 ${it.length > 1 ? `<nav class="mnav" aria-label="Menu">${mob}</nav>` : ''}</div>`;
   $app.querySelectorAll('[data-sair]').forEach((b) => (b.onclick = async () => { if (S.eu) return sairVerComo(); await sb.auth.signOut(); }));
   const ss = document.getElementById('sim-sair'); if (ss) ss.onclick = sairVerComo;
   if (!sim) ligaSino();
-  avisoTarefas(rota);
+  avisoTarefas(rota); avisoChat();
   const ex = $app.querySelector('[data-esp-x]'); if (ex) ex.onclick = () => { localStorage.setItem('esp-ola-' + me.id, hojeISO()); ex.closest('.esp-ola').remove(); };
-  if (me.soLeitura && (sim || (rota !== 'tarefas' && rota !== 'semfin'))) travaLeitura();
+  if (me.soLeitura && (sim || !['tarefas', 'semfin', 'chat'].includes(rota))) travaLeitura();
   const fx = $app.querySelector('[data-aniv-x]'); if (fx) fx.onclick = () => { const f = fx.closest('[data-aniv]'); try { localStorage.setItem('aniv-visto', f.dataset.aniv); } catch (e) {} f.remove(); };
   $app.querySelectorAll('[data-grp]').forEach((b) => (b.onclick = () => {
     const box = b.parentElement; if (box.classList.contains('ativo')) return; // a área da tela atual não fecha
@@ -1613,7 +1615,7 @@ async function avisoTarefas(rota) {
   }
   const { n, atr, ap } = S._tfAv; const tot = n + ap;
   $app.querySelectorAll('a[href="#/tarefas"], [data-area="eqp"], [data-grp="eqp"] > span:first-of-type').forEach((a) => { const b = a.querySelector('.tf-bdg'); if (b) b.remove(); if (tot) a.insertAdjacentHTML('beforeend', `<span class="tf-bdg">${tot}</span>`); });
-  if (!tot || rota === 'tarefas') return;
+  if (!tot || rota === 'tarefas' || rota === 'chat') return;
   const txt = [n ? `📋 Você tem <b>${n} tarefa${n > 1 ? 's' : ''} pendente${n > 1 ? 's' : ''}</b>${atr ? ` (${atr} de dias anteriores)` : ' para hoje'}.` : '', ap ? `✅ <b>${ap}</b> esperando sua aprovação.` : ''].filter(Boolean).join(' ') + ' <a href="#/tarefas">Ver tarefas</a>';
   const tf = $app.querySelector('.esp-tf');
   if (tf) { tf.innerHTML = txt; tf.hidden = false; return; }
@@ -2681,6 +2683,245 @@ ${lista.length ? `<div class="sf-lista">${lista.map(linha).join('')}</div><p sty
       X.utils.book_append_sheet(wb, X.utils.aoa_to_sheet([['Rede do Campo · Notas "Sem financeiro"'], [`Loja: ${F.u ? curtoUnid(F.u) : 'todas'}`], [], ['Data', 'Loja', 'Nota', 'Série', 'Vendedor', 'Valor', 'Cliente', 'Natureza no Órix', 'Produtos', 'O que é', 'Observação', 'Marcada por']].concat(lin)), 'Sem financeiro');
       X.writeFile(wb, `sem-financeiro${F.u ? '-' + F.u : ''}.xlsx`); } catch (err) { toast('Não foi possível gerar o Excel: ' + (err.message || err), 5000); } b.disabled = false; };
 }
+/* ---------------- Mensagens: chat interno ----------------
+   Conversas particulares e grupos. Quem participa vê; o administrador vê todas (aba "Todas").
+   Editar: só quem escreveu (aparece "editada"). Apagar: quem escreveu ou o administrador
+   (aparece "mensagem apagada"; o texto antigo fica guardado e só o administrador vê).
+   Anexos no Storage (bucket "chat", pasta = conversa). Mensagens novas chegam em tempo real. */
+const CH_EMOJIS = '😀 😃 😄 😁 😆 😅 😂 🤣 😊 😇 🙂 😉 😍 🥰 😘 😋 😜 🤪 🤗 🤔 🤐 😐 😏 😒 🙄 😬 😌 😴 😷 🤒 🤠 🥳 😎 🤓 😕 😟 😮 😲 😳 🥺 😢 😭 😱 😤 😡 🤬 👍 👎 👌 ✌️ 🤞 🤝 👏 🙌 🙏 💪 👋 👀 ❤️ 🧡 💛 💚 💙 💜 🖤 💔 💯 ✅ ❌ ⚠️ ❓ ❗ 🔥 ⭐ 🎉 🎁 🎂 ☕ 🍕 🌱 🌾 🌽 🐄 🐔 🐎 🐖 🐕 🐈 🚚 🛒 💰 💵 📦 📋 📎 📷 📞 📅 ⏰ 🏪'.split(' ');
+const CH_RAPIDAS = ['👍', '❤️', '😂', '😮', '😢', '🙏'];
+const CH_MAX = 20 * 1024 * 1024;
+const chHora = (iso) => { const d = new Date(iso), h = hojeISO(), dia = iso.slice(0, 10) === h ? '' : d.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' }) + ' ';
+  return dia + d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }); };
+const chDia = (iso) => { const d = new Date(iso), k = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`, h = hojeISO();
+  return k === h ? 'Hoje' : k === addDiaISO(h, -1) ? 'Ontem' : d.toLocaleDateString('pt-BR', { weekday: 'long', day: '2-digit', month: '2-digit', year: 'numeric' }); };
+const chTexto = (t) => esc(t || '').replace(/(https?:\/\/[^\s<]+)/g, '<a href="$1" target="_blank" rel="noopener">$1</a>').replace(/\n/g, '<br>');
+const chTam = (b) => (b > 1048576 ? (b / 1048576).toFixed(1).replace('.', ',') + ' MB' : Math.max(1, Math.round(b / 1024)) + ' KB');
+const chIni = (n) => esc(String(n || '?').trim().slice(0, 1).toUpperCase());
+const chMsgErro = (e) => { const m = String((e && e.message) || e); return /SEM_PERMISSAO/.test(m) ? 'Você não tem permissão para isso.' : /MSG_VAZIA/.test(m) ? 'Escreva algo ou anexe um arquivo.' : /NOME_VAZIO/.test(m) ? 'Dê um nome ao grupo.' : /exceeded|too large|maximum/i.test(m) ? 'Arquivo grande demais (máximo 20 MB).' : m; };
+function chNomeConv(c) { if (c.tipo === 'grupo') return c.nome || 'Grupo';
+  const outros = (c.membros || []).filter((m) => m.id !== S.me.id); return outros.length ? outros.map((m) => m.nome).join(' e ') : 'Conversa'; }
+
+// número de mensagens não lidas no menu (e aviso quando chega mensagem nova)
+async function avisoChat(forcar) {
+  const me = S.me; if (!me || !me.ativo || me._sim) return;
+  if (forcar || !S._chAv || S._chAv.de !== me.id || Date.now() - S._chAv.em > 60000) {
+    try { S._chAv = { de: me.id, em: Date.now(), n: (await q(sb.rpc('chat_nao_lidas'))) || 0 }; } catch (e) { return; }
+  }
+  const n = S._chAv.n;
+  $app.querySelectorAll('a[href="#/chat"], [data-grp="msg"] > span:first-of-type').forEach((a) => { const b = a.querySelector('.tf-bdg'); if (b) b.remove(); if (n) a.insertAdjacentHTML('beforeend', `<span class="tf-bdg">${n > 99 ? '99+' : n}</span>`); });
+  if (!S._chGlobal && sb.channel) { // um canal só, para o sistema todo
+    S._chGlobal = sb.channel('chat-global').on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'chat_msgs' }, (ev) => {
+      const m = ev.new || {}; if (!m.autor || m.autor === S.me.id) return;
+      const antes = S._chAv ? S._chAv.n : 0;
+      avisoChat(true).then(() => { if (S._chAv && S._chAv.n > antes && !(location.hash.startsWith('#/chat') && S._ch && S._ch.c === m.conversa)) {
+        const p = (S._chP || {})[m.autor]; toast(`💬 Nova mensagem${p ? ' de ' + p.nome.split(' ')[0] : ''}`, 4000); } });
+      if (location.hash.startsWith('#/chat') && S._chAtualiza) S._chAtualiza(m.conversa);
+    }).subscribe();
+  }
+}
+
+async function vChat() {
+  const me = S.me;
+  if (me._sim) { shell('chat', `${topo('Mensagens', 'Chat interno')}<div class="card vazio">As mensagens não aparecem no modo "ver como": cada pessoa só vê as próprias conversas.</div>`); return; }
+  const E = S._ch || (S._ch = { c: param('c') ? Number(param('c')) : null, aba: 'minhas', busca: '', resp: null, ed: null, anexos: [] });
+  const adm = me.is_admin && !me.soLeitura;
+  const pessoas = S._chPs || (S._chPs = await q(sb.rpc('chat_pessoas')));
+  S._chP = {}; pessoas.forEach((p) => (S._chP[p.id] = p));
+  shell('chat', `<div class="chat${E.c ? ' com-conv' : ''}" id="chat">
+<section class="ch-lista"><div class="ch-lcab"><h1>Mensagens</h1><div class="ch-novos"><button class="btn" id="ch-nova">${ic('plus', 16)} Conversa</button><button class="btn sec" id="ch-grupo">${ic('users', 16)} Grupo</button></div>
+${adm ? `<div class="ch-abas" role="tablist"><button role="tab" class="chip-btn ${E.aba === 'minhas' ? 'on' : ''}" data-ch-aba="minhas">Minhas</button><button role="tab" class="chip-btn ${E.aba === 'todas' ? 'on' : ''}" data-ch-aba="todas">👁 Todas as conversas</button></div>` : ''}
+<input class="inp" id="ch-busca" placeholder="Procurar conversa…" value="${esc(E.busca)}"></div><div class="ch-itens" id="ch-itens"><p class="ch-vazio">Carregando…</p></div></section>
+<section class="ch-conv" id="ch-conv"></section></div>`);
+  let lista = [], msgs = [], reac = [], conv = null, carregando = false;
+  const $l = document.getElementById('ch-itens'), $c = document.getElementById('ch-conv'), $chat = document.getElementById('chat');
+  // ocupa a tela até em cima da barra de baixo (celular) ou do fim da janela
+  const altura = () => { if (!document.body.contains($chat)) return removeEventListener('resize', altura); const nav = document.querySelector('.mnav'), nh = nav && getComputedStyle(nav).display !== 'none' ? nav.offsetHeight : 0;
+    $chat.style.height = Math.max(420, innerHeight - $chat.getBoundingClientRect().top - window.scrollY - nh - 14) + 'px'; };
+  removeEventListener('resize', S._chAlt || (() => {})); S._chAlt = altura; addEventListener('resize', altura); altura();
+
+  async function carregaLista() { lista = await q(sb.rpc('chat_lista', { p_todas: E.aba === 'todas' })); desenhaLista(); }
+  function desenhaLista() {
+    const b = E.busca.trim().toLowerCase();
+    const it = lista.filter((c) => !b || chNomeConv(c).toLowerCase().includes(b) || (c.membros || []).some((m) => m.nome.toLowerCase().includes(b)));
+    $l.innerHTML = it.length ? it.map((c) => { const nome = chNomeConv(c);
+      return `<button class="ch-it${c.id === E.c ? ' on' : ''}${c.nao_lidas ? ' novo' : ''}" data-ch-c="${c.id}"><span class="ch-av${c.tipo === 'grupo' ? ' g' : ''}">${c.tipo === 'grupo' ? '👥' : chIni(nome)}</span>
+<span class="ch-itx"><span class="ch-itn"><b>${esc(nome)}</b><small>${c.ultima_em ? chHora(c.ultima_em) : ''}</small></span>
+<span class="ch-itu">${!c.sou_membro ? '<i>👁</i> ' : ''}${c.ultima_txt ? `${c.tipo === 'grupo' && c.ultima_autor ? esc(c.ultima_autor.split(' ')[0]) + ': ' : ''}${esc(c.ultima_txt)}` : '<i>Sem mensagens ainda</i>'}</span></span>${c.nao_lidas ? `<span class="ch-n">${c.nao_lidas}</span>` : ''}</button>`; }).join('')
+      : `<p class="ch-vazio">${b ? 'Nenhuma conversa com esse nome.' : E.aba === 'todas' ? 'Ninguém conversou ainda.' : 'Você ainda não tem conversas. Clique em <b>+ Conversa</b> para falar com alguém ou em <b>Grupo</b> para criar um grupo.'}</p>`;
+    $l.querySelectorAll('[data-ch-c]').forEach((x) => (x.onclick = () => abre(Number(x.dataset.chC))));
+  }
+  async function abre(id) { E.c = id; E.resp = null; E.ed = null; history.replaceState(null, '', '#/chat?c=' + id); $chat.classList.add('com-conv'); desenhaLista(); await carregaConv(true); }
+  async function carregaConv(rolar) {
+    if (!E.c) { $c.innerHTML = `<div class="ch-nada"><div style="font-size:54px">💬</div><b>Escolha uma conversa</b><small>ou comece uma nova pelo botão <b>+ Conversa</b>.</small></div>`; return; }
+    if (carregando) return; carregando = true;
+    try {
+      conv = lista.find((c) => c.id === E.c) || null;
+      if (!conv) { await carregaLista(); conv = lista.find((c) => c.id === E.c) || null; }
+      if (!conv && adm && E.aba !== 'todas') { const t = await q(sb.rpc('chat_lista', { p_todas: true })); conv = t.find((c) => c.id === E.c) || null; }
+      if (!conv) { E.c = null; $chat.classList.remove('com-conv'); carregando = false; return carregaConv(); }
+      msgs = (await q(sb.from('chat_msgs').select('*').eq('conversa', E.c).order('id', { ascending: false }).limit(300))).sort((a, b) => a.id - b.id);
+      reac = msgs.length ? await q(sb.from('chat_reacoes').select('*').in('msg', msgs.map((m) => m.id))) : [];
+      const paths = msgs.flatMap((m) => (m.anexos || []).map((a) => a.path)).filter((p) => !(S._chUrl || {})[p]);
+      if (paths.length) { S._chUrl = S._chUrl || {}; const { data } = await sb.storage.from('chat').createSignedUrls(paths, 3600 * 6); (data || []).forEach((d) => { if (d.signedUrl) S._chUrl[d.path] = d.signedUrl; }); }
+      if (conv.sou_membro && conv.nao_lidas) { sb.rpc('chat_lido', { p_conv: E.c }).then(() => { conv.nao_lidas = 0; desenhaLista(); avisoChat(true); }); }
+      desenhaConv(rolar);
+    } catch (e) { erro(e); }
+    carregando = false;
+  }
+  function bolha(m, ant) {
+    const P = S._chP, eu = m.autor === me.id, mesmo = ant && ant.autor === m.autor && ant.autor && new Date(m.criado_em) - new Date(ant.criado_em) < 300000 && chDia(ant.criado_em) === chDia(m.criado_em);
+    const sep = !ant || chDia(ant.criado_em) !== chDia(m.criado_em) ? `<div class="ch-dia"><span>${chDia(m.criado_em)}</span></div>` : '';
+    if (!m.autor) return `${sep}<div class="ch-sis"><span>${esc(m.texto)}</span></div>`;
+    const autor = P[m.autor] ? P[m.autor].nome : 'Alguém';
+    const rs = {}; reac.filter((r) => r.msg === m.id).forEach((r) => { (rs[r.emoji] = rs[r.emoji] || []).push(r.pessoa); });
+    const resp = m.resposta_a ? msgs.find((x) => x.id === m.resposta_a) : null;
+    const anex = (m.anexos || []).map((a) => { const u = (S._chUrl || {})[a.path];
+      return /^image\//.test(a.tipo) && u ? `<a class="ch-img" href="${esc(u)}" target="_blank" rel="noopener"><img src="${esc(u)}" alt="${esc(a.nome)}" loading="lazy"></a>`
+        : `<a class="ch-arq" ${u ? `href="${esc(u)}" target="_blank" rel="noopener" download="${esc(a.nome)}"` : ''}>${ic('doc', 22)}<span><b>${esc(a.nome)}</b><small>${chTam(a.tam || 0)}</small></span></a>`; }).join('');
+    const corpo = m.apagado_em ? `<i class="ch-apag">🚫 Mensagem apagada</i>${adm ? ` <button class="ch-link" data-ch-orig="${m.id}">ver original</button>` : ''}`
+      : `${resp ? `<button class="ch-cita" data-ch-ir="${resp.id}"><b>${esc(resp.autor && P[resp.autor] ? P[resp.autor].nome.split(' ')[0] : '')}</b>${resp.apagado_em ? '<i>Mensagem apagada</i>' : esc((resp.texto || (resp.anexos ? '📎 ' + resp.anexos[0].nome : '')).slice(0, 140))}</button>` : ''}${anex}${m.texto ? `<div class="ch-txt">${chTexto(m.texto)}</div>` : ''}`;
+    return `${sep}<div class="ch-m${eu ? ' eu' : ''}${mesmo ? ' seg' : ''}${E.ed === m.id ? ' editando' : ''}" id="chm-${m.id}">
+${!eu && !mesmo ? `<span class="ch-av p">${chIni(autor)}</span>` : '<span class="ch-av vaz"></span>'}<div class="ch-b">${!eu && !mesmo && conv.tipo === 'grupo' ? `<b class="ch-aut">${esc(autor)}</b>` : ''}${!eu && !mesmo && conv.tipo === 'dm' && !conv.sou_membro ? `<b class="ch-aut">${esc(autor)}</b>` : ''}
+${corpo}<span class="ch-hora">${m.editado_em && !m.apagado_em ? 'editada · ' : ''}${chHora(m.criado_em).slice(-5)}</span>
+${!m.apagado_em ? `<button class="ch-mais" data-ch-menu="${m.id}" aria-label="Opções da mensagem">${ic('down', 16)}</button>` : ''}</div>
+${Object.keys(rs).length ? `<div class="ch-reac">${Object.entries(rs).map(([e, ps]) => `<button class="${ps.includes(me.id) ? 'on' : ''}" data-ch-re="${m.id}" data-e="${esc(e)}" title="${esc(ps.map((p) => (P[p] ? P[p].nome.split(' ')[0] : '')).join(', '))}">${e} ${ps.length}</button>`).join('')}</div>` : ''}</div>`;
+  }
+  function desenhaConv(rolar) {
+    const nome = chNomeConv(conv), mem = conv.membros || [];
+    const sub = conv.tipo === 'grupo' ? mem.map((m) => (m.id === me.id ? 'Você' : m.nome.split(' ')[0])).join(', ') : (mem.find((m) => m.id !== me.id) || {}).id && S._chP[(mem.find((m) => m.id !== me.id) || {}).id] ? curtoUnid(S._chP[mem.find((m) => m.id !== me.id).id].unidade) : '';
+    const area = document.getElementById('ch-msgs'); const noFim = !area || area.scrollHeight - area.scrollTop - area.clientHeight < 80; const topo0 = area ? area.scrollTop : 0;
+    const comp = document.getElementById('ch-txt'); const rascunho = comp ? comp.value : '';
+    if (!document.getElementById('ch-cab') || $c.dataset.c !== String(conv.id)) {
+      $c.dataset.c = conv.id;
+      $c.innerHTML = `<header class="ch-cab" id="ch-cab"><button class="icon-btn ch-volta" id="ch-volta" aria-label="Voltar">${ic('back', 22)}</button><span class="ch-av${conv.tipo === 'grupo' ? ' g' : ''}">${conv.tipo === 'grupo' ? '👥' : chIni(nome)}</span>
+<div class="ch-ct"><b id="ch-nome"></b><small id="ch-sub"></small></div>${conv.tipo === 'grupo' ? `<button class="btn sec" id="ch-ger">${ic('users', 16)} Grupo</button>` : ''}</header>
+<div class="ch-msgs" id="ch-msgs"></div>
+${conv.sou_membro ? `<div class="ch-comp" id="ch-comp"><div id="ch-extra"></div><div class="ch-linha"><button class="icon-btn" id="ch-emo" aria-label="Emojis" title="Emojis">😊</button><label class="icon-btn" title="Anexar arquivo ou foto" aria-label="Anexar">${ic('clip', 20)}<input type="file" id="ch-arq" multiple hidden></label>
+<textarea class="inp" id="ch-txt" rows="1" maxlength="5000" placeholder="Mensagem…"></textarea><button class="btn ch-env" id="ch-env" aria-label="Enviar">➤</button></div><div class="ch-emos" id="ch-emos" hidden>${CH_EMOJIS.map((e) => `<button data-ch-emo="${e}">${e}</button>`).join('')}</div></div>`
+        : `<div class="ch-so">👁 Você está vendo esta conversa como administrador. Só quem participa pode escrever.</div>`}`;
+      ligaComposer();
+      document.getElementById('ch-volta').onclick = () => { E.c = null; history.replaceState(null, '', '#/chat'); $chat.classList.remove('com-conv'); desenhaLista(); carregaConv(); };
+      const ger = document.getElementById('ch-ger'); if (ger) ger.onclick = () => grupoModal(conv);
+      rolar = true;
+    }
+    document.getElementById('ch-nome').textContent = nome; document.getElementById('ch-sub').textContent = sub;
+    const a2 = document.getElementById('ch-msgs');
+    a2.innerHTML = msgs.length ? (msgs.length >= 300 ? '<p class="ch-vazio">Mostrando as últimas 300 mensagens.</p>' : '') + msgs.map((m, i) => bolha(m, msgs[i - 1])).join('') : `<div class="ch-nada"><div style="font-size:44px">👋</div><small>Nenhuma mensagem ainda. Diga oi!</small></div>`;
+    if (rolar || noFim) { a2.scrollTop = a2.scrollHeight; a2.querySelectorAll('img').forEach((im) => (im.onload = () => (a2.scrollTop = a2.scrollHeight))); } else a2.scrollTop = topo0;
+    const t2 = document.getElementById('ch-txt'); if (t2 && rascunho && !t2.value) t2.value = rascunho;
+    desenhaExtra(); ligaMsgs();
+  }
+  function desenhaExtra() {
+    const x = document.getElementById('ch-extra'); if (!x) return; const P = S._chP;
+    const r = E.resp ? msgs.find((m) => m.id === E.resp) : null, ed = E.ed ? msgs.find((m) => m.id === E.ed) : null;
+    x.innerHTML = (ed ? `<div class="ch-ex">${ic('edit', 16)}<span><b>Editando mensagem</b><small>${esc((ed.texto || '').slice(0, 120))}</small></span><button class="icon-btn" data-ch-xex>✕</button></div>` : '')
+      + (r && !ed ? `<div class="ch-ex">↩️<span><b>Respondendo ${esc(r.autor && P[r.autor] ? P[r.autor].nome.split(' ')[0] : '')}</b><small>${esc((r.texto || (r.anexos ? '📎 ' + r.anexos[0].nome : '')).slice(0, 120))}</small></span><button class="icon-btn" data-ch-xex>✕</button></div>` : '')
+      + (E.anexos.length ? `<div class="ch-anx">${E.anexos.map((f, i) => `<span>${/^image\//.test(f.type) ? '🖼️' : '📄'} ${esc(f.name)} <small>${chTam(f.size)}</small><button data-ch-xan="${i}" aria-label="Tirar">✕</button></span>`).join('')}</div>` : '');
+    x.querySelectorAll('[data-ch-xex]').forEach((b) => (b.onclick = () => { if (E.ed) { E.ed = null; document.getElementById('ch-txt').value = ''; desenhaConv(); } E.resp = null; desenhaExtra(); }));
+    x.querySelectorAll('[data-ch-xan]').forEach((b) => (b.onclick = () => { E.anexos.splice(Number(b.dataset.chXan), 1); desenhaExtra(); }));
+  }
+  function ligaComposer() {
+    const t = document.getElementById('ch-txt'); if (!t) return;
+    const ajusta = () => { t.style.height = 'auto'; t.style.height = Math.min(160, t.scrollHeight) + 'px'; }; t.oninput = ajusta;
+    t.onkeydown = (ev) => { if (ev.key === 'Enter' && !ev.shiftKey && !('ontouchstart' in window)) { ev.preventDefault(); envia(); } if (ev.key === 'Escape' && (E.ed || E.resp)) { E.ed = null; E.resp = null; t.value = ''; desenhaConv(); } };
+    document.getElementById('ch-env').onclick = envia;
+    const emos = document.getElementById('ch-emos'); document.getElementById('ch-emo').onclick = () => (emos.hidden = !emos.hidden);
+    document.getElementById('ch-msgs').addEventListener('click', () => (emos.hidden = true));
+    emos.querySelectorAll('[data-ch-emo]').forEach((b) => (b.onclick = () => { const s = t.selectionStart ?? t.value.length; t.value = t.value.slice(0, s) + b.dataset.chEmo + t.value.slice(t.selectionEnd ?? s); t.focus(); t.selectionStart = t.selectionEnd = s + b.dataset.chEmo.length; ajusta(); }));
+    document.getElementById('ch-arq').onchange = (ev) => { const fs = [...ev.target.files]; const grandes = fs.filter((f) => f.size > CH_MAX);
+      if (grandes.length) toast(`${grandes.map((f) => f.name).join(', ')}: maior que 20 MB, não dá para enviar.`, 5000);
+      E.anexos = E.anexos.concat(fs.filter((f) => f.size <= CH_MAX)).slice(0, 10); ev.target.value = ''; desenhaExtra(); t.focus(); };
+    // colar imagem (print) direto na caixa de texto
+    t.onpaste = (ev) => { const fs = [...((ev.clipboardData && ev.clipboardData.files) || [])].filter((f) => f.size <= CH_MAX); if (fs.length) { ev.preventDefault(); E.anexos = E.anexos.concat(fs).slice(0, 10); desenhaExtra(); } };
+  }
+  async function envia() {
+    const t = document.getElementById('ch-txt'), b = document.getElementById('ch-env'); const texto = t.value.replace(/\s+$/, '');
+    if (b.disabled) return;
+    if (E.ed) { b.disabled = true; try { await q(sb.rpc('chat_editar', { p_msg: E.ed, p_texto: texto })); E.ed = null; t.value = ''; t.style.height = ''; await carregaConv(); } catch (e) { toast(chMsgErro(e), 5000); } b.disabled = false; return; }
+    if (!texto.trim() && !E.anexos.length) return;
+    b.disabled = true; const eraTexto = t.value; t.value = ''; t.style.height = '';
+    try {
+      const anexos = [];
+      for (const f of E.anexos) { const nome = f.name || 'imagem.png'; const path = `${E.c}/${Date.now()}-${Math.random().toString(36).slice(2, 8)}-${nome.normalize('NFD').replace(/[^\w.\-]+/g, '_').slice(-80)}`;
+        toast(`Enviando ${nome}…`, 2000); const { error } = await sb.storage.from('chat').upload(path, f, { contentType: f.type || 'application/octet-stream', upsert: false }); if (error) throw error;
+        anexos.push({ path, nome, tipo: f.type || '', tam: f.size }); }
+      await q(sb.rpc('chat_enviar', { p_conv: E.c, p_texto: texto, p_anexos: anexos, p_resposta: E.resp }));
+      E.anexos = []; E.resp = null; document.getElementById('ch-emos').hidden = true; await carregaConv(true); carregaLista();
+    } catch (e) { t.value = eraTexto; toast(chMsgErro(e), 6000); }
+    b.disabled = false; t.focus();
+  }
+  function menuMsg(id, alvo) {
+    const m = msgs.find((x) => x.id === id); if (!m) return; document.querySelectorAll('.ch-pop').forEach((x) => x.remove());
+    const eu = m.autor === me.id, membro = conv.sou_membro;
+    const pop = document.createElement('div'); pop.className = 'ch-pop';
+    pop.innerHTML = `${membro ? `<div class="ch-pr">${CH_RAPIDAS.map((e) => `<button data-e="${e}">${e}</button>`).join('')}</div><button data-a="resp">↩️ Responder</button>` : ''}
+${m.texto ? '<button data-a="copiar">📋 Copiar texto</button>' : ''}${eu && m.texto !== null ? '<button data-a="editar">✏️ Editar</button>' : ''}${eu || adm ? '<button data-a="apagar" class="perigo">🗑️ Apagar</button>' : ''}`;
+    document.body.appendChild(pop); const r = alvo.getBoundingClientRect();
+    pop.style.top = Math.min(innerHeight - pop.offsetHeight - 8, r.bottom + 4) + 'px'; pop.style.left = Math.max(8, Math.min(innerWidth - pop.offsetWidth - 8, m.autor === me.id ? r.right - pop.offsetWidth : r.left)) + 'px';
+    const fecha = () => { pop.remove(); document.removeEventListener('click', fora, true); }; const fora = (ev) => { if (!pop.contains(ev.target)) fecha(); };
+    setTimeout(() => document.addEventListener('click', fora, true));
+    pop.querySelectorAll('[data-e]').forEach((b) => (b.onclick = async () => { fecha(); try { await q(sb.rpc('chat_reagir', { p_msg: id, p_emoji: b.dataset.e })); await carregaConv(); } catch (e) { toast(chMsgErro(e)); } }));
+    pop.querySelectorAll('[data-a]').forEach((b) => (b.onclick = async () => { fecha(); const t = document.getElementById('ch-txt');
+      if (b.dataset.a === 'resp') { E.resp = id; E.ed = null; desenhaExtra(); t && t.focus(); }
+      if (b.dataset.a === 'copiar') { try { await navigator.clipboard.writeText(m.texto); toast('Texto copiado.'); } catch (e) { toast('Não foi possível copiar.'); } }
+      if (b.dataset.a === 'editar') { E.ed = id; E.resp = null; t.value = m.texto || ''; t.oninput && t.oninput(); desenhaConv(); t.focus(); }
+      if (b.dataset.a === 'apagar') { if (!confirm(eu ? 'Apagar esta mensagem? Para todos vai aparecer "Mensagem apagada".' : 'Apagar a mensagem de outra pessoa? Para todos vai aparecer "Mensagem apagada".')) return;
+        try { await q(sb.rpc('chat_apagar', { p_msg: id })); toast('Mensagem apagada.'); await carregaConv(); carregaLista(); } catch (e) { toast(chMsgErro(e)); } } }));
+  }
+  function ligaMsgs() {
+    $c.querySelectorAll('[data-ch-menu]').forEach((b) => (b.onclick = (ev) => { ev.stopPropagation(); menuMsg(Number(b.dataset.chMenu), b); }));
+    $c.querySelectorAll('[data-ch-re]').forEach((b) => (b.onclick = async () => { if (!conv.sou_membro) return; try { await q(sb.rpc('chat_reagir', { p_msg: Number(b.dataset.chRe), p_emoji: b.dataset.e })); await carregaConv(); } catch (e) { toast(chMsgErro(e)); } }));
+    $c.querySelectorAll('[data-ch-ir]').forEach((b) => (b.onclick = () => { const el = document.getElementById('chm-' + b.dataset.chIr); if (el) { el.scrollIntoView({ block: 'center', behavior: 'smooth' }); el.classList.add('pisca'); setTimeout(() => el.classList.remove('pisca'), 1600); } }));
+    $c.querySelectorAll('[data-ch-orig]').forEach((b) => (b.onclick = async () => { try { const h = await q(sb.from('chat_msg_hist').select('*').eq('msg', Number(b.dataset.chOrig)).order('em'));
+        const P = S._chP; alert(h.length ? h.map((x) => `${x.acao === 'apagada' ? 'Apagada' : 'Antes de editar'} em ${new Date(x.em).toLocaleString('pt-BR')}${x.por && P[x.por] ? ' por ' + P[x.por].nome : ''}:\n${x.texto || ''}${x.anexos ? '\n📎 ' + x.anexos.map((a) => a.nome).join(', ') : ''}`).join('\n\n') : 'Sem histórico.'); } catch (e) { erro(e); } }));
+    // tocar e segurar no celular abre o menu da mensagem
+    $c.querySelectorAll('.ch-b').forEach((bb) => { let tm; bb.ontouchstart = () => { tm = setTimeout(() => { const btn = bb.querySelector('[data-ch-menu]'); if (btn) menuMsg(Number(btn.dataset.chMenu), bb); }, 500); }; bb.ontouchend = bb.ontouchmove = () => clearTimeout(tm); });
+  }
+  function escolhePessoas(titulo, { grupo, jaTem = [], nomeIni = '', ok }) {
+    const w = document.createElement('div'); w.className = 'modal-fundo';
+    const ps = pessoas.filter((p) => p.id !== me.id && !jaTem.includes(p.id));
+    w.innerHTML = `<div class="modal ch-modal"><h2 style="font-size:24px;margin-bottom:10px">${esc(titulo)}</h2>${grupo && !jaTem.length ? `<label class="campo">Nome do grupo<input class="inp" id="chm-nome" maxlength="80" value="${esc(nomeIni)}" placeholder="Ex.: Equipe Pouso Alto"></label>` : ''}
+<input class="inp" id="chm-busca" placeholder="Procurar pessoa…" style="margin:8px 0">
+<div class="ch-pess">${ps.map((p) => `<label class="ch-pp" data-n="${esc(p.nome.toLowerCase())}">${grupo ? `<input type="checkbox" class="check" value="${p.id}">` : ''}<span class="ch-av">${chIni(p.nome)}</span><span><b>${esc(p.nome)}</b><small>${esc(curtoUnid(p.unidade) || '')}</small></span>${grupo ? '' : `<button class="btn sec" data-p="${p.id}">Conversar</button>`}</label>`).join('') || '<p class="ch-vazio">Ninguém para adicionar.</p>'}</div>
+<div class="acoes" style="justify-content:flex-end;margin-top:12px"><button class="btn sec" data-x>Cancelar</button>${grupo ? `<button class="btn" id="chm-ok">${ic('check', 16)} ${jaTem.length ? 'Adicionar' : 'Criar grupo'}</button>` : ''}</div></div>`;
+    document.body.appendChild(w); const fecha = () => w.remove();
+    w.onclick = (ev) => { if (ev.target === w || ev.target.closest('[data-x]')) fecha(); };
+    w.querySelector('#chm-busca').oninput = (ev) => { const v = ev.target.value.trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, ''); w.querySelectorAll('.ch-pp').forEach((l) => (l.hidden = v && !l.dataset.n.normalize('NFD').replace(/[\u0300-\u036f]/g, '').includes(v))); };
+    w.querySelectorAll('[data-p]').forEach((b) => (b.onclick = (ev) => { ev.preventDefault(); fecha(); ok([b.dataset.p]); }));
+    const bok = w.querySelector('#chm-ok'); if (bok) bok.onclick = () => { const sel = [...w.querySelectorAll('input[type=checkbox]:checked')].map((x) => x.value); const nm = w.querySelector('#chm-nome');
+      if (nm && !nm.value.trim()) return toast('Dê um nome ao grupo.'); if (!sel.length) return toast('Escolha pelo menos uma pessoa.'); fecha(); ok(sel, nm ? nm.value.trim() : ''); };
+    setTimeout(() => (w.querySelector('#chm-nome') || w.querySelector('#chm-busca')).focus(), 50);
+  }
+  function grupoModal(c) {
+    const pode = adm || c.sou_dono, mem = c.membros || [];
+    const w = document.createElement('div'); w.className = 'modal-fundo';
+    w.innerHTML = `<div class="modal ch-modal"><h2 style="font-size:24px;margin-bottom:10px">👥 ${esc(c.nome || 'Grupo')}</h2>
+${pode ? `<label class="campo">Nome do grupo<div style="display:flex;gap:8px"><input class="inp" id="chg-nome" maxlength="80" value="${esc(c.nome || '')}"><button class="btn sec" id="chg-ren">Salvar</button></div></label>` : ''}
+<h3 style="margin:14px 0 6px;font-size:18px">${mem.length} participante${mem.length > 1 ? 's' : ''}</h3><div class="ch-pess">${mem.map((m) => `<div class="ch-pp"><span class="ch-av">${chIni(m.nome)}</span><span><b>${esc(m.nome)}${m.id === me.id ? ' (você)' : ''}</b><small>${m.dono ? 'criou o grupo' : ''}</small></span>${pode && m.id !== me.id ? `<button class="btn sec" data-tira="${m.id}">Remover</button>` : ''}</div>`).join('')}</div>
+<div class="acoes" style="justify-content:space-between;margin-top:12px;flex-wrap:wrap;gap:8px">${c.sou_membro ? '<button class="btn sec perigo" id="chg-sair">Sair do grupo</button>' : '<span></span>'}<span style="display:flex;gap:8px">${pode ? `<button class="btn sec" id="chg-add">${ic('plus', 16)} Adicionar pessoas</button>` : ''}<button class="btn" data-x>Fechar</button></span></div></div>`;
+    document.body.appendChild(w); const fecha = () => w.remove();
+    w.onclick = (ev) => { if (ev.target === w || ev.target.closest('[data-x]')) fecha(); };
+    const muda = async (nome, add, tirar, msg) => { try { await q(sb.rpc('chat_grupo', { p_conv: c.id, p_nome: nome, p_add: add, p_tirar: tirar })); toast(msg); fecha(); await carregaLista(); await carregaConv(); } catch (e) { toast(chMsgErro(e)); } };
+    const ren = w.querySelector('#chg-ren'); if (ren) ren.onclick = () => muda(w.querySelector('#chg-nome').value, null, null, 'Nome do grupo mudado.');
+    w.querySelectorAll('[data-tira]').forEach((b) => (b.onclick = () => { const p = mem.find((m) => m.id === b.dataset.tira); if (confirm(`Remover ${p ? p.nome : 'esta pessoa'} do grupo?`)) muda(null, null, [b.dataset.tira], 'Pessoa removida do grupo.'); }));
+    const add = w.querySelector('#chg-add'); if (add) add.onclick = () => { fecha(); escolhePessoas('Adicionar ao grupo', { grupo: true, jaTem: mem.map((m) => m.id), ok: (sel) => muda(null, sel, null, 'Pessoas adicionadas.') }); };
+    const sair = w.querySelector('#chg-sair'); if (sair) sair.onclick = async () => { if (!confirm('Sair deste grupo? Você deixa de ver as mensagens.')) return;
+      try { await q(sb.rpc('chat_grupo', { p_conv: c.id, p_nome: null, p_add: null, p_tirar: [me.id] })); fecha(); E.c = null; history.replaceState(null, '', '#/chat'); $chat.classList.remove('com-conv'); await carregaLista(); carregaConv(); toast('Você saiu do grupo.'); } catch (e) { toast(chMsgErro(e)); } };
+  }
+  document.getElementById('ch-nova').onclick = () => escolhePessoas('Nova conversa', { ok: async ([p]) => { try { const id = await q(sb.rpc('chat_abrir_dm', { p_pessoa: p })); E.aba = 'minhas'; await carregaLista(); abre(id); } catch (e) { toast(chMsgErro(e)); } } });
+  document.getElementById('ch-grupo').onclick = () => escolhePessoas('Novo grupo', { grupo: true, ok: async (sel, nome) => { try { const id = await q(sb.rpc('chat_criar_grupo', { p_nome: nome, p_pessoas: sel })); E.aba = 'minhas'; await carregaLista(); abre(id); } catch (e) { toast(chMsgErro(e)); } } });
+  document.getElementById('ch-busca').oninput = (ev) => { E.busca = ev.target.value; desenhaLista(); };
+  $app.querySelectorAll('[data-ch-aba]').forEach((b) => (b.onclick = () => { E.aba = b.dataset.chAba; $app.querySelectorAll('[data-ch-aba]').forEach((x) => x.classList.toggle('on', x === b)); carregaLista(); }));
+  // tempo real: o canal global chama aqui quando chega mensagem; reações e edições por um canal desta tela
+  let espera; S._chAtualiza = (conversa) => { clearTimeout(espera); espera = setTimeout(() => { if (!document.getElementById('chat')) return; carregaLista(); if (conversa === E.c || conversa == null) carregaConv(); }, 250); };
+  if (S._chCanal) { try { sb.removeChannel(S._chCanal); } catch (e) {} }
+  if (sb.channel) S._chCanal = sb.channel('chat-tela').on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'chat_msgs' }, (ev) => S._chAtualiza(ev.new && ev.new.conversa))
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'chat_reacoes' }, (ev) => { const id = (ev.new && ev.new.msg) || (ev.old && ev.old.msg); if (!id || msgs.some((m) => m.id === id)) S._chAtualiza(E.c); }).subscribe();
+  // sem tempo real (ou se cair): confere a cada 20 segundos enquanto a tela estiver aberta
+  clearInterval(S._chTimer); S._chTimer = setInterval(() => { if (!document.getElementById('chat')) return clearInterval(S._chTimer); if (!document.hidden) S._chAtualiza(E.c); }, 20000);
+  await carregaLista(); await carregaConv(true);
+}
 const ROTAS_ESCRITA = new Set(['importar']);
 /* ---------------- Histórico: tudo o que foi feito no sistema, por quem e quando ---------------- */
 const AREAS_HIST = ['Pagamentos', 'Contas a receber', 'Contas a pagar', 'Estoque', 'Preços', 'Lançamentos', 'Metas', 'Fechamento', 'Tabela de comissão', 'Importação', 'Pessoas', 'Avisos', 'E-mails', 'Acesso', 'Outros'];
@@ -2996,7 +3237,7 @@ ${muito ? `<br><b>Atenção: muitos títulos sumiram (${sim.recebidos} de ${sim.
     } catch (e) { res.innerHTML = `<div class="aviso laranja" style="margin:0">${ic('info')}<div>${esc(e.message || String(e))}</div></div>`; } };
   document.getElementById('rci-u').onchange = go; document.getElementById('rci-arq').onchange = go;
 }
-const ROTAS = { historico: vHistorico, receber: vReceber, contas: vContasPagar, estoque: () => vEstoque(false), precos: vPrecos, uso: vUso, tarefas: vTarefas, sugestoes: vSugestoes, projecao: () => vEstoque(true), painel: vPainel, lancar: vLancar, fechamento: vFechamento, metas: vMetas, avisos: vAvisos, vendas: () => { location.hash = '#/faturamento'; }, faturamento: () => { S._vt = 'faturado'; return vVendas(); }, liquidado: () => { S._vt = 'liquidado'; return vVendas(); }, formas: () => vFormas(), semfin: vSemFin, importar: vImportar, tabela: vTabela, geral: vGeral, pagar: vPagar, pessoas: vPessoas, backup: vBackup, meu: () => vMeu(S.me._sim ? S.me : undefined), ver: vVer };
+const ROTAS = { historico: vHistorico, receber: vReceber, contas: vContasPagar, estoque: () => vEstoque(false), precos: vPrecos, uso: vUso, tarefas: vTarefas, sugestoes: vSugestoes, projecao: () => vEstoque(true), painel: vPainel, lancar: vLancar, fechamento: vFechamento, metas: vMetas, avisos: vAvisos, vendas: () => { location.hash = '#/faturamento'; }, faturamento: () => { S._vt = 'faturado'; return vVendas(); }, liquidado: () => { S._vt = 'liquidado'; return vVendas(); }, formas: () => vFormas(), semfin: vSemFin, chat: vChat, importar: vImportar, tabela: vTabela, geral: vGeral, pagar: vPagar, pessoas: vPessoas, backup: vBackup, meu: () => vMeu(S.me._sim ? S.me : undefined), ver: vVer };
 async function render() {
   if (S.recuperando) return vLogin('recuperar');
   if (!S.session) return vLogin();
