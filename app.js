@@ -915,12 +915,13 @@ function menu() {
   else if (me.is_financeiro) it.push(['inicio', 'home', 'Início', 'Início'], ['pagar', 'coin', 'Comissões a pagar', 'A pagar'], ['receber', 'cal', 'Contas a receber', 'Receber'], ['contas', 'coin', 'Contas a pagar', 'Pagar contas'], ['estoque', 'box', 'Estoque', 'Estoque'], ['projecao', 'trend', 'Projeção de compras', 'Projeção']);
   if (!me.is_admin && !me.is_financeiro && me.ativo) it.push(['inicio', 'home', 'Início', 'Início']); // equipe: o que tem para fazer hoje
   if (!me.is_admin && (me.is_vendedor || Number(me.pct_geral) > 0)) it.push(['meu', 'coin', 'Meu painel', 'Meu painel']);
+  if (!me.is_admin && me.is_vendedor) it.push(['minhasvendas', 'trend', 'Minhas vendas', 'Vendas']);
   if (me.ativo) it.push(['precos', 'tag', 'Consulta de preços', 'Preços'], ['tarefas', 'check', 'Tarefas do dia', 'Tarefas'], ['uso', 'target', 'Ranking de acessos', 'Ranking'], ['sugestoes', 'bulb', NOME_SUG, 'Espantalho'], ['chat', 'chat', 'Mensagens', 'Mensagens']); // todo mundo
   return me.soLeitura ? it.filter((x) => x[0] !== 'importar') : it; // somente leitura não importa
 }
 /* Áreas do sistema: cada tela pertence a uma. Área nova = uma linha em GRUPOS + as telas em GRUPO_DA. */
 const GRUPOS = [['ini', 'home', 'Início'], ['com', 'coin', 'Comissões'], ['ven', 'trend', 'Vendas'], ['fin', 'cal', 'Financeiro'], ['est', 'box', 'Estoque'], ['eqp', 'target', 'Equipe'], ['msg', 'chat', 'Mensagens'], ['adm', 'users', 'Administração']];
-const GRUPO_DA = { inicio: 'ini', painel: 'com', lancar: 'com', fechamento: 'com', metas: 'com', tabela: 'com', geral: 'com', pagar: 'com', meu: 'com', vendas: 'ven', importar: 'ven', faturamento: 'ven', liquidado: 'ven', formas: 'ven', receber: 'fin', contas: 'fin', estoque: 'est', projecao: 'est', precos: 'est', tarefas: 'eqp', uso: 'eqp', sugestoes: 'eqp', chat: 'msg', pessoas: 'adm', avisos: 'adm', historico: 'adm', backup: 'adm' };
+const GRUPO_DA = { inicio: 'ini', painel: 'com', lancar: 'com', fechamento: 'com', metas: 'com', tabela: 'com', geral: 'com', pagar: 'com', meu: 'com', minhasvendas: 'ven', vendas: 'ven', importar: 'ven', faturamento: 'ven', liquidado: 'ven', formas: 'ven', receber: 'fin', contas: 'fin', estoque: 'est', projecao: 'est', precos: 'est', tarefas: 'eqp', uso: 'eqp', sugestoes: 'eqp', chat: 'msg', pessoas: 'adm', avisos: 'adm', historico: 'adm', backup: 'adm' };
 const gruposMenu = (it) => GRUPOS.map(([id, i, l]) => ({ id, i, l, itens: it.filter((x) => (GRUPO_DA[x[0]] || 'com') === id) })).filter((g) => g.itens.length);
 function gruposAbertos() { try { return new Set(JSON.parse(localStorage.getItem('menu-aberto') || '[]')); } catch (e) { return new Set(); } }
 function salvaAbertos(s) { try { localStorage.setItem('menu-aberto', JSON.stringify([...s])); } catch (e) {} }
@@ -931,7 +932,7 @@ function abreLista(titulo, itens) {
   w.onclick = (ev) => { if (ev.target === w || ev.target.closest('[data-x]') || ev.target.closest('a')) fecha(); };
 }
 // somente leitura: trava tudo que grava; deixa navegar, filtrar, abrir detalhes, imprimir e baixar
-const LIVRE = '#sim-sair, [data-sf-f], #sf-xls, [data-esp-x], [data-tf-aba], [data-tf-d], [data-tf-hist], [data-sg-f], [data-uso], [data-hs-modo], [data-ac-vis], .mes-pick button, [role=tab], [data-vt], [data-vc], [data-vg], [data-itn], [data-excel], [data-copia], [data-lido], [data-rk], [data-aba], [data-sem], [data-ir], [data-aniv-x], [data-per], [data-u], [data-juros], [data-cp], [data-zap], [data-cpix], [data-forma], [data-dia], [id^=hs-], [id^=es-], [data-es-u], [data-es-m], [data-es-b], [data-es-ver], [data-es-por], [data-es-s], [data-es-volta], [id^=pr-], [data-pr-loja], #rc-vend, #rc-busca, #rc-mais, #rc-xls, #cp-cat, #cp-busca, #cp-mais, #cp-xls, #fp-excel, #imprimir, #v-ok, #v-limpa, #v-u, #v-c, #v-g, #sel-ano, #bk-ok';
+const LIVRE = '#sim-sair, #mv-busca, [data-sf-f], #sf-xls, [data-esp-x], [data-tf-aba], [data-tf-d], [data-tf-hist], [data-sg-f], [data-uso], [data-hs-modo], [data-ac-vis], .mes-pick button, [role=tab], [data-vt], [data-vc], [data-vg], [data-itn], [data-excel], [data-copia], [data-lido], [data-rk], [data-aba], [data-sem], [data-ir], [data-aniv-x], [data-per], [data-u], [data-juros], [data-cp], [data-zap], [data-cpix], [data-forma], [data-dia], [id^=hs-], [id^=es-], [data-es-u], [data-es-m], [data-es-b], [data-es-ver], [data-es-por], [data-es-s], [data-es-volta], [id^=pr-], [data-pr-loja], #rc-vend, #rc-busca, #rc-mais, #rc-xls, #cp-cat, #cp-busca, #cp-mais, #cp-xls, #fp-excel, #imprimir, #v-ok, #v-limpa, #v-u, #v-c, #v-g, #sel-ano, #bk-ok';
 function travaLeitura() {
   const trava = () => $app.querySelectorAll('main button, main input, main select, main textarea').forEach((el) => {
     if (el.matches(LIVRE) || el.closest('.mes-pick, .filtro-box')) return; el.disabled = true; el.title = 'Somente leitura'; });
@@ -1699,6 +1700,7 @@ async function vMeu(alvo) {
   const med = medias(hist, S.mes)[me.id];
   let html = (vendo && !S.me._sim ? `<div class="aviso amarelo nao-print">${ic('eye')}<div style="flex:1"><b>Você está vendo o painel de ${esc(me.nome)}</b>, exatamente como ${esc(me.nome.split(' ')[0])} vê. Somente leitura.</div><a class="btn sec" href="#/ver" style="min-height:38px">${ic('back', 16)} Outra pessoa</a></div>` : '')
     + topo('Olá, ' + esc(me.nome), 'Seus números de ' + mesLabel(S.mes)) + saudacaoEsp(me, { avisos: fa.n }) + fa.html + (me.is_vendedor ? await faixaAtualizacao(me) : '');
+  if (me.is_vendedor && (!vendo || S.me._sim) && !mesOculto) html += `<a class="card pad mv-link nao-print" href="#/minhasvendas">${ic('trend')}<span>Ver minhas vendas, nota por nota</span></a>`;
   if (me.is_vendedor && me.sem_comissao) {
     html += l && l.vendido != null ? `<div class="hero"><small>Vendido no mês</small><div class="big">${brl(l.vendido)}</div><div style="color:#CFE3CF;font-size:14px;margin-top:6px">Suas vendas entram no total da loja ${curtoUnid(me.unidade)}.</div></div>`
       : `<div class="card vazio" style="margin-bottom:16px">Os números de ${mesLabel(S.mes)} ${mesOculto ? 'ainda estão em conferência e serão liberados em breve' : 'ainda não foram lançados'}.</div>`;
@@ -1721,6 +1723,58 @@ async function vMeu(alvo) {
 <div style="font-family:'Barlow Condensed';font-size:36px;font-weight:700;color:${Number(g.valor) ? 'var(--g700)' : 'var(--alerta-fg)'}">${brl(g.valor)}</div><small style="color:var(--suave)">${g.bateu ? (g.liquidado_base != null ? String(g.pct).replace('.', ',') + '% sobre o liquidado da unidade (' + brl(g.liquidado_base) + ' recebidos)' : 'Aguardando os liquidados do mês') : 'A unidade não bateu a meta da loja neste mês'} · ${fechado ? 'mês fechado' : 'em conferência'}</small>` : '<p class="vazio">Ainda não calculada para este mês.</p>'}</div>`;
   }
   shell(vendo && !S.me._sim ? 'ver' : 'meu', html); ligaMes(); fa.ligar();
+}
+
+/* ---------------- Minhas vendas: cada vendedor confere as próprias notas (o banco só devolve as dele: minhas_vendas) ---------------- */
+async function vMinhasVendas() {
+  const me = S.me, vendo = !!me._sim; await D.unidades();
+  const [r, faixa] = await Promise.all([q(sb.rpc('minhas_vendas', vendo ? { p_mes: S.mes, p_pessoa: me.id } : { p_mes: S.mes })), faixaAtualizacao(me)]);
+  const notas = (r.notas || []).map((n) => ({ ...n, v: Number(n.v) || 0, num: semZeros(n.n) }));
+  const soma = (l) => l.reduce((a, n) => a + n.v, 0), qt = (n, s, p) => `${n} ${n === 1 ? s : p}`;
+  const dev = notas.filter((n) => n.dev), ven = notas.filter((n) => !n.dev), total = soma(notas), meta = Number(r.meta) || 0;
+  const duas = new Set(notas.map((n) => n.u)).size > 1, p = pctN(total, meta);
+  const SEM = ['domingo', 'segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado'];
+  const diaTxt = (d) => (d ? `${dataBR(d).slice(0, 5)} · ${SEM[new Date(d + 'T12:00:00').getDay()]}` : 'Sem data');
+  const linha = (n, comData) => `<div class="lin mv-nota"><div class="t"><b>Nota ${esc(n.num)}${n.dev ? ' <span class="chip al">Devolução</span>' : ''}</b><small>${esc(n.c || 'Sem nome do cliente')}${comData ? ' · ' + dataBR(n.d) : ''}${duas ? ' · ' + curtoUnid(n.u) : ''}</small></div><div class="v"><b${n.dev ? ' style="color:var(--alerta-fg)"' : ''}>${brl(n.v)}</b></div></div>`;
+  let html = topo('Minhas vendas', 'Confira nota por nota o que conta para você em ' + mesLabel(S.mes)) + faixa;
+  if (r.oculto) html += `<div class="card vazio">Os números de ${mesLabel(S.mes)} ainda estão em conferência e serão liberados em breve.</div>`;
+  else if (!notas.length) html += `<div class="card vazio">Nenhuma venda sua em ${mesLabel(S.mes)} até agora.</div>`;
+  else {
+    const porDia = new Map(); notas.forEach((n) => { const k = n.d || ''; porDia.has(k) ? porDia.get(k).push(n) : porDia.set(k, [n]); });
+    html += `<div class="hero"><small>Vendido no mês</small><div style="display:flex;flex-wrap:wrap;align-items:baseline;gap:10px"><span class="big">${brl(total)}</span>${meta ? `<span style="color:#CFE3CF">de ${brl(meta)}</span>` : ''}</div>${meta ? `<div class="barra"><i style="width:${Math.max(0, Math.min(100, p))}%"></i></div><div style="display:flex;justify-content:space-between;margin-top:8px;color:#CFE3CF;font-size:14px"><span>${total >= meta ? 'Meta batida!' : 'Faltam ' + brl(meta - total)}</span><b style="color:var(--sol)">${Math.floor(p)}%</b></div>` : ''}</div>
+<div class="grid"><div class="card pad kpi"><div class="rot"><span class="ico">${ic('trend')}</span>Vendas</div><div class="val">${brl(soma(ven))}</div><small>${qt(ven.length, 'nota', 'notas')}</small></div>
+<div class="card pad kpi"><div class="rot"><span class="ico">${ic('back')}</span>Devoluções</div><div class="val">${brl(soma(dev))}</div><small>${dev.length ? qt(dev.length, 'nota', 'notas') + (dev.length === 1 ? ' · já descontada do total' : ' · já descontadas do total') : 'nenhuma neste mês'}</small></div></div>
+<div class="card" style="margin-top:16px"><div class="pad"><h2 style="font-size:23px;margin-bottom:8px">Nota por nota</h2><input class="inp" id="mv-busca" type="search" inputmode="search" autocomplete="off" placeholder="Número da nota ou cliente" aria-label="Procurar pelo número da nota ou cliente"></div>
+<div id="mv-achados" aria-live="polite" hidden></div>
+<div id="mv-dias">${[...porDia].map(([d, l]) => `<details class="mv-dia"><summary class="lin"><div class="t"><b>${diaTxt(d)}</b><small>${qt(l.length, 'nota', 'notas')}</small></div><div class="v"><b>${brl(soma(l))}</b></div><span class="mv-seta">${ic('down', 18)}</span></summary>${l.map((n) => linha(n)).join('')}</details>`).join('')}</div></div>`;
+  }
+  if (!vendo && !r.oculto && r.avisar && r.avisar !== me.id) html += `<div class="card pad mv-falta nao-print"><div><b>Não achou uma venda sua?</b><small>Vendas de agora há pouco entram na próxima atualização. Se já passou disso, avise.</small></div><button class="btn sec" id="mv-falta">Falta uma venda minha</button></div>`;
+  shell('minhasvendas', html); ligaMes();
+  const b = document.getElementById('mv-busca');
+  if (b) b.oninput = () => {
+    const t = b.value.trim().toLowerCase(), box = document.getElementById('mv-achados'), dias = document.getElementById('mv-dias');
+    box.hidden = !t; dias.hidden = !!t; if (!t) { box.innerHTML = ''; return; }
+    const num = semZeros(t), l = notas.filter((n) => n.num.includes(num) || String(n.c || '').toLowerCase().includes(t));
+    box.innerHTML = l.length ? `<p class="mv-res">${qt(l.length, 'nota encontrada', 'notas encontradas')}${l.length > 100 ? ' · mostrando as 100 mais recentes' : ''}</p>${l.slice(0, 100).map((n) => linha(n, true)).join('')}` : `<div class="vazio">Nenhuma nota sua com “${esc(b.value.trim())}” em ${mesLabel(S.mes)}.</div>`;
+  };
+  const f = document.getElementById('mv-falta'); if (f) f.onclick = () => avisaVendaFaltando(r.avisar);
+}
+function avisaVendaFaltando(para) {
+  const w = document.createElement('div'); w.className = 'modal-fundo';
+  w.innerHTML = `<form class="modal" role="dialog" aria-modal="true" aria-labelledby="mvf-t"><h2 id="mvf-t" style="font-size:24px;margin-bottom:6px">Falta uma venda minha</h2><p style="color:var(--suave);margin-bottom:12px">O aviso vai pelas Mensagens para o administrador conferir no Órix.</p>
+<label style="display:block;margin-bottom:12px"><b>Número da nota</b><input class="inp" name="nota" inputmode="numeric" maxlength="20" required></label>
+<label style="display:block"><b>Detalhes</b> <small style="color:var(--suave)">(opcional: dia, cliente, valor)</small><textarea class="inp" name="obs" maxlength="500"></textarea></label>
+<div class="acoes" style="justify-content:flex-end;margin-top:14px"><button type="button" class="btn sec" data-x>Cancelar</button><button class="btn" data-ok>Enviar aviso</button></div></form>`;
+  document.body.appendChild(w); const fm = w.querySelector('form'), ok = w.querySelector('[data-ok]'); fm.nota.focus();
+  w.onclick = (ev) => { if (ev.target === w || ev.target.closest('[data-x]')) w.remove(); };
+  fm.onsubmit = async (ev) => {
+    ev.preventDefault(); const nota = fm.nota.value.trim(), obs = fm.obs.value.trim(); if (!nota) return; ok.disabled = true;
+    try {
+      const c = await q(sb.rpc('chat_abrir_dm', { p_pessoa: para }));
+      await q(sb.rpc('chat_enviar', { p_conv: c, p_texto: `Falta uma venda minha em ${mesLabel(S.mes)}: nota ${nota}.${obs ? '\n' + obs : ''}`, p_anexos: [], p_resposta: null }));
+      w.remove(); toast('Aviso enviado. A resposta chega em Mensagens.', 4000);
+    } catch (e) { ok.disabled = false; toast(chMsgErro(e), 5000); }
+  };
 }
 
 /* Meta do dia: (meta do mês − vendido até ontem) ÷ dias de trabalho que faltam (seg a sáb, sem feriados, contando hoje).
@@ -3413,7 +3467,7 @@ ${muito ? `<br><b>Atenção: muitos títulos sumiram (${sim.recebidos} de ${sim.
   document.getElementById('rci-u').onchange = go;
   document.getElementById('rci-arq').onchange = () => { const f = document.getElementById('rci-arq').files[0], l = f && lojaPeloNome(f.name); if (l) document.getElementById('rci-u').value = l; go(); };
 }
-const ROTAS = { historico: vHistorico, receber: vReceber, contas: vContasPagar, estoque: () => vEstoque(false), precos: vPrecos, uso: vUso, tarefas: vTarefas, sugestoes: vSugestoes, projecao: () => vEstoque(true), painel: vPainel, lancar: vLancar, fechamento: vFechamento, metas: vMetas, avisos: vAvisos, vendas: () => { location.hash = '#/faturamento'; }, faturamento: () => { S._vt = 'faturado'; return vVendas(); }, liquidado: () => { S._vt = 'liquidado'; return vVendas(); }, formas: () => vFormas(), semfin: vSemFin, chat: vChat, inicio: vInicio, importar: vImportar, tabela: vTabela, geral: vGeral, pagar: vPagar, pessoas: vPessoas, backup: vBackup, meu: () => vMeu(S.me._sim ? S.me : undefined), ver: vVer };
+const ROTAS = { historico: vHistorico, receber: vReceber, contas: vContasPagar, estoque: () => vEstoque(false), precos: vPrecos, uso: vUso, tarefas: vTarefas, sugestoes: vSugestoes, projecao: () => vEstoque(true), painel: vPainel, lancar: vLancar, fechamento: vFechamento, metas: vMetas, avisos: vAvisos, vendas: () => { location.hash = '#/faturamento'; }, faturamento: () => { S._vt = 'faturado'; return vVendas(); }, liquidado: () => { S._vt = 'liquidado'; return vVendas(); }, formas: () => vFormas(), semfin: vSemFin, chat: vChat, inicio: vInicio, importar: vImportar, tabela: vTabela, geral: vGeral, pagar: vPagar, pessoas: vPessoas, backup: vBackup, minhasvendas: vMinhasVendas, meu: () => vMeu(S.me._sim ? S.me : undefined), ver: vVer };
 async function render() {
   if (S.recuperando) return vLogin('recuperar');
   if (!S.session) return vLogin();

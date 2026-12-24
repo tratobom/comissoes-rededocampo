@@ -903,3 +903,17 @@ button.sino-i:hover{background:#F6F3EB}
 .tf-pdt{flex:1;min-width:0;color:var(--suave);font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .tf-pdi{font-weight:700;color:var(--g700);font-size:14px}
 @media (max-width:640px){.tf-dias{gap:3px}.tf-dd{padding:6px 1px;border-radius:10px}.tf-dd b{font-size:19px}.tf-ddn{font-size:0}.tf-ddn::after{content:attr(data-n);font-size:12px}.tf-sa{padding:0 6px!important}.tf-pdd{min-width:auto}}
+
+/* Minhas vendas */
+.mv-dia>summary{cursor:pointer;list-style:none}
+.mv-dia>summary::-webkit-details-marker{display:none}
+.mv-dia>summary:focus-visible{outline:2px solid var(--g500);outline-offset:-2px}
+.mv-dia[open]>summary{background:#F3F7EF}
+.mv-seta{color:var(--suave);display:flex;transition:transform .15s}
+.mv-dia[open] .mv-seta{transform:rotate(180deg)}
+.mv-nota{padding-left:26px}
+.mv-nota .v{white-space:nowrap}
+.mv-res{padding:4px 16px 8px;color:var(--suave);font-size:14px}
+.mv-falta{margin-top:16px;display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between}
+.mv-falta small{display:block;color:var(--suave);font-size:14px}
+.mv-link{display:flex;align-items:center;gap:10px;margin-bottom:16px;text-decoration:none;color:var(--g700);font-weight:700}
