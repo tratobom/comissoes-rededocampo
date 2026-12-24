@@ -822,6 +822,7 @@ button.sino-i:hover{background:#F6F3EB}
 .at-l span{display:inline}.at-l span+span::before{content:' · '}
 .at-l small{font-size:12px}
 .at-v{font-weight:700;color:var(--g700);text-align:right;font-size:15px;max-width:40%}
+.at-r.leve .at-v{color:var(--suave);font-weight:600}.at-r.leve .at-t b{font-weight:600;color:var(--suave)}
 .at-r.urg .at-v{color:var(--alerta-fg,#B23B1E)}
 .at-ir{font-weight:600;font-size:13px;color:var(--g700);white-space:nowrap}
 .at-ok{color:var(--g700);font-size:16px;padding:6px 0}

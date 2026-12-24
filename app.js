@@ -1057,9 +1057,16 @@ ${blocoFormas({ T, Q, rotulo: rot, extraEsq: `<div class="vh-mes">No mês até a
 /* ---------------- Início: o que precisa de atenção hoje ----------------
    Administrador, quem só visualiza (Ismael: só a loja dele) e financeiro. Cada cartão só
    aparece quando tem algo para resolver, com o link para resolver. Embaixo, o resumo das vendas. */
+/* Próximas tarefas (amanhã até 7 dias): linha discreta, separada das de hoje */
+function cartaoProximas(fut, hoje) {
+  if (!fut.length) return '';
+  fut = fut.slice().sort((a, b) => (a.data < b.data ? -1 : 1));
+  const dia = (d) => (d === addDiaISO(hoje, 1) ? 'amanhã' : dataCurta(d));
+  return cartaoAt({ e: '🗓️', tit: 'Próximas tarefas', val: `${fut.length} nos próximos dias`, sub: fut.slice(0, 2).map((x) => `${dia(x.data)}: ${esc(x.titulo)}`).join(' · ') + (fut.length > 2 ? ` · e mais ${fut.length - 2}` : ''), href: '#/tarefas', nivel: 'leve', lbl: 'Ver' });
+}
 function cartaoAt({ e, tit, val, sub, linhas, nota, href, nivel = 'sol', lbl = 'Ver' }) {
   // uma linha por assunto, no estilo da lista do Top 5 / aniversários
-  return `<a class="at-r${nivel === 'al' ? ' urg' : ''}" href="${href}"><span class="at-e">${e}</span><div class="at-t"><b>${tit}</b>${sub ? `<small>${sub}</small>` : ''}${linhas ? `<small class="at-l">${linhas}</small>` : ''}${nota ? `<small class="at-n">${nota}</small>` : ''}</div><div class="at-v">${val || ''}</div><span class="at-ir">${lbl} →</span></a>`;
+  return `<a class="at-r${nivel === 'al' ? ' urg' : nivel === 'leve' ? ' leve' : ''}" href="${href}"><span class="at-e">${e}</span><div class="at-t"><b>${tit}</b>${sub ? `<small>${sub}</small>` : ''}${linhas ? `<small class="at-l">${linhas}</small>` : ''}${nota ? `<small class="at-n">${nota}</small>` : ''}</div><div class="at-v">${val || ''}</div><span class="at-ir">${lbl} →</span></a>`;
 }
 async function vInicio() {
   if (!S.me.is_admin && !S.me.is_financeiro) return vInicioEquipe();
@@ -1067,15 +1074,16 @@ async function vInicio() {
   const me = S.me, hoje = hojeISO(), sim = !!me._sim, soFin = !me.is_admin && me.is_financeiro;
   const minhaLoja = me.soLeitura && me.unidade ? me.unidade : null;
   const lojas = S.unidades.filter((u) => !minhaLoja || u.id === minhaLoja);
-  const [at, fa, chatN, minhas, d, formasDia] = await Promise.all([
+  let [at, fa, chatN, minhas, d, formasDia] = await Promise.all([
     q(sb.rpc('inicio_atencao', { p_unidade: null })).catch((e) => { console.error(e); return {}; }),
     faixaAvisos(me), sim ? 0 : q(sb.rpc('chat_nao_lidas')).catch(() => 0),
-    q(sb.from('tarefas').select('id,data').eq('responsavel', me.id).eq('excluida', false).eq('aprovacao', 'aprovada').eq('status', 'aberta').lte('data', hoje).gte('data', addDiaISO(hoje, -14))).catch(() => []),
+    q(sb.from('tarefas').select('id,data,titulo').eq('responsavel', me.id).eq('excluida', false).eq('aprovacao', 'aprovada').eq('status', 'aberta').lte('data', addDiaISO(hoje, 7)).gte('data', addDiaISO(hoje, -14)).order('data')).catch(() => []),
     soFin ? null : carregarMes(S.mes), soFin ? '' : cardFormasDia()]);
   const C = [], n = (x) => Number(x) || 0, s = (k, um, v) => `${k} ${k === 1 ? um : v}`;
   // tarefas
-  const tf = at.tarefas || {}, minhasAtr = minhas.filter((t) => t.data < hoje).length;
+  const tf = at.tarefas || {}, futuras = minhas.filter((t) => t.data > hoje); minhas = minhas.filter((t) => t.data <= hoje); const minhasAtr = minhas.filter((t) => t.data < hoje).length;
   if (minhas.length) C.push(cartaoAt({ e: '📋', tit: 'Suas tarefas', val: s(minhas.length, 'pendente', 'pendentes'), sub: minhasAtr ? `${minhasAtr} de dias anteriores` : 'para hoje', href: '#/tarefas', nivel: minhasAtr ? 'al' : 'sol' }));
+  if (futuras.length) C.push(cartaoProximas(futuras, hoje));
   if (n(tf.atrasadas) || n(tf.pendentes_aprov)) C.push(cartaoAt({ e: '👥', tit: 'Tarefas da equipe', val: n(tf.atrasadas) ? s(n(tf.atrasadas), 'atrasada', 'atrasadas') : s(n(tf.pendentes_aprov), 'para aprovar', 'para aprovar'),
     sub: [n(tf.atrasadas) && n(tf.pendentes_aprov) ? `${n(tf.pendentes_aprov)} esperando aprovação` : '', n(tf.hoje_abertas) ? `${n(tf.hoje_abertas)} abertas hoje` : ''].filter(Boolean).join(' · '), href: '#/tarefas', nivel: n(tf.atrasadas) ? 'al' : 'sol' }));
   // contas a pagar
@@ -1598,11 +1606,13 @@ ${eu ? `<div class="rk-voce">Você está em <b>${eu.pos}º lugar</b> de ${rk.len
 // Meu painel: atalhos do que é da pessoa hoje (tarefas, mensagens, preços)
 async function vInicioEquipe() {
   const me = S.me, sim = !!me._sim, hoje = hojeISO();
-  const [fa, tf, ch, hist, ocultos] = await Promise.all([faixaAvisos(me, sim),
-    q(sb.from('tarefas').select('id,data').eq('responsavel', me.id).eq('excluida', false).eq('aprovacao', 'aprovada').eq('status', 'aberta').lte('data', hoje).gte('data', addDiaISO(hoje, -14))).catch(() => []),
+  let [fa, tf, ch, hist, ocultos] = await Promise.all([faixaAvisos(me, sim),
+    q(sb.from('tarefas').select('id,data,titulo').eq('responsavel', me.id).eq('excluida', false).eq('aprovacao', 'aprovada').eq('status', 'aberta').lte('data', addDiaISO(hoje, 7)).gte('data', addDiaISO(hoje, -14)).order('data')).catch(() => []),
     sim ? 0 : q(sb.rpc('chat_nao_lidas')).catch(() => 0), me.is_vendedor ? D.meus(me.id).catch(() => []) : [], q(sb.from('meses').select('mes').eq('visivel', false)).catch(() => [])]);
+  const fut = tf.filter((x) => x.data > hoje); tf = tf.filter((x) => x.data <= hoje);
   const atr = tf.filter((x) => x.data < hoje).length, C = [];
   if (tf.length) C.push(cartaoAt({ e: '📋', tit: 'Suas tarefas', val: `${tf.length} pendente${tf.length > 1 ? 's' : ''}`, sub: atr ? `${atr} de dias anteriores` : 'para hoje', href: '#/tarefas', nivel: atr ? 'al' : 'sol', lbl: 'Fazer' }));
+  if (fut.length) C.push(cartaoProximas(fut, hoje));
   if (Number(ch)) C.push(cartaoAt({ e: '💬', tit: 'Mensagens', val: `${ch} não lida${ch > 1 ? 's' : ''}`, href: '#/chat', nivel: 'sol', lbl: 'Abrir' }));
   const hojeAniv = (S.aniv || []).filter((a) => a.hoje);
   if (hojeAniv.length) C.push(cartaoAt({ e: '🎂', tit: 'Aniversário hoje', val: hojeAniv.map((a) => esc(a.nome.split(' ')[0])).join(', '), sub: 'Mande os parabéns!', href: '#/chat', nivel: 'sol', lbl: 'Mensagem' }));
@@ -1618,14 +1628,6 @@ ${C.length ? `<div class="at-lista">${C.join('')}</div>` : '<div class="at-ok">�
   const [md, rk] = vend ? await Promise.all([cardMetaDia(me, sim), cardRankingEquipe(me, sim)]) : ['', ''];
   shell('inicio', `${topo('Olá, ' + esc(me.nome.split(' ')[0]), 'O que tem para você hoje')}${saudacaoEsp(me, { avisos: fa.n })}${fa.html}${atencao}${md}${mesH}${rk ? rk.replace('style="margin-top:16px"', 'style="margin-bottom:18px"') : ''}${cardProxAniversarios()}`);
   ligaMes(); fa.ligar();
-}
-async function faixaHojeVoce(me) {
-  const hoje = hojeISO();
-  const [tf, ch] = await Promise.all([q(sb.from('tarefas').select('id,data').eq('responsavel', me.id).eq('excluida', false).eq('aprovacao', 'aprovada').eq('status', 'aberta').lte('data', hoje).gte('data', addDiaISO(hoje, -14))).catch(() => []), q(sb.rpc('chat_nao_lidas')).catch(() => 0)]);
-  const atr = tf.filter((x) => x.data < hoje).length;
-  const c = [tf.length ? cartaoAt({ e: '📋', tit: 'Suas tarefas', val: `${tf.length} pendente${tf.length > 1 ? 's' : ''}`, sub: atr ? `${atr} de dias anteriores` : 'para hoje', href: '#/tarefas', nivel: atr ? 'al' : 'sol', lbl: 'Fazer' }) : '',
-    Number(ch) ? cartaoAt({ e: '💬', tit: 'Mensagens', val: `${ch} não lida${ch > 1 ? 's' : ''}`, href: '#/chat', nivel: 'sol', lbl: 'Abrir' }) : ''].filter(Boolean);
-  return c.length ? `<div class="card pad at-box"><div class="at-lista">${c.join('')}</div></div>` : '';
 }
 async function vMeu(alvo) {
   const me = alvo || S.me; const vendo = !!alvo; await D.unidades();
@@ -1716,7 +1718,7 @@ async function avisoTarefas(rota) {
     } catch (e) { return; }
   }
   const { n, atr, ap } = S._tfAv; const tot = n + ap;
-  $app.querySelectorAll('a[href="#/tarefas"]:not(.at-c), [data-area="eqp"], [data-grp="eqp"] > span:first-of-type').forEach((a) => { const b = a.querySelector('.tf-bdg'); if (b) b.remove(); if (tot) a.insertAdjacentHTML('beforeend', `<span class="tf-bdg">${tot}</span>`); });
+  $app.querySelectorAll('a[href="#/tarefas"]:not(.at-r), [data-area="eqp"], [data-grp="eqp"] > span:first-of-type').forEach((a) => { const b = a.querySelector('.tf-bdg'); if (b) b.remove(); if (tot) a.insertAdjacentHTML('beforeend', `<span class="tf-bdg">${tot}</span>`); });
   if (!tot || rota === 'tarefas' || rota === 'chat') return;
   const txt = [n ? `📋 Você tem <b>${n} tarefa${n > 1 ? 's' : ''} pendente${n > 1 ? 's' : ''}</b>${atr ? ` (${atr} de dias anteriores)` : ' para hoje'}.` : '', ap ? `✅ <b>${ap}</b> esperando sua aprovação.` : ''].filter(Boolean).join(' ') + ' <a href="#/tarefas">Ver tarefas</a>';
   const tf = $app.querySelector('.esp-tf');
@@ -2820,7 +2822,7 @@ async function avisoChat(forcar) {
     try { S._chAv = { de: me.id, em: Date.now(), n: (await q(sb.rpc('chat_nao_lidas'))) || 0 }; } catch (e) { return; }
   }
   const n = S._chAv.n;
-  $app.querySelectorAll('a[href="#/chat"]:not(.at-c), [data-grp="msg"] > span:first-of-type').forEach((a) => { const b = a.querySelector('.tf-bdg'); if (b) b.remove(); if (n) a.insertAdjacentHTML('beforeend', `<span class="tf-bdg">${n > 99 ? '99+' : n}</span>`); });
+  $app.querySelectorAll('a[href="#/chat"]:not(.at-r), [data-grp="msg"] > span:first-of-type').forEach((a) => { const b = a.querySelector('.tf-bdg'); if (b) b.remove(); if (n) a.insertAdjacentHTML('beforeend', `<span class="tf-bdg">${n > 99 ? '99+' : n}</span>`); });
   const fab = $app.querySelector('.ch-fab'); if (fab) { fab.classList.toggle('novo', n > 0); fab.title = n ? `${n} mensage${n > 1 ? 'ns' : 'm'} nova${n > 1 ? 's' : ''}` : 'Mensagens'; }
   if (!S._chGlobal && sb.channel) { // um canal só, para o sistema todo
     S._chGlobal = sb.channel('chat-global').on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'chat_msgs' }, (ev) => {
