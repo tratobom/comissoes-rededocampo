@@ -563,3 +563,7 @@ button.sino-i:hover{background:#F6F3EB}
 .pr-sobe{color:var(--alerta-fg)}
 .pr-desce{color:var(--g700)}
 @media (max-width:860px){.pr-ed{grid-template-columns:1fr}}
+.pr-custo{color:var(--g700)!important}
+.pr-custo.pr-baixa{color:var(--alerta-fg)!important;font-weight:600}
+.pr-ordem{flex:0 1 230px;min-width:200px}
+.pr-edm{color:var(--suave);font-size:13px;line-height:1.5}

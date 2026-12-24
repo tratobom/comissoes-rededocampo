@@ -443,7 +443,9 @@ async function vPrecos() {
   const F = S._pr || (S._pr = { busca: '', grupo: '', soTem: false, parados: false, mais: 0 });
   const souAdm = S.me.is_admin && !S.me.soLeitura;
   if (!S._prd || Date.now() - S._prd.em > 600000) {
-    const [lista, imp, est] = await Promise.all([q(sb.rpc('consulta_produtos')), q(sb.from('precos_importacoes').select('em').order('em', { ascending: false }).limit(1)).catch(() => []), D.unidades()]);
+    const [lista, imp, custos] = await Promise.all([lerTudo(() => sb.rpc('consulta_produtos').order('codigo')), q(sb.from('precos_importacoes').select('em').order('em', { ascending: false }).limit(1)).catch(() => []),
+      souAdm ? lerTudo(() => sb.from('produtos_custos').select('codigo,custo').order('codigo')).catch(() => []) : [], D.unidades()]);
+    const CU = {}; custos.forEach((c) => (CU[c.codigo] = c.custo)); lista.forEach((p) => { if (CU[p.codigo] != null) p.custo = Number(CU[p.codigo]); });
     lista.forEach((p) => (p._k = semAcento([p.nome, p.codigo, p.fabricante].join(' '))));
     lista.sort((a, b) => String(a.nome).localeCompare(String(b.nome), 'pt-BR'));
     S._prd = { em: Date.now(), lista, atualizado: imp[0] && imp[0].em };
@@ -453,12 +455,14 @@ async function vPrecos() {
   const termos = semAcento(F.busca).split(/\s+/).filter(Boolean);
   const casam = lista.filter((p) => (!F.grupo || p.grupo === F.grupo) && (!F.soTem || p.ita === 'tem' || p.ita === 'pouco' || p.pa === 'tem' || p.pa === 'pouco') && termos.every((t) => p._k.includes(t)));
   const achados = F.parados ? casam : casam.filter((p) => p.movimenta), nParados = casam.length - casam.filter((p) => p.movimenta).length;
+  const margem = (p) => (p.custo != null && p.preco ? ((p.preco - p.custo) / p.preco) * 100 : null);
+  if (souAdm && F.ordem) { const m = (p) => margem(p) ?? (F.ordem === 'menor' ? Infinity : -Infinity); achados.sort((a, b) => (F.ordem === 'menor' ? m(a) - m(b) : m(b) - m(a))); }
   const mostra = achados.slice(0, PR_POR_PAG * (F.mais + 1));
   const lojas = S.unidades;
   const sit = (v) => { const x = PR_SIT[v]; return x ? `<span class="chip ${x[0]}">${x[1]}</span>` : '<span class="chip cinza">Não trabalha</span>'; };
   const linha = (p) => `<div class="pr-lin"><div class="pr-nome"><b>${esc(p.nome)}</b><small>Cód. ${esc(p.codigo)}${p.un ? ' · ' + esc(p.un) : ''}${p.fabricante ? ' · ' + esc(tituloCase(p.fabricante)) : ''}</small>
 <div class="pr-lojas">${lojas.map((u) => `<span class="pr-loja"><small>${esc(curtoUnid(u.id))}</small>${sit(p[u.id])}</span>`).join('')}</div></div>
-<div class="pr-preco">${p.preco != null ? `<b>${brl(p.preco)}</b>${p.preco_prazo != null && Number(p.preco_prazo) !== Number(p.preco) ? `<small>a prazo ${brl(p.preco_prazo)}</small>` : ''}` : '<small>sem preço</small>'}${p.movimenta ? '' : '<small>parado</small>'}
+<div class="pr-preco">${p.preco != null ? `<b>${brl(p.preco)}</b>${p.preco_prazo != null && Number(p.preco_prazo) !== Number(p.preco) ? `<small>a prazo ${brl(p.preco_prazo)}</small>` : ''}` : '<small>sem preço</small>'}${souAdm && p.custo != null ? `<small class="pr-custo ${margem(p) != null && margem(p) < 15 ? 'pr-baixa' : ''}">custo ${brl(p.custo)}${margem(p) != null ? ` · margem ${nq(margem(p), 1)}%` : ''}</small>` : ''}${p.movimenta ? '' : '<small>parado</small>'}
 ${souAdm ? `<button class="btn sec pr-edbtn" data-pr-ed="${esc(p.codigo)}" title="Alterar preço e ver histórico">${ic('edit', 16)} Preço</button>` : ''}</div></div>${souAdm && S._prEd === p.codigo ? `<div class="pr-ed" id="pr-ed"></div>` : ''}`;
   const temPreco = lista.some((p) => p.preco != null);
   shell('precos', `${topo('Consulta de preços', 'Procure pelo nome, código ou fabricante. Mostra o preço e se tem o produto em cada loja.', souAdm ? `<button class="btn sec" id="pr-imp">${ic('plus', 18)} Importar lista de preços</button>` : '', false)}
@@ -468,6 +472,7 @@ ${!temPreco ? `<div class="aviso laranja" style="margin-bottom:14px">${ic('info'
 <input class="inp pr-busca" id="pr-busca" type="search" placeholder="Ex.: ivermectina, ração 25kg, 01618…" value="${esc(F.busca)}" autocomplete="off" enterkeyhint="search">
 <div class="pr-f2"><select class="inp" id="pr-grupo"><option value="">Todos os grupos</option>${grupos.map((g) => `<option ${F.grupo === g ? 'selected' : ''} value="${esc(g)}">${esc(tituloCase(g))}</option>`).join('')}</select>
 <label class="pr-sotem"><input type="checkbox" id="pr-sotem" ${F.soTem ? 'checked' : ''}> Só o que tem em alguma loja</label>
+${souAdm ? `<select class="inp pr-ordem" id="pr-ordem"><option value="">Ordem: nome</option><option value="menor" ${F.ordem === 'menor' ? 'selected' : ''}>Menor margem primeiro</option><option value="maior" ${F.ordem === 'maior' ? 'selected' : ''}>Maior margem primeiro</option></select>` : ''}
 <label class="pr-sotem"><input type="checkbox" id="pr-parados" ${F.parados ? 'checked' : ''}> Mostrar produtos parados${nParados && !F.parados ? ` (${nParados})` : ''}</label></div>
 <small style="color:var(--suave)">${nq(achados.length)} produto${achados.length === 1 ? '' : 's'}${atualizado ? ` · preços atualizados em ${new Date(atualizado).toLocaleDateString('pt-BR')}` : ''} · "Pouco" = pode acabar em poucos dias${!F.parados && nParados ? ` · ${nq(nParados)} parado${nParados === 1 ? '' : 's'} escondido${nParados === 1 ? '' : 's'} (sem estoque e sem venda no último ano)` : ''}</small>
 </div>
@@ -481,6 +486,7 @@ ${achados.length > mostra.length ? `<div style="text-align:center;margin-top:14p
   document.getElementById('pr-sotem').onchange = (e) => ir({ soTem: e.target.checked, mais: 0 });
   const mb = document.getElementById('pr-mais'); if (mb) mb.onclick = () => ir({ mais: F.mais + 1 });
   const ib = document.getElementById('pr-imp'); if (ib) ib.onclick = abrirImportPrecos;
+  const po = document.getElementById('pr-ordem'); if (po) po.onchange = (e) => ir({ ordem: e.target.value, mais: 0 });
   document.getElementById('pr-parados').onchange = (e) => ir({ parados: e.target.checked, mais: 0 });
   $app.querySelectorAll('[data-pr-ed]').forEach((b) => (b.onclick = () => { S._prEd = S._prEd === b.dataset.prEd ? null : b.dataset.prEd; render(); }));
   const ed = document.getElementById('pr-ed'); if (ed) editaPreco(ed, lista.find((p) => p.codigo === S._prEd));
@@ -491,10 +497,13 @@ async function editaPreco(box, p) {
   const v = (n) => (n == null ? '' : Number(n).toFixed(2).replace('.', ','));
   box.innerHTML = `<div class="pr-edf"><label class="campo">Preço de venda (R$)<input class="inp" id="pr-ed-p" inputmode="decimal" value="${v(p.preco)}" placeholder="0,00"></label>
 <label class="campo">A prazo (R$) <small style="font-weight:400;color:var(--suave)">opcional</small><input class="inp" id="pr-ed-z" inputmode="decimal" value="${v(p.preco_prazo)}" placeholder="—"></label>
+${p.custo != null ? `<small id="pr-ed-m" class="pr-edm"></small>` : ''}
 <div class="acoes"><button class="btn" id="pr-ed-ok">${ic('check', 18)} Salvar</button><button class="btn sec" id="pr-ed-x">Fechar</button></div></div>
 <div class="pr-hist"><b>Histórico de preço</b><div id="pr-ed-h"><small style="color:var(--suave)">Carregando…</small></div></div>`;
   const ip = document.getElementById('pr-ed-p'), iz = document.getElementById('pr-ed-z'), ok = document.getElementById('pr-ed-ok');
   ip.focus(); ip.select();
+  const em = document.getElementById('pr-ed-m');
+  const mostraM = () => { if (!em) return; const n = num(ip.value); em.innerHTML = n > 0 ? `Custo ${brl(p.custo)} · margem com esse preço: <b class="${(n - p.custo) / n < 0.15 ? 'pr-sobe' : ''}">${nq(((n - p.custo) / n) * 100, 1)}%</b> · lucro ${brl(n - p.custo)} por ${esc(p.un || 'unidade')}` : `Custo ${brl(p.custo)}`; };
   const num = (t) => { t = String(t).trim(); if (!t) return null; const n = Number(t.replace(/[^\d,.-]/g, '').replace(/\.(?=\d{3}(\D|$))/g, '').replace(',', '.')); return isFinite(n) && n >= 0 ? Math.round(n * 100) / 100 : NaN; };
   const salva = async () => { const np = num(ip.value), nz = num(iz.value);
     if (Number.isNaN(np) || Number.isNaN(nz)) { toast('Confira o valor digitado.'); return; }
@@ -503,6 +512,7 @@ async function editaPreco(box, p) {
       if (r && r.mudou === false) toast('O preço já era esse.'); else toast(`Preço de ${tituloCase(p.nome)} salvo: ${np == null ? 'sem preço' : brl(np)}`, 3500);
       p.preco = np; p.preco_prazo = nz; render();
     } catch (e) { erro(e); ok.disabled = false; } };
+  mostraM(); ip.oninput = mostraM;
   ok.onclick = salva; [ip, iz].forEach((el) => (el.onkeydown = (e) => { if (e.key === 'Enter') { e.preventDefault(); salva(); } if (e.key === 'Escape') { S._prEd = null; render(); } }));
   document.getElementById('pr-ed-x').onclick = () => { S._prEd = null; render(); };
   try {
@@ -526,11 +536,12 @@ function precosDoArquivo(linhas) {
     prazo: [/prazo/],
     un: [/^(un|und|unid|unidade)\.?$/],
     grupo: [/^nome[ _]grupo$/, /^grupo$/],
-    fabricante: [/^nome[ _]fabricante$/, /^fabricante$/, /^marca$/] };
+    fabricante: [/^nome[ _]fabricante$/, /^fabricante$/, /^marca$/],
+    custo: [/^cust(o)?[ _]?final$/, /^custo$/, /^cust(o)?[ _]?medio$/, /^custo[ _]?unit/] };
   let ih = -1, C = {};
   for (let i = 0; i < Math.min(linhas.length, 40) && ih < 0; i++) {
     const r = linhas[i], c = {};
-    Object.entries(QUAL).forEach(([campo, rxs]) => { for (const rx of rxs) { const k = Object.keys(r).find((k) => rx.test(txt(r[k])) && !/custo|compra|margem|ult/.test(txt(r[k]))); if (k) { c[campo] = k; break; } } });
+    Object.entries(QUAL).forEach(([campo, rxs]) => { for (const rx of rxs) { const k = Object.keys(r).find((k) => rx.test(txt(r[k])) && (campo === 'custo' || !/cust|compra|margem|ult/.test(txt(r[k])))); if (k) { c[campo] = k; break; } } });
     if (c.codigo && c.nome && c.preco) { ih = i; C = c; }
   }
   if (ih < 0) throw new Error('Não achei as colunas de código, descrição e preço de venda neste arquivo. Confira se é o relatório de produtos do Órix.');
@@ -541,7 +552,7 @@ function precosDoArquivo(linhas) {
     const codigo = String(r[C.codigo] == null ? '' : r[C.codigo]).trim(), nome = String(r[C.nome] || '').replace(/\s*-\s*\d{3,}$/, '').trim();
     if (!codigo || !nome || !/\d/.test(codigo)) continue;
     itens.push({ codigo, nome, un: C.un ? String(r[C.un] || '').trim() || null : null, grupo: C.grupo ? String(r[C.grupo] || '').trim() || null : null,
-      fabricante: C.fabricante ? String(r[C.fabricante] || '').trim() || null : null, preco: pos(r[C.preco]), preco_prazo: C.prazo ? pos(r[C.prazo]) : null });
+      fabricante: C.fabricante ? String(r[C.fabricante] || '').trim() || null : null, preco: pos(r[C.preco]), preco_prazo: C.prazo ? pos(r[C.prazo]) : null, custo: C.custo ? pos(r[C.custo]) : null });
   }
   if (!itens.length) throw new Error('O arquivo não tem produtos depois da linha de títulos.');
   return itens;
