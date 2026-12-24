@@ -720,17 +720,16 @@ ${form}<div class="card tf-semana"><div class="tab-wrap"><table><thead><tr><th>P
 
 /* ---------------- Ranking de uso (toda a equipe vê) ----------------
    Pontos pelo que a pessoa FAZ no sistema; entrar também vale, com peso menor. A conta e os limites por dia ficam no banco.
-   A equipe vê só a posição e o nome; pontos e detalhe só o administrador recebe (ranking_uso_posicao). */
+   A equipe vê só a posição e o nome; pontos e detalhe só o administrador recebe (ranking_uso_posicao).
+   É um ranking só, acumulado desde que o sistema começou: os pontos nunca zeram. */
 const USO_PTS = [['tarefas', 10, 'tarefa feita', 'tarefas feitas'], ['aprovadas', 20, 'ideia aprovada', 'ideias aprovadas'], ['sugestoes', 5, 'sugestão', 'sugestões'], ['pendencias', 3, 'pendência ou lançamento', 'pendências e lançamentos'],
   ['avisos', 3, 'aviso lido', 'avisos lidos'], ['precos', 1, 'consulta de preço', 'consultas de preço'], ['telas', 1, 'tela usada', 'telas usadas'], ['mensagens', 1, 'mensagem', 'mensagens'], ['acessos', 1, 'entrada', 'entradas']];
 async function vUso() {
-  const F = S._uso || (S._uso = { per: '30' }), hoje = hojeISO();
-  const desde = F.per === '7' ? addDiaISO(hoje, -6) : F.per === '30' ? addDiaISO(hoje, -29) : F.per === 'mes' ? hoje.slice(0, 8) + '01' : '2026-01-01';
-  const [lista, esp] = await Promise.all([q(sb.rpc('ranking_uso_posicao', { p_desde: desde })), Promise.resolve(sb.rpc('ranking_espantalho')).then((r) => (r && r.data) || [], () => []), D.unidades()]);
+  const [lista, esp] = await Promise.all([q(sb.rpc('ranking_uso_posicao', { p_desde: '2026-01-01' })), Promise.resolve(sb.rpc('ranking_espantalho')).then((r) => (r && r.data) || [], () => []), D.unidades()]);
   if (S.me._sim) lista.forEach((r) => (r.eu = r.nome === S.me.nome));
   const ajudou = new Set(esp.map((r) => r.nome));
   const adm = S.me.is_admin && !S.me.soLeitura, max = Math.max(1, ...lista.map((r) => r.pontos || 0));
-  const detalhe = (d) => USO_PTS.filter(([k]) => d && d[k]).sort((a, b) => d[b[0]] * b[1] - d[a[0]] * a[1]).map(([k, , um, varios]) => `${d[k]} ${d[k] === 1 ? um : varios}`).join(' · ') || 'nenhuma ação no período';
+  const detalhe = (d) => USO_PTS.filter(([k]) => d && d[k]).sort((a, b) => d[b[0]] * b[1] - d[a[0]] * a[1]).map(([k, , um, varios]) => `${d[k]} ${d[k] === 1 ? um : varios}`).join(' · ') || 'nenhuma ação ainda';
   const eu = lista.find((r) => r.eu);
   // pódio dos 3 primeiros lugares (empate divide o degrau; com empate demais, fica só a lista)
   const topo3 = lista.filter((r) => r.posicao && r.posicao <= 3), usaPodio = topo3.length > 1 && topo3.length <= 4;
@@ -742,12 +741,10 @@ ${g.map((r) => `<b class="uso-nm">${esc(r.nome)}${ajudou.has(r.nome) ? ' 🌾' :
   const linhas = lista.filter((r) => adm || !usaPodio || !topo3.includes(r)).map((r) => `<div class="ac-rk uso-rk ${adm ? '' : 'uso-pos'} ${r.posicao ? '' : 'zero'} ${r.eu ? 'ac-eu' : ''}"><div class="ac-pos ${r.posicao && r.posicao <= 3 ? 'p' + r.posicao : ''}">${r.posicao ? r.posicao + 'º' : '—'}</div>
 <div class="ac-quem"><b>${esc(r.nome)}${ajudou.has(r.nome) ? ' <span title="Já teve sugestão aprovada no Espantalho">🌾</span>' : ''}${r.eu ? ' <span class="chip ok">você</span>' : ''}</b><small>${[r.unidade ? esc(curtoUnid(r.unidade)) : '', adm ? detalhe(r.detalhe) : ''].filter(Boolean).join(' · ')}</small>${adm ? `<div class="ac-barra"><i style="width:${Math.round((r.pontos / max) * 100)}%"></i></div>` : ''}</div>
 ${adm ? `<div class="ac-num"><b>${nq(r.pontos)}</b><small>ponto${r.pontos === 1 ? '' : 's'}</small></div>` : ''}</div>`).join('');
-  const PER = [['7', '7 dias'], ['30', '30 dias'], ['mes', 'Este mês'], ['tudo', 'Desde o começo']];
-  shell('uso', `${topo('Ranking de uso', 'Quem mais usa o sistema. Entrar já vale ponto, mas fazer coisas vale mais.', '', false)}
-${eu ? `<div class="aviso ${eu.posicao && eu.posicao <= 3 ? '' : 'amarelo'}" style="margin-bottom:14px">${ic('target')}<div>${eu.posicao ? `Você está em <b>${eu.posicao}º lugar</b>.${eu.posicao <= 3 ? ' Parabéns!' : ' Use mais o sistema para subir!'}` : 'Você ainda não entrou no ranking deste período. Consulte um preço ou conclua uma tarefa para aparecer!'}</div></div>` : ''}
+  shell('uso', `${topo('Ranking de uso', 'Quem mais usa o sistema. Os pontos vão somando desde o começo: entrar já vale, mas fazer coisas vale mais.', '', false)}
+${eu ? `<div class="aviso ${eu.posicao && eu.posicao <= 3 ? '' : 'amarelo'}" style="margin-bottom:14px">${ic('target')}<div>${eu.posicao ? `Você está em <b>${eu.posicao}º lugar</b>.${eu.posicao <= 3 ? ' Parabéns!' : ' Use mais o sistema para subir!'}` : 'Você ainda não entrou no ranking. Consulte um preço ou conclua uma tarefa para aparecer!'}</div></div>` : ''}
 ${adm ? `<div class="aviso" style="margin-bottom:14px">${ic('eye')}<div>Os pontos e o detalhe só aparecem para os administradores. A equipe vê só a posição e o nome.</div></div>` : ''}
-<div class="card pad" style="margin-bottom:16px"><div style="display:flex;flex-wrap:wrap;gap:8px">${PER.map(([k, l]) => `<button class="chip-btn ${F.per === k ? 'on' : ''}" data-uso="${k}">${esc(l)}</button>`).join('')}</div>
-<details class="uso-como"><summary>Como ganhar pontos</summary><ul><li><b>20</b> ideia aprovada no Espantalho</li><li><b>10</b> tarefa concluída</li><li><b>5</b> sugestão enviada (até 2 por dia)</li><li><b>3</b> pendência resolvida ou lançamento feito</li><li><b>3</b> aviso lido</li><li><b>1</b> consulta de preço (até 15 por dia)</li><li><b>1</b> cada tela diferente que usar (até 8 por dia)</li><li><b>1</b> mensagem enviada (até 5 por dia)</li><li><b>1</b> entrada no sistema (até 5 por dia)</li></ul>
+<div class="card pad" style="margin-bottom:16px"><details class="uso-como" style="margin-top:0"><summary>Como ganhar pontos</summary><ul><li><b>20</b> ideia aprovada no Espantalho</li><li><b>10</b> tarefa concluída</li><li><b>5</b> sugestão enviada (até 2 por dia)</li><li><b>3</b> pendência resolvida ou lançamento feito</li><li><b>3</b> aviso lido</li><li><b>1</b> consulta de preço (até 15 por dia)</li><li><b>1</b> cada tela diferente que usar (até 8 por dia)</li><li><b>1</b> mensagem enviada (até 5 por dia)</li><li><b>1</b> entrada no sistema (até 5 por dia)</li></ul>
 <small>Entradas com menos de 30 minutos de diferença contam uma só. As consultas de preço e as telas usadas contam a partir de 24/12/2026.</small></details></div>
 ${podio}<div class="card pad">${linhas ||'<div class="vazio" style="padding:30px 0;text-align:center;color:var(--suave)">Ninguém para mostrar.</div>'}</div>
 <div class="card pad" style="margin-top:16px"><div class="esp-rk-cab"><img src="espantalho.png" alt="" class="esp-mini" width="286" height="400"><div><h2 style="font-size:23px">🌾 Quem mais ajudou o Espantalho</h2><small style="color:var(--suave)">Conta as sugestões aprovadas ou já feitas no sistema, desde o começo. Mande a sua em <a href="#/sugestoes">${NOME_SUG}</a>!</small></div></div>
@@ -755,7 +752,6 @@ ${esp.map((r, i) => { const n = r.aprovadas + r.feitas; const p = esp.findIndex(
     return `<div class="ac-rk esp-rk ${r.eu ? 'ac-eu' : ''}"><div class="ac-pos ${p <= 3 ? 'p' + p : ''}">${p}º</div><div class="ac-quem"><b>${esc(r.nome)}${r.eu ? ' <span class="chip ok">você</span>' : ''}</b><small>${r.unidade ? esc(curtoUnid(r.unidade)) : ''}</small></div>
 <div class="ac-num"><b>${n}</b><small>ideia${n === 1 ? '' : 's'}</small></div><div class="ac-num"><b>${r.feitas}</b><small>já feita${r.feitas === 1 ? '' : 's'}</small></div></div>`; }).join('')
   || '<div class="vazio" style="padding:18px 0;color:var(--suave)">Ninguém ainda. A primeira ideia aprovada coloca você aqui! 🌱</div>'}</div>`);
-  $app.querySelectorAll('[data-uso]').forEach((b) => (b.onclick = () => { F.per = b.dataset.uso; render(); }));
 }
 /* ---------------- Consulta de preços ----------------
    Para todo mundo (vendedores e colaboradores): preço e se tem o produto em cada loja (Tem / Pouco / Em falta),
