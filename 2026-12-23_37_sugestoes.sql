@@ -3,7 +3,7 @@ create table if not exists public.sugestoes (
   id bigint generated always as identity primary key,
   autor uuid not null references public.pessoas(id) on delete cascade default public.minha_pessoa(),
   criado_em timestamptz not null default now(),
-  tipo text not null default 'melhoria' check (tipo in ('melhoria','problema','ideia')),
+  tipo text not null default 'melhoria' check (tipo in ('melhoria','problema','duvida','ideia')),
   titulo text not null check (length(trim(titulo)) between 3 and 120),
   texto text not null check (length(trim(texto)) between 3 and 5000),
   status text not null default 'nova' check (status in ('nova','analise','aprovada','recusada','feita')),

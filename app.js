@@ -437,7 +437,7 @@ ${trocada ? '<br><b>Atenção: pelo nome, o arquivo parece ser da outra loja. Co
 /* ---------------- Sugestões e melhorias ----------------
    Qualquer pessoa manda e acompanha as suas. Só o administrador vê todas, muda a situação e responde. */
 const NOME_SUG = 'Pergunte ao Espantalho';
-const SG_TIPO = { melhoria: ['Melhoria no sistema', '🛠️'], problema: ['Algo não está funcionando', '⚠️'], ideia: ['Ideia para a loja', '💡'] };
+const SG_TIPO = { melhoria: ['Melhoria no sistema', '🛠️'], problema: ['Algo não está funcionando', '⚠️'], duvida: ['Dúvida sobre o sistema', '❓'], ideia: ['Ideia para a loja', '💡'] };
 const SG_ST = { nova: ['Nova', 'sol'], analise: ['Em análise', 'cinza'], aprovada: ['Aprovada', 'ok'], recusada: ['Não aprovada', 'al'], feita: ['Feita ✓', 'ok'] };
 async function vSugestoes() {
   const adm = S.me.is_admin && !S.me.soLeitura, verTudo = S.me.is_admin; const F = S._sg || (S._sg = { st: 'abertas' });
