@@ -718,29 +718,31 @@ ${form}<div class="card tf-semana"><div class="tab-wrap"><table><thead><tr><th>P
   }
 }
 
-/* ---------------- Ranking de acessos (toda a equipe vê) ----------------
-   Só posição, dias em que entrou, entradas e último dia. O detalhe (horários, o que fez) fica no Histórico, só para a administração. */
+/* ---------------- Ranking de uso (toda a equipe vê) ----------------
+   Pontos pelo que a pessoa FAZ no sistema; só entrar não vale. A conta e os limites por dia ficam no banco (ranking_uso). */
+const USO_PTS = [['tarefas', 10, 'tarefa feita', 'tarefas feitas'], ['aprovadas', 20, 'ideia aprovada', 'ideias aprovadas'], ['sugestoes', 5, 'sugestão', 'sugestões'], ['pendencias', 3, 'pendência ou lançamento', 'pendências e lançamentos'],
+  ['avisos', 3, 'aviso lido', 'avisos lidos'], ['precos', 1, 'consulta de preço', 'consultas de preço'], ['telas', 1, 'tela usada', 'telas usadas'], ['mensagens', 1, 'mensagem', 'mensagens']];
 async function vUso() {
-  const F = S._uso || (S._uso = { per: '30' });
-  const hoje = new Date(); const meia = (d) => { const x = new Date(hoje); x.setHours(0, 0, 0, 0); x.setDate(x.getDate() - d); return x; };
-  const desde = F.per === '7' ? meia(6) : F.per === '30' ? meia(29) : F.per === 'mes' ? new Date(hojeISO().slice(0, 8) + '01T00:00:00') : new Date('2026-01-01T00:00:00');
-  const totDias = F.per === '7' ? 7 : F.per === '30' ? 30 : F.per === 'mes' ? Number(hojeISO().slice(8, 10)) : 0;
-  const [lista, esp] = await Promise.all([q(sb.rpc('ranking_acessos', { p_desde: desde.toISOString() })), Promise.resolve(sb.rpc('ranking_espantalho')).then((r) => (r && r.data) || [], () => []), D.unidades()]);
+  const F = S._uso || (S._uso = { per: '30' }), hoje = hojeISO();
+  const desde = F.per === '7' ? addDiaISO(hoje, -6) : F.per === '30' ? addDiaISO(hoje, -29) : F.per === 'mes' ? hoje.slice(0, 8) + '01' : '2026-01-01';
+  const [lista, esp] = await Promise.all([q(sb.rpc('ranking_uso', { p_desde: desde })), Promise.resolve(sb.rpc('ranking_espantalho')).then((r) => (r && r.data) || [], () => []), D.unidades()]);
+  if (S.me._sim) lista.forEach((r) => (r.eu = r.nome === S.me.nome));
   const ajudou = new Set(esp.map((r) => r.nome));
-  lista.sort((a, b) => b.dias - a.dias || b.entradas - a.entradas || a.nome.localeCompare(b.nome));
-  const maxN = Math.max(1, ...lista.map((r) => r.entradas));
-  const dia = (em) => { if (!em) return 'não entrou no período'; const d = new Date(em); const k = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-    return 'Último acesso: ' + (k === hojeISO() ? 'hoje' : k === addDiaISO(hojeISO(), -1) ? 'ontem' : d.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' })); };
-  let pos = 0, antes = null; const eu = lista.find((r) => r.eu);
-  const linhas = lista.map((r, i) => { const ch = r.dias + '|' + r.entradas; if (ch !== antes) { pos = i + 1; antes = ch; } r._pos = r.entradas ? pos : null;
-    return `<div class="ac-rk ${r.entradas ? '' : 'zero'} ${r.eu ? 'ac-eu' : ''}"><div class="ac-pos ${r.entradas && pos <= 3 ? 'p' + pos : ''}">${r.entradas ? pos + 'º' : '—'}</div>
-<div class="ac-quem"><b>${esc(r.nome)}${ajudou.has(r.nome) ? ' <span title="Já teve sugestão aprovada no Espantalho">🌾</span>' : ''}${r.eu ? ' <span class="chip ok">você</span>' : ''}</b><small>${r.unidade ? esc(curtoUnid(r.unidade)) + ' · ' : ''}${dia(r.ultimo)}</small><div class="ac-barra"><i style="width:${Math.round((r.entradas / maxN) * 100)}%"></i></div></div>
-<div class="ac-num"><b>${r.dias}</b><small>dia${r.dias === 1 ? '' : 's'}${totDias ? ` de ${totDias}` : ''}</small></div><div class="ac-num"><b>${r.entradas}</b><small>entrada${r.entradas === 1 ? '' : 's'}</small></div></div>`; }).join('');
+  lista.sort((a, b) => b.pontos - a.pontos || a.nome.localeCompare(b.nome));
+  const max = Math.max(1, ...lista.map((r) => r.pontos));
+  lista.forEach((r) => (r._pos = r.pontos ? lista.findIndex((x) => x.pontos === r.pontos) + 1 : null));
+  const detalhe = (r) => USO_PTS.filter(([k]) => r[k]).sort((a, b) => r[b[0]] * b[1] - r[a[0]] * a[1]).map(([k, , um, varios]) => `${r[k]} ${r[k] === 1 ? um : varios}`).join(' · ') || 'nenhuma ação no período';
+  const eu = lista.find((r) => r.eu), acima = eu && eu._pos > 1 ? lista.filter((r) => r.pontos > eu.pontos).pop() : null;
+  const linhas = lista.map((r) => `<div class="ac-rk uso-rk ${r.pontos ? '' : 'zero'} ${r.eu ? 'ac-eu' : ''}"><div class="ac-pos ${r._pos && r._pos <= 3 ? 'p' + r._pos : ''}">${r._pos ? r._pos + 'º' : '—'}</div>
+<div class="ac-quem"><b>${esc(r.nome)}${ajudou.has(r.nome) ? ' <span title="Já teve sugestão aprovada no Espantalho">🌾</span>' : ''}${r.eu ? ' <span class="chip ok">você</span>' : ''}</b><small>${r.unidade ? esc(curtoUnid(r.unidade)) + ' · ' : ''}${detalhe(r)}</small><div class="ac-barra"><i style="width:${Math.round((r.pontos / max) * 100)}%"></i></div></div>
+<div class="ac-num"><b>${nq(r.pontos)}</b><small>ponto${r.pontos === 1 ? '' : 's'}</small></div></div>`).join('');
   const PER = [['7', '7 dias'], ['30', '30 dias'], ['mes', 'Este mês'], ['tudo', 'Desde o começo']];
-  shell('uso', `${topo('Ranking de acessos', 'Quem mais usa o sistema. Conta os dias em que a pessoa entrou e, no empate, quantas vezes entrou.', '', false)}
-${eu ? `<div class="aviso ${eu._pos && eu._pos <= 3 ? '' : 'amarelo'}" style="margin-bottom:14px">${ic('target')}<div>${eu._pos ? `Você está em <b>${eu._pos}º lugar</b>, com ${eu.dias} dia${eu.dias === 1 ? '' : 's'} de acesso${totDias ? ` em ${totDias}` : ''}.${eu._pos > 3 ? ' Entre todo dia para subir no ranking!' : ' Parabéns!'}` : 'Você ainda não entrou neste período.'}</div></div>` : ''}
+  const falta = acima ? acima.pontos - eu.pontos + 1 : 0;
+  shell('uso', `${topo('Ranking de uso', 'Quem mais faz coisas no sistema. Vale o que você faz, não quantas vezes entra.', '', false)}
+${eu ? `<div class="aviso ${eu._pos && eu._pos <= 3 ? '' : 'amarelo'}" style="margin-bottom:14px">${ic('target')}<div>${eu._pos ? `Você está em <b>${eu._pos}º lugar</b>, com ${nq(eu.pontos)} ponto${eu.pontos === 1 ? '' : 's'}.${acima ? ` Falta${falta === 1 ? '' : 'm'} ${falta} para passar ${esc(acima.nome)}.` : ' Parabéns!'}` : 'Você ainda não tem pontos neste período. Consulte um preço ou conclua uma tarefa para entrar no ranking!'}</div></div>` : ''}
 <div class="card pad" style="margin-bottom:16px"><div style="display:flex;flex-wrap:wrap;gap:8px">${PER.map(([k, l]) => `<button class="chip-btn ${F.per === k ? 'on' : ''}" data-uso="${k}">${esc(l)}</button>`).join('')}</div>
-<small style="color:var(--suave);display:block;margin-top:10px">Cada vez que a pessoa abre o sistema conta como uma entrada (várias vezes em menos de 30 minutos contam uma só).</small></div>
+<details class="uso-como"><summary>Como ganhar pontos</summary><ul><li><b>20</b> ideia aprovada no Espantalho</li><li><b>10</b> tarefa concluída</li><li><b>5</b> sugestão enviada (até 2 por dia)</li><li><b>3</b> pendência resolvida ou lançamento feito</li><li><b>3</b> aviso lido</li><li><b>1</b> consulta de preço (até 15 por dia)</li><li><b>1</b> cada tela diferente que usar (até 8 por dia)</li><li><b>1</b> mensagem enviada (até 5 por dia)</li></ul>
+<small>Só entrar no sistema não vale ponto. As consultas de preço e as telas usadas contam a partir de 24/12/2026.</small></details></div>
 <div class="card pad">${linhas || '<div class="vazio" style="padding:30px 0;text-align:center;color:var(--suave)">Ninguém para mostrar.</div>'}</div>
 <div class="card pad" style="margin-top:16px"><div class="esp-rk-cab"><img src="espantalho.png" alt="" class="esp-mini" width="286" height="400"><div><h2 style="font-size:23px">🌾 Quem mais ajudou o Espantalho</h2><small style="color:var(--suave)">Conta as sugestões aprovadas ou já feitas no sistema, desde o começo. Mande a sua em <a href="#/sugestoes">${NOME_SUG}</a>!</small></div></div>
 ${esp.map((r, i) => { const n = r.aprovadas + r.feitas; const p = esp.findIndex((x) => x.aprovadas + x.feitas === n) + 1;
@@ -916,7 +918,7 @@ function menu() {
   if (!me.is_admin && !me.is_financeiro && me.ativo) it.push(['inicio', 'home', 'Início', 'Início']); // equipe: o que tem para fazer hoje
   if (!me.is_admin && (me.is_vendedor || Number(me.pct_geral) > 0)) it.push(['meu', 'coin', 'Meu painel', 'Meu painel']);
   if (!me.is_admin && me.is_vendedor) it.push(['minhasvendas', 'trend', 'Minhas vendas', 'Vendas']);
-  if (me.ativo) it.push(['precos', 'tag', 'Consulta de preços', 'Preços'], ['tarefas', 'check', 'Tarefas do dia', 'Tarefas'], ['uso', 'target', 'Ranking de acessos', 'Ranking'], ['sugestoes', 'bulb', NOME_SUG, 'Espantalho'], ['chat', 'chat', 'Mensagens', 'Mensagens']); // todo mundo
+  if (me.ativo) it.push(['precos', 'tag', 'Consulta de preços', 'Preços'], ['tarefas', 'check', 'Tarefas do dia', 'Tarefas'], ['uso', 'target', 'Ranking de uso', 'Ranking'], ['sugestoes', 'bulb', NOME_SUG, 'Espantalho'], ['chat', 'chat', 'Mensagens', 'Mensagens']); // todo mundo
   return me.soLeitura ? it.filter((x) => x[0] !== 'importar') : it; // somente leitura não importa
 }
 /* Áreas do sistema: cada tela pertence a uma. Área nova = uma linha em GRUPOS + as telas em GRUPO_DA. */
@@ -3468,6 +3470,17 @@ ${muito ? `<br><b>Atenção: muitos títulos sumiram (${sim.recebidos} de ${sim.
   document.getElementById('rci-arq').onchange = () => { const f = document.getElementById('rci-arq').files[0], l = f && lojaPeloNome(f.name); if (l) document.getElementById('rci-u').value = l; go(); };
 }
 const ROTAS = { historico: vHistorico, receber: vReceber, contas: vContasPagar, estoque: () => vEstoque(false), precos: vPrecos, uso: vUso, tarefas: vTarefas, sugestoes: vSugestoes, projecao: () => vEstoque(true), painel: vPainel, lancar: vLancar, fechamento: vFechamento, metas: vMetas, avisos: vAvisos, vendas: () => { location.hash = '#/faturamento'; }, faturamento: () => { S._vt = 'faturado'; return vVendas(); }, liquidado: () => { S._vt = 'liquidado'; return vVendas(); }, formas: () => vFormas(), semfin: vSemFin, chat: vChat, inicio: vInicio, importar: vImportar, tabela: vTabela, geral: vGeral, pagar: vPagar, pessoas: vPessoas, backup: vBackup, minhasvendas: vMinhasVendas, meu: () => vMeu(S.me._sim ? S.me : undefined), ver: vVer };
+/* Uso para o ranking: uma vez por tela por dia, e cada busca de preço diferente. Só a quantidade; o texto pesquisado não sai daqui.
+   Administrador e "ver como" não contam. Nunca atrapalha a tela se falhar. */
+const USO = { feito: new Set(), tm: 0 };
+function contaUso(r) {
+  const me = S.me; clearTimeout(USO.tm);
+  if (!me || !me.ativo || me._sim || S.eu || (me.is_admin && !me.soLeitura) || r === 'uso' || r === 'inicio') return;
+  const manda = (tipo, chave, marca) => { const k = [me.id, hojeISO(), tipo, marca].join('|'); if (USO.feito.has(k)) return; USO.feito.add(k); sb.rpc('registrar_uso', { p_tipo: tipo, p_chave: chave }).then(() => {}, () => {}); };
+  manda('tela', r, r);
+  const b = r === 'precos' && S._pr ? semAcento(S._pr.busca).trim() : '';
+  if (b.length >= 3) USO.tm = setTimeout(() => manda('preco', '', b), 1500); // espera terminar de digitar
+}
 async function render() {
   if (S.recuperando) return vLogin('recuperar');
   if (!S.session) return vLogin();
@@ -3478,6 +3491,7 @@ async function render() {
   if (!ok.includes(r)) { r = rotaPadrao(); if (r !== 'sem-acesso' && location.hash !== '#/' + r) { history.replaceState(null, '', '#/' + r); } }
   if (r === 'sem-acesso') { $app.innerHTML = `<div class="login-form" style="min-height:100vh"><div class="box card pad" style="text-align:center"><img src="logo.png" alt=""><h1 style="font-size:26px">Acesso ainda não liberado</h1><p style="color:var(--suave)">Seu login existe, mas o administrador ainda não definiu o seu perfil. Fale com ele.</p><button class="btn sec" id="sair">Sair</button></div></div>`; document.getElementById('sair').onclick = () => sb.auth.signOut(); return; }
   try { await ROTAS[r](); } catch (e) { erro(e); $app.querySelector('.wrap') || ($app.innerHTML = `<div class="carregando">Não foi possível carregar. ${esc(e.message || e)}<br><br><button class="btn" onclick="location.reload()">Tentar de novo</button></div>`); }
+  contaUso(r);
 }
 async function carregarMe() {
   const { data, error } = await sb.from('pessoas').select('*').eq('auth_id', S.session.user.id).maybeSingle();
