@@ -440,23 +440,33 @@ const semAcento = (t) => String(t || '').normalize('NFD').replace(/[\u0300-\u036
 const PR_SIT = { tem: ['ok', 'Tem'], pouco: ['sol', 'Pouco'], falta: ['al', 'Em falta'] };
 const PR_POR_PAG = 40;
 async function vPrecos() {
-  const F = S._pr || (S._pr = { busca: '', grupo: '', soTem: false, parados: false, mais: 0 });
+  const chaveF = 'pr-filtros-' + S.me.id;
+  if (!S._pr || S._pr._de !== S.me.id) { let salvo = {}; try { salvo = JSON.parse(localStorage.getItem(chaveF) || '{}'); } catch (e) {}
+    S._pr = { busca: '', grupo: '', fab: '', loja: '', ordem: '', parados: false, mais: 0, ...salvo, _de: S.me.id }; }
+  const F = S._pr;
   const souAdm = S.me.is_admin && !S.me.soLeitura;
+  if (!souAdm && /^m/.test(F.ordem)) F.ordem = '';
   if (!S._prd || Date.now() - S._prd.em > 600000) {
     const [lista, imp, custos] = await Promise.all([lerTudo(() => sb.rpc('consulta_produtos').order('codigo')), q(sb.from('precos_importacoes').select('em').order('em', { ascending: false }).limit(1)).catch(() => []),
       souAdm ? lerTudo(() => sb.from('produtos_custos').select('codigo,custo').order('codigo')).catch(() => []) : [], D.unidades()]);
     const CU = {}; custos.forEach((c) => (CU[c.codigo] = c.custo)); lista.forEach((p) => { if (CU[p.codigo] != null) p.custo = Number(CU[p.codigo]); });
-    lista.forEach((p) => (p._k = ' ' + semAcento([p.nome, p.codigo, p.fabricante].join(' ')).replace(/[^a-z0-9]+/g, ' ')));
+    lista.forEach((p) => (p._k = ' ' + semAcento([p.nome, p.codigo, p.fabricante, p.barras].join(' ')).replace(/[^a-z0-9]+/g, ' ')));
     lista.sort((a, b) => String(a.nome).localeCompare(String(b.nome), 'pt-BR'));
     S._prd = { em: Date.now(), lista, atualizado: imp[0] && imp[0].em };
   }
   const { lista, atualizado } = S._prd;
   const grupos = [...new Set(lista.map((p) => p.grupo).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'pt-BR'));
   const termos = semAcento(F.busca).replace(/[^a-z0-9]+/g, ' ').split(' ').filter(Boolean);
-  const casam = lista.filter((p) => (!F.grupo || p.grupo === F.grupo) && (!F.soTem || p.ita === 'tem' || p.ita === 'pouco' || p.pa === 'tem' || p.pa === 'pouco') && termos.every((t) => p._k.includes(' ' + t)));
+  const temEm = (p, u) => p[u] === 'tem' || p[u] === 'pouco';
+  const naLoja = (p) => !F.loja || (F.loja === 'alguma' ? S.unidades.some((u) => temEm(p, u.id)) : temEm(p, F.loja));
+  const doGrupo = lista.filter((p) => !F.grupo || p.grupo === F.grupo);
+  const fabs = [...new Set(doGrupo.map((p) => p.fabricante).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'pt-BR'));
+  if (F.fab && !fabs.includes(F.fab)) F.fab = '';
+  const casam = doGrupo.filter((p) => (!F.fab || p.fabricante === F.fab) && naLoja(p) && termos.every((t) => p._k.includes(' ' + t)));
   const achados = F.parados ? casam : casam.filter((p) => p.movimenta), nParados = casam.length - casam.filter((p) => p.movimenta).length;
   const margem = (p) => (p.custo != null && p.preco ? ((p.preco - p.custo) / p.preco) * 100 : null);
-  if (souAdm && F.ordem) { const m = (p) => margem(p) ?? (F.ordem === 'menor' ? Infinity : -Infinity); achados.sort((a, b) => (F.ordem === 'menor' ? m(a) - m(b) : m(b) - m(a))); }
+  const valor = { 'p-': (p) => p.preco ?? Infinity, 'p+': (p) => -(p.preco ?? -Infinity), 'm-': (p) => margem(p) ?? Infinity, 'm+': (p) => -(margem(p) ?? -Infinity) }[F.ordem];
+  if (valor) achados.sort((a, b) => valor(a) - valor(b));
   const mostra = achados.slice(0, PR_POR_PAG * (F.mais + 1));
   const lojas = S.unidades;
   const sit = (v) => { const x = PR_SIT[v]; return x ? `<span class="chip ${x[0]}">${x[1]}</span>` : '<span class="chip cinza">Não trabalha</span>'; };
@@ -469,21 +479,25 @@ ${souAdm ? `<button class="btn sec pr-edbtn" data-pr-ed="${esc(p.codigo)}" title
 <div id="pr-box"></div>
 ${!temPreco ? `<div class="aviso laranja" style="margin-bottom:14px">${ic('info')}<div>A lista de preços ainda não foi importada. Por enquanto aparece só se tem o produto em cada loja.</div></div>` : ''}
 <div class="card pad pr-filtros">
-<input class="inp pr-busca" id="pr-busca" type="search" placeholder="Ex.: ivermectina, ração 25kg, 01618…" value="${esc(F.busca)}" autocomplete="off" enterkeyhint="search">
+<input class="inp pr-busca" id="pr-busca" type="search" placeholder="Nome, código ou código de barras. Ex.: ivermectina, ração 25kg" value="${esc(F.busca)}" autocomplete="off" enterkeyhint="search">
+<div class="pr-lojasel">${[['', 'Todas'], ['alguma', 'Tem em alguma loja'], ...S.unidades.map((u) => [u.id, 'Tem em ' + curtoUnid(u.id)])].map(([k, l]) => `<button type="button" class="chip-btn ${F.loja === k ? 'on' : ''}" data-pr-loja="${k}">${esc(l)}</button>`).join('')}</div>
 <div class="pr-f2"><select class="inp" id="pr-grupo"><option value="">Todos os grupos</option>${grupos.map((g) => `<option ${F.grupo === g ? 'selected' : ''} value="${esc(g)}">${esc(tituloCase(g))}</option>`).join('')}</select>
-<label class="pr-sotem"><input type="checkbox" id="pr-sotem" ${F.soTem ? 'checked' : ''}> Só o que tem em alguma loja</label>
-${souAdm ? `<select class="inp pr-ordem" id="pr-ordem"><option value="">Ordem: nome</option><option value="menor" ${F.ordem === 'menor' ? 'selected' : ''}>Menor margem primeiro</option><option value="maior" ${F.ordem === 'maior' ? 'selected' : ''}>Maior margem primeiro</option></select>` : ''}
-<label class="pr-sotem"><input type="checkbox" id="pr-parados" ${F.parados ? 'checked' : ''}> Mostrar produtos parados${nParados && !F.parados ? ` (${nParados})` : ''}</label></div>
+<select class="inp" id="pr-fab"><option value="">Todos os fabricantes</option>${fabs.map((f) => `<option ${F.fab === f ? 'selected' : ''} value="${esc(f)}">${esc(tituloCase(f))}</option>`).join('')}</select>
+<select class="inp pr-ordem" id="pr-ordem"><option value="">Ordem: nome (A–Z)</option><option value="p-" ${F.ordem === 'p-' ? 'selected' : ''}>Menor preço primeiro</option><option value="p+" ${F.ordem === 'p+' ? 'selected' : ''}>Maior preço primeiro</option>${souAdm ? `<option value="m-" ${F.ordem === 'm-' ? 'selected' : ''}>Menor margem primeiro</option><option value="m+" ${F.ordem === 'm+' ? 'selected' : ''}>Maior margem primeiro</option>` : ''}</select></div>
+<div class="pr-f2"><label class="pr-sotem"><input type="checkbox" id="pr-parados" ${F.parados ? 'checked' : ''}> Mostrar produtos parados${nParados && !F.parados ? ` (${nParados})` : ''}</label>
+${F.grupo || F.fab || F.loja || F.ordem || F.parados || F.busca ? '<button type="button" class="btn sec pr-limpa" id="pr-limpa">Limpar filtros</button>' : ''}</div>
 <small style="color:var(--suave)">${nq(achados.length)} produto${achados.length === 1 ? '' : 's'}${atualizado ? ` · preços atualizados em ${new Date(atualizado).toLocaleDateString('pt-BR')}` : ''} · "Pouco" = pode acabar em poucos dias${!F.parados && nParados ? ` · ${nq(nParados)} parado${nParados === 1 ? '' : 's'} escondido${nParados === 1 ? '' : 's'} (sem estoque e sem venda no último ano)` : ''}</small>
 </div>
 <div class="card pad pr-lista">${mostra.map(linha).join('') || '<div class="vazio" style="padding:30px 0;text-align:center;color:var(--suave)">Nenhum produto encontrado. Tente outra palavra.</div>'}
 ${achados.length > mostra.length ? `<div style="text-align:center;margin-top:14px"><button class="btn sec" id="pr-mais">Mostrar mais (${nq(achados.length - mostra.length)} restantes)</button></div>` : ''}</div>`);
-  const ir = (m) => { Object.assign(F, m); render(); };
+  const ir = (m) => { Object.assign(F, m); try { const { grupo, fab, loja, ordem, parados } = F; localStorage.setItem(chaveF, JSON.stringify({ grupo, fab, loja, ordem, parados })); } catch (e) {} render(); };
+  $app.querySelectorAll('[data-pr-loja]').forEach((b) => (b.onclick = () => ir({ loja: b.dataset.prLoja, mais: 0 })));
+  document.getElementById('pr-fab').onchange = (e) => ir({ fab: e.target.value, mais: 0 });
+  const lp = document.getElementById('pr-limpa'); if (lp) lp.onclick = () => ir({ busca: '', grupo: '', fab: '', loja: '', ordem: '', parados: false, mais: 0 });
   const bu = document.getElementById('pr-busca'); let tm;
   bu.oninput = () => { clearTimeout(tm); tm = setTimeout(() => ir({ busca: bu.value, mais: 0 }), 250); };
   if (F.busca || window.innerWidth > 860) { bu.focus(); bu.setSelectionRange(bu.value.length, bu.value.length); }
-  document.getElementById('pr-grupo').onchange = (e) => ir({ grupo: e.target.value, mais: 0 });
-  document.getElementById('pr-sotem').onchange = (e) => ir({ soTem: e.target.checked, mais: 0 });
+  document.getElementById('pr-grupo').onchange = (e) => ir({ grupo: e.target.value, fab: '', mais: 0 });
   const mb = document.getElementById('pr-mais'); if (mb) mb.onclick = () => ir({ mais: F.mais + 1 });
   const ib = document.getElementById('pr-imp'); if (ib) ib.onclick = abrirImportPrecos;
   const po = document.getElementById('pr-ordem'); if (po) po.onchange = (e) => ir({ ordem: e.target.value, mais: 0 });
@@ -537,12 +551,13 @@ function precosDoArquivo(linhas) {
     un: [/^(un|und|unid|unidade)\.?$/],
     grupo: [/^nome[ _]grupo$/, /^grupo$/],
     fabricante: [/^nome[ _]fabricante$/, /^fabricante$/, /^marca$/],
-    custo: [/^cust(o)?[ _]?final$/, /^custo$/, /^cust(o)?[ _]?medio$/, /^custo[ _]?unit/] };
+    custo: [/^cust(o)?[ _]?final$/, /^custo$/, /^cust(o)?[ _]?medio$/, /^custo[ _]?unit/],
+    barras: [/^cod(igo)?[ _]?(de )?barras?$/, /^ean$/, /^gtin$/] };
   let ih = -1, C = {};
   for (let i = 0; i < Math.min(linhas.length, 40) && ih < 0; i++) {
     const r = linhas[i], c = {};
     Object.entries(QUAL).forEach(([campo, rxs]) => { for (const rx of rxs) { const k = Object.keys(r).find((k) => rx.test(txt(r[k])) && (campo === 'custo' || !/cust|compra|margem|ult/.test(txt(r[k])))); if (k) { c[campo] = k; break; } } });
-    if (c.codigo && c.nome && c.preco) { ih = i; C = c; }
+    if (c.codigo && c.nome && c.preco) { ih = i; C = c; C.outrosBarras = Object.keys(r).filter((k) => /^n[ _]?fabrica\d*$/.test(txt(r[k]))); }
   }
   if (ih < 0) throw new Error('Não achei as colunas de código, descrição e preço de venda neste arquivo. Confira se é o relatório de produtos do Órix.');
   const num = (v) => { if (v === '' || v == null) return null; if (typeof v === 'number') return Math.round(v * 100) / 100; const s = String(v).replace(/[^\d,.-]/g, ''); const n = Number(s.includes(',') ? s.replace(/\./g, '').replace(',', '.') : s); return isFinite(n) ? Math.round(n * 100) / 100 : null; };
@@ -552,7 +567,8 @@ function precosDoArquivo(linhas) {
     const codigo = String(r[C.codigo] == null ? '' : r[C.codigo]).trim(), nome = String(r[C.nome] || '').replace(/\s*-\s*\d{3,}$/, '').trim();
     if (!codigo || !nome || !/\d/.test(codigo)) continue;
     itens.push({ codigo, nome, un: C.un ? String(r[C.un] || '').trim() || null : null, grupo: C.grupo ? String(r[C.grupo] || '').trim() || null : null,
-      fabricante: C.fabricante ? String(r[C.fabricante] || '').trim() || null : null, preco: pos(r[C.preco]), preco_prazo: C.prazo ? pos(r[C.prazo]) : null, custo: C.custo ? pos(r[C.custo]) : null });
+      fabricante: C.fabricante ? String(r[C.fabricante] || '').trim() || null : null, preco: pos(r[C.preco]), preco_prazo: C.prazo ? pos(r[C.prazo]) : null, custo: C.custo ? pos(r[C.custo]) : null,
+      barras: [...new Set([C.barras, ...(C.outrosBarras || [])].filter(Boolean).map((k) => String(r[k] || '').replace(/\D/g, '')).filter((b) => b.length >= 8))].join(' ') || null });
   }
   if (!itens.length) throw new Error('O arquivo não tem produtos depois da linha de títulos.');
   return itens;
@@ -598,7 +614,7 @@ function abreLista(titulo, itens) {
   w.onclick = (ev) => { if (ev.target === w || ev.target.closest('[data-x]') || ev.target.closest('a')) fecha(); };
 }
 // somente leitura: trava tudo que grava; deixa navegar, filtrar, abrir detalhes, imprimir e baixar
-const LIVRE = '#sim-sair, .mes-pick button, [role=tab], [data-vt], [data-vc], [data-vg], [data-itn], [data-excel], [data-copia], [data-lido], [data-rk], [data-aba], [data-sem], [data-ir], [data-aniv-x], [data-per], [data-u], [data-juros], [data-cp], [data-zap], [data-cpix], [data-forma], [data-dia], [id^=hs-], [id^=es-], [data-es-u], [data-es-m], [data-es-b], [data-es-ver], [data-es-por], [data-es-s], [data-es-volta], [id^=pr-], #rc-vend, #rc-busca, #rc-mais, #rc-xls, #cp-cat, #cp-busca, #cp-mais, #cp-xls, #fp-excel, #imprimir, #v-ok, #v-limpa, #v-u, #v-c, #v-g, #sel-ano, #bk-ok';
+const LIVRE = '#sim-sair, .mes-pick button, [role=tab], [data-vt], [data-vc], [data-vg], [data-itn], [data-excel], [data-copia], [data-lido], [data-rk], [data-aba], [data-sem], [data-ir], [data-aniv-x], [data-per], [data-u], [data-juros], [data-cp], [data-zap], [data-cpix], [data-forma], [data-dia], [id^=hs-], [id^=es-], [data-es-u], [data-es-m], [data-es-b], [data-es-ver], [data-es-por], [data-es-s], [data-es-volta], [id^=pr-], [data-pr-loja], #rc-vend, #rc-busca, #rc-mais, #rc-xls, #cp-cat, #cp-busca, #cp-mais, #cp-xls, #fp-excel, #imprimir, #v-ok, #v-limpa, #v-u, #v-c, #v-g, #sel-ano, #bk-ok';
 function travaLeitura() {
   const trava = () => $app.querySelectorAll('main button, main input, main select, main textarea').forEach((el) => {
     if (el.matches(LIVRE) || el.closest('.mes-pick, .filtro-box')) return; el.disabled = true; el.title = 'Somente leitura'; });
