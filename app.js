@@ -860,7 +860,8 @@ function menu() {
   const me = S.me; const it = [];
   if (me.is_admin) it.push(['inicio', 'home', 'Início', 'Início'], ['painel', 'chart', 'Resumo de comissões', 'Resumo'], ['lancar', 'plus', 'Lançar comissões', 'Lançar'], ['fechamento', 'chart', 'Relatórios e fechamento', 'Fechamento'], ['metas', 'cal', 'Metas do ano', 'Metas'], ['tabela', 'coin', 'Tabela de comissão', 'Tabela'], ['geral', 'shop', 'Comissão geral', 'Geral'], ['pagar', 'coin', 'Comissões a pagar', 'A pagar'], ['importar', 'plus', 'Importação Órix', 'Importar'], ['faturamento', 'trend', 'Faturamento', 'Faturamento'], ['liquidado', 'check', 'Liquidado', 'Liquidado'], ['formas', 'coin', 'Formas de pagamento', 'Formas'], ['receber', 'cal', 'Contas a receber', 'Receber'], ['contas', 'coin', 'Contas a pagar', 'Pagar contas'], ['estoque', 'box', 'Estoque', 'Estoque'], ['projecao', 'trend', 'Projeção de compras', 'Projeção'], ['pessoas', 'users', 'Pessoas e permissões', 'Pessoas'], ['avisos', 'bell', 'Avisos', 'Avisos'], ['historico', 'clock', 'Histórico do sistema', 'Histórico'], ['backup', 'lock', 'Backup dos dados', 'Backup']);
   else if (me.is_financeiro) it.push(['inicio', 'home', 'Início', 'Início'], ['pagar', 'coin', 'Comissões a pagar', 'A pagar'], ['receber', 'cal', 'Contas a receber', 'Receber'], ['contas', 'coin', 'Contas a pagar', 'Pagar contas'], ['estoque', 'box', 'Estoque', 'Estoque'], ['projecao', 'trend', 'Projeção de compras', 'Projeção']);
-  if (!me.is_admin && (me.is_vendedor || Number(me.pct_geral) > 0)) it.push(['meu', 'home', 'Meu painel', 'Início']);
+  if (!me.is_admin && !me.is_financeiro && me.ativo) it.push(['inicio', 'home', 'Início', 'Início']); // equipe: o que tem para fazer hoje
+  if (!me.is_admin && (me.is_vendedor || Number(me.pct_geral) > 0)) it.push(['meu', 'coin', 'Meu painel', 'Meu painel']);
   if (me.ativo) it.push(['precos', 'tag', 'Consulta de preços', 'Preços'], ['tarefas', 'check', 'Tarefas do dia', 'Tarefas'], ['uso', 'target', 'Ranking de acessos', 'Ranking'], ['sugestoes', 'bulb', NOME_SUG, 'Espantalho'], ['chat', 'chat', 'Mensagens', 'Mensagens']); // todo mundo
   return me.soLeitura ? it.filter((x) => x[0] !== 'importar') : it; // somente leitura não importa
 }
@@ -1061,6 +1062,7 @@ function cartaoAt({ e, tit, val, sub, linhas, nota, href, nivel = 'sol', lbl = '
   return `<a class="at-r${nivel === 'al' ? ' urg' : ''}" href="${href}"><span class="at-e">${e}</span><div class="at-t"><b>${tit}</b>${sub ? `<small>${sub}</small>` : ''}${linhas ? `<small class="at-l">${linhas}</small>` : ''}${nota ? `<small class="at-n">${nota}</small>` : ''}</div><div class="at-v">${val || ''}</div><span class="at-ir">${lbl} →</span></a>`;
 }
 async function vInicio() {
+  if (!S.me.is_admin && !S.me.is_financeiro) return vInicioEquipe();
   await D.unidades();
   const me = S.me, hoje = hojeISO(), sim = !!me._sim, soFin = !me.is_admin && me.is_financeiro;
   const minhaLoja = me.soLeitura && me.unidade ? me.unidade : null;
@@ -1594,6 +1596,29 @@ ${eu ? `<div class="rk-voce">Você está em <b>${eu.pos}º lugar</b> de ${rk.len
 <div class="rk-lista">${linhas}</div><small style="display:block;margin-top:10px;color:var(--suave)">Valor vendido (faturado) no mês. Atualiza a cada importação de vendas.</small></div>`;
 }
 // Meu painel: atalhos do que é da pessoa hoje (tarefas, mensagens, preços)
+async function vInicioEquipe() {
+  const me = S.me, sim = !!me._sim, hoje = hojeISO();
+  const [fa, tf, ch, hist, ocultos] = await Promise.all([faixaAvisos(me, sim),
+    q(sb.from('tarefas').select('id,data').eq('responsavel', me.id).eq('excluida', false).eq('aprovacao', 'aprovada').eq('status', 'aberta').lte('data', hoje).gte('data', addDiaISO(hoje, -14))).catch(() => []),
+    sim ? 0 : q(sb.rpc('chat_nao_lidas')).catch(() => 0), me.is_vendedor ? D.meus(me.id).catch(() => []) : [], q(sb.from('meses').select('mes').eq('visivel', false)).catch(() => [])]);
+  const atr = tf.filter((x) => x.data < hoje).length, C = [];
+  if (tf.length) C.push(cartaoAt({ e: '📋', tit: 'Suas tarefas', val: `${tf.length} pendente${tf.length > 1 ? 's' : ''}`, sub: atr ? `${atr} de dias anteriores` : 'para hoje', href: '#/tarefas', nivel: atr ? 'al' : 'sol', lbl: 'Fazer' }));
+  if (Number(ch)) C.push(cartaoAt({ e: '💬', tit: 'Mensagens', val: `${ch} não lida${ch > 1 ? 's' : ''}`, href: '#/chat', nivel: 'sol', lbl: 'Abrir' }));
+  const hojeAniv = (S.aniv || []).filter((a) => a.hoje);
+  if (hojeAniv.length) C.push(cartaoAt({ e: '🎂', tit: 'Aniversário hoje', val: hojeAniv.map((a) => esc(a.nome.split(' ')[0])).join(', '), sub: 'Mande os parabéns!', href: '#/chat', nivel: 'sol', lbl: 'Mensagem' }));
+  const atencao = `<div class="card pad at-box"><div class="at-cab"><h2>⚠️ Precisa de atenção</h2><small>${new Date().toLocaleDateString('pt-BR', { weekday: 'long', day: '2-digit', month: 'long' }).replace(/^./, (c) => c.toUpperCase())}</small></div>
+${C.length ? `<div class="at-lista">${C.join('')}</div>` : '<div class="at-ok">✅ <b>Tudo em dia!</b> Nenhuma tarefa pendente.</div>'}</div>`;
+  // seu mês (só se os números já foram liberados)
+  let mesH = '';
+  const l = !ocultos.some((x) => x.mes === S.mes) && hist.find((x) => x.mes === S.mes);
+  if (l && l.vendido != null) { const p = me.sem_comissao ? null : pctN(Number(l.vendido) || 0, l.meta);
+    mesH = `<div class="card pad" style="margin-bottom:18px"><div class="at-cab"><h2 style="font-size:23px">Seu mês · ${mesLabel(S.mes)}</h2><a href="#/meu" class="at-mais">Ver meu painel →</a></div>
+<div style="display:flex;align-items:baseline;gap:12px;flex-wrap:wrap"><div class="vd-v">${brl(l.vendido)}</div>${p != null ? `<small style="color:var(--suave)">de ${brl(l.meta)} da meta</small>${chipPct(p)}` : '<small style="color:var(--suave)">vendido no mês</small>'}</div>${p != null ? barra(p) : ''}</div>`; }
+  const vend = me.is_vendedor && !me.sem_comissao;
+  const [md, rk] = vend ? await Promise.all([cardMetaDia(me, sim), cardRankingEquipe(me, sim)]) : ['', ''];
+  shell('inicio', `${topo('Olá, ' + esc(me.nome.split(' ')[0]), 'O que tem para você hoje')}${saudacaoEsp(me, { avisos: fa.n })}${fa.html}${atencao}${md}${mesH}${rk ? rk.replace('style="margin-top:16px"', 'style="margin-bottom:18px"') : ''}${cardProxAniversarios()}`);
+  ligaMes(); fa.ligar();
+}
 async function faixaHojeVoce(me) {
   const hoje = hojeISO();
   const [tf, ch] = await Promise.all([q(sb.from('tarefas').select('id,data').eq('responsavel', me.id).eq('excluida', false).eq('aprovacao', 'aprovada').eq('status', 'aberta').lte('data', hoje).gte('data', addDiaISO(hoje, -14))).catch(() => []), q(sb.rpc('chat_nao_lidas')).catch(() => 0)]);
@@ -1611,7 +1636,7 @@ async function vMeu(alvo) {
   const l = hist.find((x) => x.mes === S.mes); const fechado = m.status === 'fechado';
   const med = medias(hist, S.mes)[me.id];
   let html = (vendo && !S.me._sim ? `<div class="aviso amarelo nao-print">${ic('eye')}<div style="flex:1"><b>Você está vendo o painel de ${esc(me.nome)}</b>, exatamente como ${esc(me.nome.split(' ')[0])} vê. Somente leitura.</div><a class="btn sec" href="#/ver" style="min-height:38px">${ic('back', 16)} Outra pessoa</a></div>` : '')
-    + topo('Olá, ' + esc(me.nome), 'Seus números de ' + mesLabel(S.mes)) + saudacaoEsp(me, { avisos: fa.n }) + fa.html + (vendo ? '' : await faixaHojeVoce(me)) + (me.is_vendedor ? await faixaAtualizacao(me) : '');
+    + topo('Olá, ' + esc(me.nome), 'Seus números de ' + mesLabel(S.mes)) + saudacaoEsp(me, { avisos: fa.n }) + fa.html + (me.is_vendedor ? await faixaAtualizacao(me) : '');
   if (me.is_vendedor && me.sem_comissao) {
     html += l && l.vendido != null ? `<div class="hero"><small>Vendido no mês</small><div class="big">${brl(l.vendido)}</div><div style="color:#CFE3CF;font-size:14px;margin-top:6px">Suas vendas entram no total da loja ${curtoUnid(me.unidade)}.</div></div>`
       : `<div class="card vazio" style="margin-bottom:16px">Os números de ${mesLabel(S.mes)} ${mesOculto ? 'ainda estão em conferência e serão liberados em breve' : 'ainda não foram lançados'}.</div>`;
