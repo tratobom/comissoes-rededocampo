@@ -116,7 +116,8 @@ tfoot td{background:#F3F7EF;font-weight:700;color:var(--g900);border-bottom:0}
   .side{display:none}
   .shell{flex-direction:column}
   .mtop{display:flex;position:sticky;top:0;z-index:20;background:var(--g900);color:#fff;align-items:center;justify-content:space-between;padding:8px 12px;padding-top:max(8px,env(safe-area-inset-top))}
-  .mtop img{width:92px}
+  .mlogo{display:flex;align-items:center;background:#fff;border-radius:10px;padding:4px 10px}
+  .mlogo img{height:46px;width:auto;display:block}
   .mnav{display:flex;position:fixed;left:0;right:0;bottom:0;z-index:20;background:#fff;border-top:1px solid var(--linha);padding:2px 6px max(8px,env(safe-area-inset-bottom))}
   .mnav a{flex:1;display:flex;flex-direction:column;align-items:center;gap:3px;padding:8px 0 4px;text-decoration:none;font-size:12px;color:var(--suave);font-weight:500}
   .mnav a span.i{display:flex;align-items:center;justify-content:center;width:48px;height:30px;border-radius:999px}
