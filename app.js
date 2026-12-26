@@ -1209,11 +1209,12 @@ function menu() {
   if (!me.is_admin && (me.is_vendedor || Number(me.pct_geral) > 0)) it.push(['meu', 'coin', 'Meu painel', 'Meu painel']);
   if (!me.is_admin && me.is_vendedor) it.push(['minhasvendas', 'trend', 'Minhas vendas', 'Vendas']);
   if (me.ativo) it.push(['precos', 'tag', 'Consulta de preços', 'Preços'], ['pedidos', 'plus', 'Pedidos de compra', 'Pedir'], ['transf', 'shop', 'Transferência entre lojas', 'Transferir'], ['tarefas', 'check', 'Tarefas do dia', 'Tarefas'], ['uso', 'target', 'Ranking de uso', 'Ranking'], ['nome', 'tag', 'Nome do sistema', 'Votação'], ['sugestoes', 'bulb', NOME_SUG, 'Espantalho'], ['chat', 'chat', 'Mensagens', 'Mensagens']); // todo mundo
+  if (me.ativo && !me.is_admin) it.push(['recados', 'bell', 'Avisos', 'Avisos']);
   return me.soLeitura ? it.filter((x) => x[0] !== 'importar') : it; // somente leitura não importa
 }
 /* Áreas do sistema: cada tela pertence a uma. Área nova = uma linha em GRUPOS + as telas em GRUPO_DA. */
 const GRUPOS = [['ini', 'home', 'Início'], ['com', 'coin', 'Comissões'], ['ven', 'trend', 'Vendas'], ['fin', 'cal', 'Financeiro'], ['est', 'box', 'Estoque'], ['eqp', 'target', 'Equipe'], ['msg', 'chat', 'Mensagens'], ['adm', 'users', 'Administração']];
-const GRUPO_DA = { inicio: 'ini', painel: 'com', lancar: 'com', fechamento: 'com', metas: 'com', tabela: 'com', geral: 'com', pagar: 'com', meu: 'com', minhasvendas: 'ven', vendas: 'ven', importar: 'ven', faturamento: 'ven', liquidado: 'ven', formas: 'ven', receber: 'fin', contas: 'fin', estoque: 'est', projecao: 'est', pedidos: 'est', transf: 'est', precos: 'est', tarefas: 'eqp', uso: 'eqp', nome: 'eqp', sugestoes: 'eqp', chat: 'msg', pessoas: 'adm', avisos: 'adm', historico: 'adm', backup: 'adm' };
+const GRUPO_DA = { inicio: 'ini', painel: 'com', lancar: 'com', fechamento: 'com', metas: 'com', tabela: 'com', geral: 'com', pagar: 'com', meu: 'com', minhasvendas: 'ven', vendas: 'ven', importar: 'ven', faturamento: 'ven', liquidado: 'ven', formas: 'ven', receber: 'fin', contas: 'fin', estoque: 'est', projecao: 'est', pedidos: 'est', transf: 'est', precos: 'est', tarefas: 'eqp', uso: 'eqp', nome: 'eqp', sugestoes: 'eqp', recados: 'eqp', chat: 'msg', pessoas: 'adm', avisos: 'adm', historico: 'adm', backup: 'adm' };
 const gruposMenu = (it) => GRUPOS.map(([id, i, l]) => ({ id, i, l, itens: it.filter((x) => (GRUPO_DA[x[0]] || 'com') === id) })).filter((g) => g.itens.length);
 function gruposAbertos() { try { return new Set(JSON.parse(localStorage.getItem('menu-aberto') || '[]')); } catch (e) { return new Set(); } }
 function salvaAbertos(s) { try { localStorage.setItem('menu-aberto', JSON.stringify([...s])); } catch (e) {} }
@@ -1985,7 +1986,7 @@ ${l.batida ? `<small>Vendido hoje</small><div class="vd-v">${brl(hj)}</div>` : `
   const quando = R && (R.dia === hojeISO() ? 'de hoje' : R.dia === addDiaISO(hojeISO(), -1) ? 'de ontem' : `de ${new Date(R.dia + 'T12:00:00').toLocaleDateString('pt-BR', { weekday: 'long' })}, ${pcDia(R.dia)}`);
   const empate = R && R.lojas.length > 1 && Number(R.lojas[0].valor) === Number(R.lojas[1].valor);
   return `<div class="card pad" style="margin-bottom:18px"><div class="at-cab"><h2>🎯 Meta do dia das lojas</h2><small>${at ? `vendas até ${at}` : ''}</small></div><div class="vd-grid">${r.lojas.map(loja).join('')}</div>
-<small class="ld-pe">É quanto cada loja precisa vender por dia para bater a meta do mês${r.dias ? `, contando ${r.dias} dia${r.dias > 1 ? 's' : ''} de trabalho` : ''}.</small>
+<small class="ld-pe">É quanto cada loja precisa vender por dia para bater a meta do mês${r.dias ? `, contando ${r.dias} dia${r.dias > 1 ? 's' : ''} de trabalho (o sábado pesa menos, porque a loja fecha mais cedo)` : ''}.</small>
 ${R ? `<div class="ld-res"><h3>Resultado ${quando}</h3><div class="ld-g"><div><span class="ld-e" aria-hidden="true">🏆</span><div><small>${empate ? 'Empate' : 'Loja que mais vendeu'}</small><b>${empate ? 'As duas lojas' : esc(curtoUnid(R.lojas[0].unidade))}</b><small>${R.lojas.map((l) => `${esc(curtoUnid(l.unidade))} ${brl(l.valor)}${l.pc != null ? ` (${l.pc}% da meta do dia)` : ''}`).join('<br>')}</small></div></div>
 ${R.top && R.top.length ? `<div><span class="ld-e" aria-hidden="true">⭐</span><div class="ld-top"><small>${R.top.length > 1 ? `Top ${R.top.length} do dia` : 'Destaque do dia'}</small>${R.top.map((x, i) => `<div><span aria-label="${i + 1}º lugar">${['🥇', '🥈', '🥉'][i]}</span><b>${esc(x.nome)}</b><small>${esc(curtoUnid(x.unidade))}</small></div>`).join('')}</div></div>` : ''}</div></div>` : ''}</div>`;
 }function cardSeuMes(me, hist, ocultos) {
@@ -2131,7 +2132,7 @@ async function cardMetaDia(me, vendo) {
   return `<div class="card pad md-card ${bateu ? 'md-ok' : ''}"><div class="md-top"><span class="md-ico">${bateu ? '🎉' : '🎯'}</span><div><b class="md-tit">${domingo ? 'Sua meta para os próximos dias' : 'Sua meta de hoje'}</b><small>${domingo ? 'Hoje é domingo. A partir de amanhã, venda por dia' : `Para bater a meta do mês, venda hoje`}:</small></div><div class="md-val">${brl(md)}</div></div>
 ${domingo ? '' : `<div class="md-linha"><span>Vendido hoje: <b>${brl(hj)}</b></span><b class="md-pc">${pc}%</b></div><div class="barra md-barra"><i style="width:${Math.min(100, pc)}%"></i></div>
 <div class="md-msg">${bateu ? `<b>Meta do dia batida!</b> Cada venda a mais deixa os próximos dias mais leves.` : `Faltam <b>${brl(falta)}</b> para bater a meta de hoje.${pc >= 70 ? ' Falta pouco!' : ''}`}</div>`}
-<small class="md-pe">Faltam ${brl(faltaMes)} para a meta do mês (${brl(meta)}), divididos por ${dias} dia${dias === 1 ? '' : 's'} de trabalho (seg a sáb, contando hoje). ${quando}</small></div>`;
+<small class="md-pe">Faltam ${brl(faltaMes)} para a meta do mês (${brl(meta)}), divididos por ${dias} dia${dias === 1 ? '' : 's'} de trabalho (seg a sáb, contando hoje; o sábado pesa menos, porque a loja fecha mais cedo). ${quando}</small></div>`;
 }
 
 /* ---------------- Espantalho: bom dia no painel ----------------
@@ -2201,7 +2202,7 @@ async function faixaAvisos(pessoa, soLeitura) {
   let avs = [], lidos = [];
   try { [avs, lidos] = await Promise.all([D.avisos(), D.lidos(pessoa.id)]); } catch (e) { console.warn('avisos', e); return { html: '', ligar() {} }; }
   const L = new Set(lidos.map((l) => l.aviso)); const limite = addMes(mesAtual(), -2);
-  const lista = avs.filter((a) => a.ativo && a.autor !== pessoa.id && ehPara(a, pessoa) && (fixado(a) || (!L.has(a.id) && a.criado_em.slice(0, 10) >= limite)))
+  const lista = avs.filter((a) => a.ativo && a.autor !== pessoa.id && ehPara(a, pessoa) && !L.has(a.id) && (fixado(a) || a.criado_em.slice(0, 10) >= limite))
     .sort((a, b) => (fixado(b) - fixado(a)) || (a.criado_em < b.criado_em ? 1 : -1));
   if (!lista.length) return { html: '', ligar() {} };
   const html = `<div class="avisos-faixa nao-print">${lista.map((a) => { const lido = L.has(a.id);
@@ -2211,12 +2212,20 @@ ${!lido && !soLeitura ? `<button class="btn sec" data-lido="${a.id}" style="min-
   return { html, n: lista.filter((a) => !L.has(a.id)).length, ligar() {
     $app.querySelectorAll('[data-lido]').forEach((b) => (b.onclick = async () => { b.disabled = true;
       try { await q(sb.from('avisos_lidos').upsert({ aviso: Number(b.dataset.lido), pessoa: pessoa.id }, { onConflict: 'aviso,pessoa', ignoreDuplicates: true }));
-        const c = b.closest('.aviso-card'); if (c.classList.contains('fix')) { c.classList.add('lido'); b.remove(); } else c.remove(); toast('Marcado como lido.'); }
+        b.closest('.aviso-card').remove(); toast('Pronto! Ele fica guardado em Avisos.', 3500); }
       catch (e) { erro(e); b.disabled = false; } }));
   } };
 }
 
-async function vAvisos() {
+/* Avisos para a equipe: todos os recados que a pessoa recebeu, lidos ou não (o Início mostra só os que faltam ler). */
+async function vRecados() {
+  const me = S.me, sim = !!me._sim; const [avs, lidos] = await Promise.all([D.avisos(), D.lidos(me.id)]); const L = new Set(lidos.map((l) => l.aviso));
+  const lista = avs.filter((a) => a.ativo && a.autor !== me.id && ehPara(a, me)).sort((a, b) => (L.has(a.id) - L.has(b.id)) || (a.criado_em < b.criado_em ? 1 : -1));
+  shell('recados', `${topo('Avisos', 'Os recados da loja para você.', '', false)}${lista.length ? `<div class="avisos-faixa">${lista.map((a) => { const lido = L.has(a.id);
+    return `<div class="aviso-card ${lido ? '' : 'fix'}"><span class="ai">${ic(lido ? 'check' : 'bell')}</span><div style="flex:1;min-width:0"><b>${esc(a.titulo)}</b>${lido ? '' : ' <span class="chip sol">Novo</span>'}<div class="msg">${msgHTML(a.mensagem)}</div><small>${new Date(a.criado_em).toLocaleDateString('pt-BR')}${lido ? ' · lido' : ''}</small></div>${!lido && !sim ? `<button class="btn sec" data-lido="${a.id}" style="min-height:38px">${ic('check', 16)} Entendi</button>` : ''}</div>`; }).join('')}</div>` : '<div class="card vazio">Nenhum aviso por enquanto.</div>'}`);
+  $app.querySelectorAll('[data-lido]').forEach((b) => (b.onclick = async () => { b.disabled = true;
+    try { await q(sb.from('avisos_lidos').upsert({ aviso: Number(b.dataset.lido), pessoa: me.id }, { onConflict: 'aviso,pessoa', ignoreDuplicates: true })); toast('Marcado como lido.'); render(); } catch (e) { erro(e); b.disabled = false; } }));
+}async function vAvisos() {
   await D.unidades();
   const [avs, ps, leit, lidosTodos] = await Promise.all([D.avisos(), D.pessoas(), q(sb.rpc('avisos_leitura')), q(sb.from('avisos_lidos').select('*'))]);
   const LT = {}; leit.forEach((x) => (LT[x.aviso] = x));
@@ -2245,7 +2254,7 @@ async function vAvisos() {
 <label class="campo">Título<input class="inp" name="titulo" maxlength="120" required placeholder="ex.: Pagamento das comissões de novembro"></label>
 <label class="campo">Mensagem<textarea class="inp" name="mensagem" maxlength="4000" required rows="4"></textarea></label>
 <fieldset style="border:0;padding:0;margin:0"><legend style="font-size:14px;font-weight:600;color:var(--madeira);margin-bottom:8px">Para quem</legend><div class="dest">${DESTINOS.map(([k, n], i) => `<label><input type="radio" name="dest" value="${k}" ${i === 0 ? 'checked' : ''}><span>${n} · ${qtd(k)}</span></label>`).join('')}</div></fieldset>
-<label class="campo">Fixar no topo do painel até (opcional)<input class="inp" type="date" name="fixado_ate" min="${hojeISO()}"><small style="font-weight:400;color:var(--suave)">Sem data, o aviso some do painel de cada pessoa quando ela clicar em "Entendi".</small></label>
+<label class="campo">Fixar no topo do painel até (opcional)<input class="inp" type="date" name="fixado_ate" min="${hojeISO()}"><small style="font-weight:400;color:var(--suave)">Com data, ele fica em destaque no topo. Quando a pessoa clicar em "Entendi", sai do Início dela e fica guardado em Avisos.</small></label>
 <label style="display:flex;gap:10px;align-items:flex-start"><input type="checkbox" class="check" name="email"><span><b>Enviar também por e-mail</b><br><small style="color:var(--suave)">Depois de publicar, abre o Gmail com os destinatários em cópia oculta.</small></span></label>
 <div class="acoes" style="justify-content:flex-end"><button class="btn" type="submit">${ic('bell', 18)} Publicar aviso</button></div></form>
 <div class="card"><div class="pad"><h2 style="font-size:24px">Avisos enviados</h2><small style="color:var(--suave)">Clique em "Lido por" para ver quem já leu.</small></div>
@@ -3804,7 +3813,7 @@ ${muito ? `<br><b>Atenção: muitos títulos sumiram (${sim.recebidos} de ${sim.
   document.getElementById('rci-u').onchange = go;
   document.getElementById('rci-arq').onchange = () => { const f = document.getElementById('rci-arq').files[0], l = f && lojaPeloNome(f.name); if (l) document.getElementById('rci-u').value = l; go(); };
 }
-const ROTAS = { historico: vHistorico, receber: vReceber, contas: vContasPagar, estoque: () => vEstoque(false), precos: vPrecos, uso: vUso, nome: vNome, tarefas: vTarefas, sugestoes: vSugestoes, projecao: () => vEstoque(true), pedidos: vPedidos, transf: vTransf, painel: vPainel, lancar: vLancar, fechamento: vFechamento, metas: vMetas, avisos: vAvisos, vendas: () => { location.hash = '#/faturamento'; }, faturamento: () => { S._vt = 'faturado'; return vVendas(); }, liquidado: () => { S._vt = 'liquidado'; return vVendas(); }, formas: () => vFormas(), semfin: vSemFin, chat: vChat, inicio: vInicio, importar: vImportar, tabela: vTabela, geral: vGeral, pagar: vPagar, pessoas: vPessoas, backup: vBackup, minhasvendas: vMinhasVendas, meu: () => vMeu(S.me._sim ? S.me : undefined), ver: vVer };
+const ROTAS = { historico: vHistorico, recados: vRecados, receber: vReceber, contas: vContasPagar, estoque: () => vEstoque(false), precos: vPrecos, uso: vUso, nome: vNome, tarefas: vTarefas, sugestoes: vSugestoes, projecao: () => vEstoque(true), pedidos: vPedidos, transf: vTransf, painel: vPainel, lancar: vLancar, fechamento: vFechamento, metas: vMetas, avisos: vAvisos, vendas: () => { location.hash = '#/faturamento'; }, faturamento: () => { S._vt = 'faturado'; return vVendas(); }, liquidado: () => { S._vt = 'liquidado'; return vVendas(); }, formas: () => vFormas(), semfin: vSemFin, chat: vChat, inicio: vInicio, importar: vImportar, tabela: vTabela, geral: vGeral, pagar: vPagar, pessoas: vPessoas, backup: vBackup, minhasvendas: vMinhasVendas, meu: () => vMeu(S.me._sim ? S.me : undefined), ver: vVer };
 /* Uso para o ranking: uma vez por tela por dia, e cada busca de preço diferente. Só a quantidade; o texto pesquisado não sai daqui.
    Administrador e "ver como" não contam. Nunca atrapalha a tela se falhar. */
 const USO = { feito: new Set(), tm: 0 };
