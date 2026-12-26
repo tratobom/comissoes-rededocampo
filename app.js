@@ -366,7 +366,7 @@ ${colU.map((u) => `<td class="r es-l">${nEst(p.L[u.id])}</td>`).join('')}<td cla
   const txM = F.meses === 12 ? '1 ano' : F.meses + (F.meses > 1 ? ' meses' : ' mês');
   const chip = (at, v, l, on, dis) => `<button class="chip-btn ${on ? 'on' : ''}" ${at}="${v}" ${dis ? 'disabled title="Importe um relatório de giro com esse período"' : ''}>${l}</button>`;
   shell(proj ? 'projecao' : 'estoque', `${topo(proj ? 'Projeção de compras' : 'Estoque', proj ? 'O que falta para o estoque durar o tempo que você escolher' : 'O que tem hoje em cada loja e quando acaba', `${pode && !proj ? `<button class="btn" id="est-imp">${ic('plus', 18)} Importar relatório</button>` : ''}`, false)}
-<div id="est-box"></div><div class="rc-upd">${ic('clock', 16)}<div>${info}</div></div>
+<div id="est-box"></div>${proj ? '<div id="pc-aviso"></div>' : ''}<div class="rc-upd">${ic('clock', 16)}<div>${info}</div></div>
 ${!linhas.length ? `<div class="card vazio" style="padding:30px">${ic('box', 28)}<p><b>Nenhum estoque importado ainda.</b><br>Tire no Órix o relatório de <b>giro</b> de cada loja e ${proj ? 'importe na tela <a href="#/estoque"><b>Estoque</b></a>' : 'clique em <b>Importar relatório</b>'}.</p></div>` : `
 ${furo.length ? `<div class="aviso laranja" style="margin-bottom:14px">${ic('info')}<div><b>A soma das lojas está incompleta.</b> ${furo.map(([x, g]) => `Falta importar ${curtoUnid(x)}: ${g.length > 4 ? g.length + ' grupos' : esc(g.map(tituloCase).join(', '))}`).join('. ')}. ${proj ? 'A quantidade a comprar' : 'O total'} considera só o que foi importado.</div></div>` : ''}
 <div class="card pad es-filtros"><div><small>Loja</small>${chip('data-es-u', '', 'Lojas somadas', !F.u)}${S.unidades.map((u) => chip('data-es-u', u.id, curtoUnid(u.id), F.u === u.id)).join('')}</div>
@@ -384,6 +384,7 @@ ${F.ver === 'negativo' ? `<div class="aviso" style="margin-bottom:14px">${ic('in
 <div class="es-xl"><label class="campo">Excel<select class="inp" id="es-abas"><option value="">Lista única</option><option value="fabricante">Uma aba por fabricante</option><option value="grupo">Uma aba por grupo</option></select></label><button class="btn" id="es-xls">${ic('print', 18)} Baixar Excel</button></div></div>
 <div class="es-por"><small>Separar por</small>${ES_POR.map(([k, l]) => chip('data-es-por', k, l, F.por === k)).join('')}</div>${corpo}</div>`}`);
   const ir = (m) => { Object.assign(F, { mais: 0 }, m); render(); };
+  if (proj) avisoPedidos();
   const im = document.getElementById('est-imp'); if (im) im.onclick = () => abrirImportEstoque();
   if (!linhas.length) return;
   const liga = (a, f) => $app.querySelectorAll(`[${a}]`).forEach((x) => (x.onclick = () => f(x.getAttribute(a))));
@@ -437,6 +438,175 @@ ${trocada ? '<br><b>Atenção: pelo nome, o arquivo parece ser da outra loja. Co
         try { await q(sb.rpc('importar_giro', { p_unidade: u, p_arquivo: f.name, p_dias: R.dias, p_itens: R.itens, p_simular: false })); toast(`Estoque de ${curtoUnid(u)} importado.`, 4000); render(); } catch (e) { erro(e); ok.disabled = false; } };
     } catch (e) { if (minha === vez) res.innerHTML = `<div class="aviso laranja" style="margin:0">${ic('info')}<div>${esc(e.message || String(e))}</div></div>`; } };
   arq.onchange = () => { const l = arq.files[0] && pelaNome(arq.files[0].name); if (l) sel.value = l; go(); }; sel.onchange = go;
+}
+/* ---------------- Pedidos de compra ----------------
+   A equipe avisa o que precisa ser comprado: produto que a loja já trabalha ou produto novo que os clientes estão procurando.
+   Todos veem a lista (evita pedir duas vezes) e podem marcar "Também preciso". Quem compra (tabela compradores) muda a situação
+   e manda a cópia do que já comprou: o sistema lê os produtos e a equipe vê o que está para chegar. Preço da cópia não é guardado. */
+const PC_ST = { novo: ['Esperando', 'sol'], comprado: ['Comprado', 'ok'], chegou: ['Chegou ✓', 'ok'], recusado: ['Não vai comprar', 'cinza'] };
+const PC_FIL = [['novo', 'Esperando'], ['comprado', 'Comprados'], ['chegou', 'Chegaram'], ['recusado', 'Não vai comprar'], ['meus', 'Meus pedidos']];
+async function pcProdutos() {
+  if (S._pcp && Date.now() - S._pcp.em < 600000) return S._pcp.l;
+  const l = await lerTudo(() => sb.rpc('consulta_produtos').order('codigo'));
+  l.forEach((p) => (p._k = ' ' + semAcento([p.nome, p.codigo, p.fabricante, p.barras].join(' ')).replace(/[^a-z0-9]+/g, ' ')));
+  l.sort((a, b) => (b.movimenta ? 1 : 0) - (a.movimenta ? 1 : 0) || String(a.nome).localeCompare(String(b.nome), 'pt-BR'));
+  S._pcp = { em: Date.now(), l }; return l;
+}
+async function vPedidos() {
+  const me = S.me, F = S._pc || (S._pc = { st: 'novo', tipo: '', u: '' });
+  const [P] = await Promise.all([q(sb.rpc('compras_painel')), D.unidades()]); const lista = P.pedidos, gere = P.comprador && !me._sim; S._pcCheg = P.chegando;
+  if (P.copias && F.aba === 'cheg') return telaChegando(P.chegando, gere, F);
+  const noFil = (x, k) => (k === 'meus' ? x.meu || x.apoiei : x.status === k);
+  const base = lista.filter((x) => (!F.tipo || x.tipo === F.tipo) && (!F.u || x.unidade === F.u));
+  const vis = base.filter((x) => noFil(x, F.st)).sort((a, b) => (b.urgente ? 1 : 0) - (a.urgente ? 1 : 0) || b.apoios - a.apoios || new Date(b.criado_em) - new Date(a.criado_em));
+  const dt = (em) => new Date(em).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' });
+  const chip = (at, v, l, on) => `<button type="button" role="tab" class="chip-btn ${on ? 'on' : ''}" ${at}="${v}">${l}</button>`;
+  const item = (x) => { const [sl, sc] = PC_ST[x.status] || PC_ST.novo;
+    return `<div class="pc-it" data-pc="${x.id}"><div class="pc-cab"><div class="pc-nome"><b>${esc(x.nome)}</b><small>${[x.codigo ? 'Cód. ' + esc(x.codigo) : '', esc(curtoUnid(x.unidade)), x.qtd ? 'pediu <b>' + esc(x.qtd) + '</b>' : ''].filter(Boolean).join(' · ')}</small></div>
+<div class="pc-chips">${x.urgente && x.status === 'novo' ? '<span class="chip al">Urgente</span>' : ''}${x.tipo === 'novidade' ? '<span class="chip pc-nov">Produto novo</span>' : ''}<span class="chip ${sc}">${sl}</span></div></div>
+${x.obs ? `<div class="pc-obs">${esc(x.obs).replace(/\n/g, '<br>')}</div>` : ''}
+${gere && x.estoque != null ? `<div class="pc-est">${ic('box', 15)} No Órix: <b>${nq(x.estoque, 1)}</b> em estoque${Number(x.a_receber) > 0 ? ` · <b>${nq(x.a_receber, 1)}</b> já a caminho` : ' · nada a caminho'}</div>` : ''}
+${x.resp_nome && x.status !== 'recusado' ? `<div class="pc-quem">${ic('users', 15)} ${x.resp_eu ? '<b>Você</b>' : `<b>${esc(x.resp_nome)}</b>`} ${x.status === 'novo' ? 'vai comprar' : 'comprou'}</div>` : ''}
+${x.resposta ? `<div class="pc-resp"><b>Resposta:</b> ${esc(x.resposta).replace(/\n/g, '<br>')}</div>` : ''}
+<div class="pc-pe"><small>${esc(x.autor_nome)} · ${dt(x.criado_em)}${x.apoios ? ` · <b>+${x.apoios} ${x.apoios > 1 ? 'pessoas também precisam' : 'pessoa também precisa'}</b>` : ''}</small><div class="pc-ac">
+${x.status === 'novo' && !x.meu ? `<button class="btn sec sg-b${x.apoiei ? ' pc-on' : ''}" data-pc-ap>${x.apoiei ? '✓ Também preciso' : 'Também preciso'}</button>` : ''}
+${gere && x.status === 'novo' ? (x.resp_eu ? '<button class="btn sec sg-b" data-pc-as="0">Não vou mais comprar</button>' : x.resp_nome ? '' : '<button class="btn sol sg-b" data-pc-as="1">Eu compro</button>') : ''}
+${gere && (x.status !== 'novo' || !x.resp_nome || x.resp_eu) ? [['comprado', 'Comprado'], ['chegou', 'Chegou'], ['recusado', 'Não vai comprar'], ['novo', 'Voltar para esperando']].filter(([k]) => ({ novo: ['comprado', 'recusado'], comprado: ['chegou', 'novo'], chegou: ['novo'], recusado: ['novo'] })[x.status].includes(k)).map(([k, l]) => `<button class="btn ${k === 'comprado' || k === 'chegou' ? '' : 'sec'} sg-b" data-pc-st="${k}">${l}</button>`).join('') : ''}
+${x.meu && x.status === 'novo' && !x.resp_nome ? '<button class="btn sec sg-b" data-pc-del>Apagar</button>' : ''}</div></div></div>`; };
+  shell('pedidos', `${topo('Pedidos de compra', 'Faltou produto ou o cliente procurou algo que não temos? Avise aqui.', `<button class="btn" id="pc-novo">${ic('plus', 18)} Pedir produto</button>`, false)}${P.copias ? abasPc(F, P.chegando) : ''}
+<div class="card pad pc-fil"><div>${PC_FIL.map(([k, l]) => chip('data-pc-f', k, `${l} (${base.filter((x) => noFil(x, k)).length})`, F.st === k)).join('')}</div>
+<div>${[['', 'Todos'], ['trabalha', 'Já trabalhamos'], ['novidade', 'Produtos novos']].map(([k, l]) => chip('data-pc-t', k, l, F.tipo === k)).join('')}<i></i>${[['', 'As duas lojas'], ...S.unidades.map((u) => [u.id, curtoUnid(u.id)])].map(([k, l]) => chip('data-pc-u', k, esc(l), F.u === k)).join('')}</div></div>
+<div class="card pad">${vis.map(item).join('') || `<div class="vazio">${F.st === 'novo' ? 'Nenhum pedido esperando.' : 'Nada por aqui.'}</div>`}</div>`);
+  const liga = (a, k) => $app.querySelectorAll(`[${a}]`).forEach((b) => (b.onclick = () => { F[k] = b.getAttribute(a); render(); }));
+  ligaAbasPc(F); liga('data-pc-f', 'st'); liga('data-pc-t', 'tipo'); liga('data-pc-u', 'u');
+  const nv = document.getElementById('pc-novo'); if (nv) nv.onclick = () => abrirPedido();
+  const doBt = (b) => lista.find((x) => x.id === Number(b.closest('[data-pc]').dataset.pc));
+  const faz = (sel, f) => $app.querySelectorAll(sel).forEach((b) => (b.onclick = async () => { b.disabled = true; try { if ((await f(doBt(b), b)) !== false) return render(); } catch (e) { erro(e); } b.disabled = false; }));
+  faz('[data-pc-ap]', (x) => q(sb.rpc('pedido_compra_apoiar', { p_id: x.id })));
+  faz('[data-pc-as]', (x, b) => assumePedido(x.id, b.dataset.pcAs === '1'));
+  faz('[data-pc-del]', (x) => (confirm(`Apagar o pedido de ${x.nome}?`) ? q(sb.rpc('pedido_compra_apagar', { p_id: x.id })) : false));
+  faz('[data-pc-st]', async (x, b) => { const st = b.dataset.pcSt; let r = null;
+    if (st === 'recusado') { r = window.prompt('Por que não vai comprar? (a equipe vê a resposta)', ''); if (r == null) return false; }
+    await q(sb.rpc('pedido_compra_situacao', { p_id: x.id, p_status: st, p_resposta: r && r.trim() ? r.trim() : null })); toast('Situação atualizada: ' + PC_ST[st][0] + '.'); });
+}
+async function assumePedido(id, sim) { // um só dos compradores fica com a compra; quem chega depois é avisado
+  const r = await q(sb.rpc('pedido_compra_assumir', { p_id: id, p_assumir: sim }));
+  toast(r && r.ok ? (sim ? 'Combinado: esta compra ficou com você.' : 'A compra voltou a ficar livre.') : r && r.quem ? `${r.quem} já assumiu esta compra.` : 'Este pedido não está mais esperando.', 3500); return r;
+}
+/* linha embaixo da notificação de pedido */
+const sinoPedido = (n) => (!n.pedido ? '' : `<div class="sino-pc" data-pcs="${n.pedido}">${n.resp_eu ? '<b>✓ Você vai comprar</b><button type="button" class="lnk" data-as="0">não vou mais</button>' : n.resp ? `<b>✓ ${esc(n.resp)} vai comprar</b>` : '<button type="button" class="btn sg-b" data-as="1">Eu compro</button>'}</div>`);
+function ligaSinoPedido(w) {
+  w.querySelectorAll('[data-pcs] [data-as]').forEach((b) => (b.onclick = async () => { const box = b.closest('[data-pcs]'), sim = b.dataset.as === '1'; b.disabled = true;
+    try { const r = await assumePedido(Number(box.dataset.pcs), sim), n = { pedido: box.dataset.pcs, resp_eu: r.ok && sim, resp: r.ok ? null : r.quem };
+      if (!r.ok && !r.quem) box.remove(); else { box.outerHTML = sinoPedido(n); ligaSinoPedido(w); }
+      if (location.hash === '#/pedidos') render(); } catch (e) { erro(e); b.disabled = false; } }));
+}
+const abasPc = (F, cheg) => `<div class="abas" role="tablist"><button role="tab" data-pc-aba="" class="${F.aba ? '' : 'on'}">Pedidos da equipe</button><button role="tab" data-pc-aba="cheg" class="${F.aba ? 'on' : ''}">Já comprado (${cheg.length})</button></div>`;
+const ligaAbasPc = (F) => $app.querySelectorAll('[data-pc-aba]').forEach((b) => (b.onclick = () => { F.aba = b.dataset.pcAba; render(); }));
+const pcDia = (d) => (d ? d.slice(8, 10) + '/' + d.slice(5, 7) : '');
+/* o que já foi comprado e ainda não chegou */
+function telaChegando(cheg, gere, F) {
+  const t = semAcento(F.busca || '').replace(/[^a-z0-9]+/g, ' ').split(' ').filter(Boolean);
+  const vis = cheg.filter((x) => (!F.u || x.unidade === F.u) && t.every((k) => (' ' + semAcento([x.nome, x.codigo, x.fornecedor].join(' ')).replace(/[^a-z0-9]+/g, ' ')).includes(' ' + k)));
+  const comp = new Map(); vis.forEach((x) => comp.set(x.compra, [...(comp.get(x.compra) || []), x]));
+  shell('pedidos', `${topo('Pedidos de compra', 'O que já foi comprado e está para chegar. Confira aqui antes de pedir.', gere ? `<button class="btn" id="pc-copia">${ic('plus', 18)} Mandar cópia do pedido</button>` : '', false)}${abasPc(F, cheg)}
+<div class="card pad pc-fil"><input class="inp" id="pc-busca" type="search" placeholder="Procurar produto ou fornecedor" value="${esc(F.busca || '')}" autocomplete="off"><div>${[['', 'As duas lojas'], ...S.unidades.map((u) => [u.id, curtoUnid(u.id)])].map(([k, l]) => `<button type="button" role="tab" class="chip-btn ${F.u === k ? 'on' : ''}" data-pc-u="${k}">${esc(l)}</button>`).join('')}</div></div>
+${[...comp.values()].map((l) => { const c = l[0], tarde = c.previsao && c.previsao < hojeISO(); return `<div class="card pad pc-comp" data-pc-comp="${c.compra}"><div class="pc-cab"><div class="pc-nome"><b>${esc(c.fornecedor)}</b><small>${esc(curtoUnid(c.unidade))} · comprado em ${pcDia(c.comprado_em)}</small></div><div class="pc-chips"><span class="chip ${tarde ? 'al' : 'ok'}">${c.previsao ? (tarde ? 'Era para ' : 'Chega ') + pcDia(c.previsao) : 'Sem previsão'}</span></div></div>
+<div class="pc-lst">${l.map((x) => `<div><span>${esc(x.nome)}${x.codigo ? '' : ' <span class="chip pc-nov">Produto novo</span>'}</span><b>${esc(x.qtd || '')}</b>${gere ? `<button class="btn sec sg-b" data-pc-ch="${x.id}">Chegou</button>` : ''}</div>`).join('')}</div>
+${gere ? `<div class="pc-pe"><span></span><div class="pc-ac"><button class="btn sec sg-b" data-pc-cx>Apagar</button><button class="btn sg-b" data-pc-ct>Chegou tudo</button></div></div>` : ''}</div>`; }).join('') || `<div class="card vazio">${cheg.length ? 'Nada encontrado.' : 'Nenhuma compra a caminho.'}</div>`}`);
+  ligaAbasPc(F); $app.querySelectorAll('[data-pc-u]').forEach((b) => (b.onclick = () => { F.u = b.dataset.pcU; render(); }));
+  const bu = document.getElementById('pc-busca'); let tm; bu.oninput = () => { clearTimeout(tm); tm = setTimeout(() => { F.busca = bu.value; F.foco = 1; render(); }, 350); };
+  if (F.foco) { F.foco = 0; bu.focus(); bu.setSelectionRange(bu.value.length, bu.value.length); }
+  const cp = document.getElementById('pc-copia'); if (cp) cp.onclick = () => abrirCopia();
+  const faz = (sel, f) => $app.querySelectorAll(sel).forEach((b) => (b.onclick = async () => { b.disabled = true; try { if ((await f(b)) !== false) return render(); } catch (e) { erro(e); } b.disabled = false; }));
+  const cid = (b) => Number(b.closest('[data-pc-comp]').dataset.pcComp);
+  faz('[data-pc-ch]', (b) => q(sb.rpc('compra_chegou', { p_compra: cid(b), p_item: Number(b.dataset.pcCh) })));
+  faz('[data-pc-ct]', (b) => (confirm('Chegou tudo desta compra?') ? q(sb.rpc('compra_chegou', { p_compra: cid(b), p_item: null })) : false));
+  faz('[data-pc-cx]', (b) => (confirm('Apagar esta compra da lista?') ? q(sb.rpc('compra_apagar', { p_compra: cid(b) })) : false));
+}
+/* leitura da cópia: PDF, Excel ou texto colado viram linhas; cada linha é comparada com o cadastro */
+async function linhasDaCopia(f) {
+  if (/\.xlsx?$/i.test(f.name)) return (await lerXlsx(f)).map((r) => Object.values(r).map((v) => String(v).trim()).filter(Boolean).join('  '));
+  if (/\.(txt|csv)$/i.test(f.name)) return (await f.text()).split(/\r?\n/);
+  if (!/\.pdf$/i.test(f.name)) throw new Error('Mande o pedido em PDF ou Excel, ou cole o texto dele.');
+  const base = 'https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/'; if (!window.pdfjsLib) await carregaScript(base + 'pdf.min.js');
+  window.pdfjsLib.GlobalWorkerOptions.workerSrc = base + 'pdf.worker.min.js';
+  const pdf = await window.pdfjsLib.getDocument({ data: await f.arrayBuffer(), isEvalSupported: false }).promise, out = [];
+  for (let n = 1; n <= Math.min(pdf.numPages, 30); n++) { const lin = []; // junta os pedaços que estão na mesma altura da página
+    (await (await pdf.getPage(n)).getTextContent()).items.forEach((i) => { if (!i.str.trim()) return; const y = i.transform[5]; let l = lin.find((x) => Math.abs(x.y - y) < 3); if (!l) lin.push(l = { y, p: [] }); l.p.push([i.transform[4], i.str]); });
+    lin.sort((a, c) => c.y - a.y).forEach((l) => out.push(l.p.sort((a, c) => a[0] - c[0]).map((x) => x[1]).join('  '))); }
+  if (!out.length) throw new Error('Este PDF é uma foto, sem texto para ler. Cole o texto do pedido ou use o PDF original do fornecedor.');
+  return out;
+}
+const PC_UN = 'sacos?|scs?|sco|un|und|unid|unidades?|cxs?|caixas?|kgs?|fds?|fardos?|pcs?|p[cç]s?|pct|pacotes?|lts?|litros?|gl|galoes|mts?|metros|rolos?|rl|bd|baldes?|fr|frascos?';
+function acharProdutos(linhas, prod) {
+  const pal = (t) => semAcento(t).replace(/(\d)[.,](\d)/g, '$1p$2').replace(/(\d)\s*(kg|ml|mm|mts?|lt?|gr?|cm)\b/g, '$1$2').replace(/[^a-z0-9]+/g, ' ').split(' ').filter((x) => x.length > 1);
+  const df = {}, idx = {}, bar = {}; prod.forEach((p) => { if (p.barras) bar[String(p.barras).replace(/\D/g, '')] = p; p._p = p._p || [...new Set(pal(p.nome))]; p._p.forEach((w) => { df[w] = (df[w] || 0) + 1; (idx[w] = idx[w] || []).push(p); }); });
+  const peso = (w) => Math.log(1 + prod.length / (df[w] || 1)); const out = [];
+  for (const bruta of linhas) { const l = bruta.replace(/\s+$/, '').trim(); if (l.length < 4 || !/[a-zà-ú]{3}/i.test(l)) continue;
+    const un = l.match(new RegExp(`(?:^|\\s)(\\d{1,5}(?:[.,]\\d{1,4})?)\\s*(${PC_UN})(?=\\s|$|\\.)`, 'i')) || l.match(new RegExp(`(?:^|\\s)(${PC_UN})\\s+(\\d{1,5}(?:[.,]\\d{1,4})?)(?=\\s|$)`, 'i'));
+    const pri = l.match(/^(\d{1,4})\s*x?\s+(?=[a-zà-ú])/i); let qtd = '';
+    if (pri) qtd = pri[1]; else if (un) { const [n, u] = /^\d/.test(un[1]) ? [un[1], un[2]] : [un[2], un[1]]; qtd = n.replace(/[.,]0+$/, '') + ' ' + u.toLowerCase(); }
+    let p = null, certo = false; for (const c of l.match(/\b\d{8,14}\b/g) || []) if (bar[c.replace(/^0+(?=\d{13}$)/, '')]) { p = bar[c.replace(/^0+(?=\d{13}$)/, '')]; certo = true; break; }
+    if (!p) { const ws = [...new Set(pal(l))].filter((w) => df[w]), pts = new Map(); ws.forEach((w) => { if (df[w] < 1500) idx[w].forEach((x) => pts.set(x, (pts.get(x) || 0) + peso(w))); });
+      let m = 0; pts.forEach((v, x) => { const tot = x._p.reduce((s, w) => s + peso(w), 0), nota = (v / tot) * (x.movimenta ? 1 : 0.93); if (x._p.filter((w) => ws.includes(w)).length >= Math.min(2, x._p.length) && nota > m) { m = nota; p = x; } }); if (m < 0.6) p = null; certo = m >= 0.85; }
+    if (p || (qtd && /[a-zà-ú]{4}/i.test(l) && !/total|telefone|fone|cep|cnpj|pagamento|vencimento|endere/i.test(l))) out.push({ linha: l, p, certo, qtd, vai: !!p }); }
+  return out;
+}
+function abrirCopia() {
+  const w = document.createElement('div'); w.className = 'modal-fundo'; let itens = [];
+  w.innerHTML = `<form class="modal pc-form pc-larga" role="dialog" aria-modal="true" aria-labelledby="pcc-t"><h2 id="pcc-t" style="font-size:24px">Mandar cópia do pedido</h2>
+<div class="pc-dois"><label class="campo">Fornecedor<input class="inp" name="forn" required maxlength="80"></label><label class="campo">Para qual loja?<select class="inp" name="u">${S.unidades.map((u) => `<option value="${u.id}" ${u.id === S.me.unidade ? 'selected' : ''}>${esc(curtoUnid(u.id))}</option>`).join('')}</select></label><label class="campo">Previsão de chegada<input class="inp" type="date" name="prev"></label></div>
+<div id="pcc-e"><label class="campo">Arquivo do pedido (PDF ou Excel)<input class="inp" type="file" id="pcc-a" accept=".pdf,.xlsx,.xls,.txt,.csv" style="padding-top:10px"></label><label class="campo" style="margin-top:12px">Ou cole o texto do pedido<textarea class="inp" id="pcc-x" rows="4" placeholder="40 sacos sal comum 25kg"></textarea></label><button type="button" class="btn sec" id="pcc-l" style="margin-top:10px">Ler texto</button></div>
+<div id="pcc-r"></div><div class="acoes" style="justify-content:flex-end"><button type="button" class="btn sec" data-x>Cancelar</button><button class="btn" type="submit" disabled>${ic('check', 18)} Publicar para a equipe</button></div></form>`;
+  document.body.appendChild(w); const f = w.querySelector('form'), r = w.querySelector('#pcc-r'), bt = f.querySelector('[type=submit]'); w.onclick = (e) => { if (e.target.closest('[data-x]')) w.remove(); };
+  const pinta = () => { const n = itens.filter((i) => i.vai).length; bt.disabled = !n;
+    r.innerHTML = `<b>Confira o que foi lido: ${n} de ${itens.length} vão para a lista</b><div class="pc-lidos">${itens.map((i, k) => `<div class="${i.vai ? '' : 'pc-off'}"><input type="checkbox" data-v="${k}" ${i.vai ? 'checked' : ''} aria-label="Incluir"><div><b>${esc(i.p ? i.p.nome : i.linha)}</b><small>${i.p ? `${i.certo ? '' : '<span class="pc-duv">Confira se é este.</span> '}No pedido: ${esc(i.linha)}` : 'Não achei no cadastro. Marque se for produto novo.'}</small></div><input class="inp" data-q="${k}" value="${esc(i.qtd)}" maxlength="40" placeholder="Qtd." aria-label="Quantidade">${i.p ? `<button type="button" class="lnk" data-n="${k}">não é este</button>` : ''}</div>`).join('')}</div>`;
+    r.querySelectorAll('[data-v]').forEach((c) => (c.onchange = () => { itens[c.dataset.v].vai = c.checked; pinta(); })); r.querySelectorAll('[data-q]').forEach((c) => (c.oninput = () => (itens[c.dataset.q].qtd = c.value)));
+    r.querySelectorAll('[data-n]').forEach((c) => (c.onclick = () => { Object.assign(itens[c.dataset.n], { p: null, vai: false }); pinta(); })); };
+  const ler = async (pega) => { r.innerHTML = '<p style="color:var(--suave)">Lendo o pedido…</p>'; try { const l = await pega(); itens = acharProdutos(l, await pcProdutos()); if (!itens.length) throw new Error('Não encontrei produtos neste pedido.'); pinta(); } catch (e) { itens = []; bt.disabled = true; r.innerHTML = `<div class="aviso laranja" style="margin:0">${ic('info')}<div>${esc(e.message || String(e))}</div></div>`; } };
+  w.querySelector('#pcc-a').onchange = (e) => { const a = e.target.files[0]; if (a) ler(() => linhasDaCopia(a)); }; w.querySelector('#pcc-l').onclick = () => ler(async () => w.querySelector('#pcc-x').value.split(/\r?\n/));
+  f.onsubmit = async (e) => { e.preventDefault(); bt.disabled = true; const d = new FormData(f);
+    try { const x = await q(sb.rpc('compra_registrar', { p_unidade: d.get('u'), p_fornecedor: String(d.get('forn')).trim(), p_previsao: d.get('prev') || null, p_itens: itens.filter((i) => i.vai).map((i) => ({ codigo: i.p ? i.p.codigo : null, nome: (i.p ? i.p.nome : i.linha).slice(0, 120), qtd: i.qtd.trim() || null })) }));
+      w.remove(); toast(`Compra publicada para a equipe.${x && x.atendidos ? ` ${x.atendidos} pedido${x.atendidos > 1 ? 's' : ''} da equipe marcado${x.atendidos > 1 ? 's' : ''} como comprado${x.atendidos > 1 ? 's' : ''}.` : ''}`, 4500); render(); } catch (err) { erro(err); bt.disabled = false; } };
+}
+function abrirPedido() {
+  const w = document.createElement('div'); w.className = 'modal-fundo'; let esc1 = null, tipo = 'trabalha';
+  w.innerHTML = `<form class="modal pc-form" role="dialog" aria-modal="true" aria-labelledby="pcf-t"><h2 id="pcf-t" style="font-size:24px">Pedir produto</h2>
+<div class="sg-tipos"><label><input type="radio" name="tipo" value="trabalha" checked><span>📦 Já trabalhamos</span></label><label><input type="radio" name="tipo" value="novidade"><span>✨ Produto novo</span></label></div>
+<div id="pcf-a"><label class="campo">Qual produto?<input class="inp" id="pcf-b" type="search" autocomplete="off" placeholder="Nome, código ou código de barras"></label><div id="pcf-r" class="pc-res"></div></div><div id="pcf-j"></div>
+<label class="campo" id="pcf-n" hidden>Nome do produto e marca<input class="inp" name="nome" maxlength="120" placeholder="ex.: Bebedouro automático 20 litros, marca X"></label>
+<div class="pc-dois"><label class="campo">Para qual loja?<select class="inp" name="u">${S.unidades.map((u) => `<option value="${u.id}" ${u.id === S.me.unidade ? 'selected' : ''}>${esc(curtoUnid(u.id))}</option>`).join('')}</select></label>
+<label class="campo">Quantidade (se souber)<input class="inp" name="qtd" maxlength="40" placeholder="ex.: 10 sacos"></label></div>
+<label class="campo">Observação<textarea class="inp" name="obs" rows="2" maxlength="500" placeholder="ex.: 3 clientes procuraram esta semana"></textarea></label>
+<label class="pc-urg"><input type="checkbox" name="urg"> É urgente (cliente esperando ou já acabou)</label>
+<div class="acoes" style="justify-content:flex-end"><button type="button" class="btn sec" data-x>Cancelar</button><button class="btn" type="submit">${ic('check', 18)} Enviar pedido</button></div></form>`;
+  document.body.appendChild(w); const f = w.querySelector('form'), bu = w.querySelector('#pcf-b'), res = w.querySelector('#pcf-r'); const fecha = () => w.remove();
+  w.onclick = (e) => { if (e.target === w || e.target.closest('[data-x]')) fecha(); };
+  f.querySelectorAll('[name=tipo]').forEach((r) => (r.onchange = () => { tipo = r.value; w.querySelector('#pcf-a').hidden = tipo !== 'trabalha'; w.querySelector('#pcf-n').hidden = tipo === 'trabalha'; jaVem(); }));
+  const jaVem = () => { const a = tipo === 'trabalha' && esc1 ? (S._pcCheg || []).filter((x) => x.codigo === esc1.codigo) : [], aqui = a.find((x) => x.unidade === f.u.value), x = aqui || a[0]; const av = w.querySelector('#pcf-j'); f.querySelector('[type=submit]').disabled = !!aqui;
+    av.innerHTML = x ? `<div class="aviso ${aqui ? 'laranja' : ''}" style="margin:0">${ic('info')}<div><b>${aqui ? 'Já foi comprado, não precisa pedir.' : 'Já foi comprado para ' + esc(curtoUnid(x.unidade)) + '.'}</b><br>${[x.qtd ? esc(x.qtd) : '', esc(x.fornecedor), x.previsao ? 'previsão ' + pcDia(x.previsao) : 'sem previsão de chegada'].filter(Boolean).join(' · ')}</div></div>` : ''; };
+  f.u.onchange = () => jaVem();
+  const escolhe = (p) => { esc1 = p; bu.value = ''; bu.closest('label').hidden = !!p;
+    res.innerHTML = p ? `<div class="pc-esc"><div><b>${esc(p.nome)}</b><small>Cód. ${esc(p.codigo)}${p.fabricante ? ' · ' + esc(tituloCase(p.fabricante)) : ''}</small></div><button type="button" class="lnk" data-tr>trocar</button></div>` : '';
+    jaVem(); const t = res.querySelector('[data-tr]'); if (t) t.onclick = () => { escolhe(null); bu.focus(); }; };
+  let tm; bu.oninput = () => { clearTimeout(tm); tm = setTimeout(async () => { const t = semAcento(bu.value).replace(/[^a-z0-9]+/g, ' ').split(' ').filter(Boolean);
+    if (t.join('').length < 2) { res.innerHTML = ''; return; }
+    try { const l = (await pcProdutos()).filter((p) => t.every((k) => p._k.includes(' ' + k))).slice(0, 8);
+      res.innerHTML = l.map((p, i) => `<button type="button" data-i="${i}"><b>${esc(p.nome)}</b><small>Cód. ${esc(p.codigo)}${p.fabricante ? ' · ' + esc(tituloCase(p.fabricante)) : ''}</small></button>`).join('') || '<small class="pc-nada">Não achei. Se a loja ainda não trabalha com ele, marque “Produto novo”.</small>';
+      res.querySelectorAll('[data-i]').forEach((b) => (b.onclick = () => escolhe(l[b.dataset.i]))); } catch (e) { erro(e); } }, 250); };
+  bu.onkeydown = (e) => { if (e.key === 'Enter') e.preventDefault(); };
+  f.onsubmit = async (e) => { e.preventDefault(); const d = new FormData(f), nome = String(d.get('nome') || '').trim();
+    if (tipo === 'trabalha' && !esc1) { toast('Procure e escolha o produto na lista.'); bu.focus(); return; }
+    if (tipo === 'novidade' && nome.length < 3) { toast('Escreva o nome do produto.'); f.nome.focus(); return; }
+    const bt = f.querySelector('[type=submit]'); bt.disabled = true;
+    try { const r = await q(sb.rpc('pedido_compra_criar', { p_unidade: d.get('u'), p_codigo: tipo === 'trabalha' ? esc1.codigo : null, p_nome: tipo === 'trabalha' ? esc1.nome : nome, p_qtd: String(d.get('qtd') || '').trim() || null, p_obs: String(d.get('obs') || '').trim() || null, p_urgente: !!d.get('urg') }));
+      fecha(); toast(r && r.ja_comprado ? 'Esse produto já foi comprado para esta loja e está para chegar. Não precisa pedir.' : r && r.ja_existia ? 'Esse produto já estava na lista. Marquei que você também precisa.' : 'Pedido enviado. Obrigado!', 4000); S._pc = { st: 'novo', tipo: '', u: '' }; render(); } catch (err) { erro(err); bt.disabled = false; } };
+}
+async function avisoPedidos() { // aviso no topo da projeção de compras
+  const box = document.getElementById('pc-aviso'); if (!box) return;
+  try { const n = (await q(sb.rpc('compras_painel'))).pedidos.filter((x) => x.status === 'novo'); if (!n.length || !box.isConnected) return; const nv = n.filter((x) => x.tipo === 'novidade').length, ur = n.filter((x) => x.urgente).length;
+    box.innerHTML = `<a class="card pad pc-faixa" href="#/pedidos">${ic('users', 20)}<div><b>${n.length} pedido${n.length > 1 ? 's' : ''} da equipe esperando</b><small>${[`${n.length - nv} que já trabalhamos`, `${nv} produto${nv === 1 ? '' : 's'} novo${nv === 1 ? '' : 's'}`, ur ? `${ur} urgente${ur > 1 ? 's' : ''}` : ''].filter(Boolean).join(' · ')}</small></div><span>Ver pedidos ›</span></a>`; } catch (e) {}
 }
 /* ---------------- Sugestões e melhorias ----------------
    Qualquer pessoa manda e acompanha as suas. Só o administrador vê todas, muda a situação e responde. */
@@ -920,12 +1090,12 @@ function menu() {
   if (!me.is_admin && !me.is_financeiro && me.ativo) it.push(['inicio', 'home', 'Início', 'Início']); // equipe: o que tem para fazer hoje
   if (!me.is_admin && (me.is_vendedor || Number(me.pct_geral) > 0)) it.push(['meu', 'coin', 'Meu painel', 'Meu painel']);
   if (!me.is_admin && me.is_vendedor) it.push(['minhasvendas', 'trend', 'Minhas vendas', 'Vendas']);
-  if (me.ativo) it.push(['precos', 'tag', 'Consulta de preços', 'Preços'], ['tarefas', 'check', 'Tarefas do dia', 'Tarefas'], ['uso', 'target', 'Ranking de uso', 'Ranking'], ['sugestoes', 'bulb', NOME_SUG, 'Espantalho'], ['chat', 'chat', 'Mensagens', 'Mensagens']); // todo mundo
+  if (me.ativo) it.push(['precos', 'tag', 'Consulta de preços', 'Preços'], ['pedidos', 'plus', 'Pedidos de compra', 'Pedir'], ['tarefas', 'check', 'Tarefas do dia', 'Tarefas'], ['uso', 'target', 'Ranking de uso', 'Ranking'], ['sugestoes', 'bulb', NOME_SUG, 'Espantalho'], ['chat', 'chat', 'Mensagens', 'Mensagens']); // todo mundo
   return me.soLeitura ? it.filter((x) => x[0] !== 'importar') : it; // somente leitura não importa
 }
 /* Áreas do sistema: cada tela pertence a uma. Área nova = uma linha em GRUPOS + as telas em GRUPO_DA. */
 const GRUPOS = [['ini', 'home', 'Início'], ['com', 'coin', 'Comissões'], ['ven', 'trend', 'Vendas'], ['fin', 'cal', 'Financeiro'], ['est', 'box', 'Estoque'], ['eqp', 'target', 'Equipe'], ['msg', 'chat', 'Mensagens'], ['adm', 'users', 'Administração']];
-const GRUPO_DA = { inicio: 'ini', painel: 'com', lancar: 'com', fechamento: 'com', metas: 'com', tabela: 'com', geral: 'com', pagar: 'com', meu: 'com', minhasvendas: 'ven', vendas: 'ven', importar: 'ven', faturamento: 'ven', liquidado: 'ven', formas: 'ven', receber: 'fin', contas: 'fin', estoque: 'est', projecao: 'est', precos: 'est', tarefas: 'eqp', uso: 'eqp', sugestoes: 'eqp', chat: 'msg', pessoas: 'adm', avisos: 'adm', historico: 'adm', backup: 'adm' };
+const GRUPO_DA = { inicio: 'ini', painel: 'com', lancar: 'com', fechamento: 'com', metas: 'com', tabela: 'com', geral: 'com', pagar: 'com', meu: 'com', minhasvendas: 'ven', vendas: 'ven', importar: 'ven', faturamento: 'ven', liquidado: 'ven', formas: 'ven', receber: 'fin', contas: 'fin', estoque: 'est', projecao: 'est', pedidos: 'est', precos: 'est', tarefas: 'eqp', uso: 'eqp', sugestoes: 'eqp', chat: 'msg', pessoas: 'adm', avisos: 'adm', historico: 'adm', backup: 'adm' };
 const gruposMenu = (it) => GRUPOS.map(([id, i, l]) => ({ id, i, l, itens: it.filter((x) => (GRUPO_DA[x[0]] || 'com') === id) })).filter((g) => g.itens.length);
 function gruposAbertos() { try { return new Set(JSON.parse(localStorage.getItem('menu-aberto') || '[]')); } catch (e) { return new Set(); } }
 function salvaAbertos(s) { try { localStorage.setItem('menu-aberto', JSON.stringify([...s])); } catch (e) {} }
@@ -964,14 +1134,14 @@ function shell(rota, html) {
 <header class="mtop"><a href="#/" class="mlogo"><img src="logo.png" alt="Rede do Campo · Trato Bom"></a><div style="display:flex;align-items:center;gap:6px">${sim ? '' : `<button class="icon-btn sino" data-sino aria-label="Notificações">${ic('bell', 22)}<i class="sino-n" hidden></i></button>`}<span class="avatar" title="${esc(me.nome)}">${ini}</span><button class="icon-btn" data-sair aria-label="Sair">${ic('logout')}</button></div></header>
 <aside class="side"><div class="logo"><img src="logo.png" alt="Rede do Campo · Trato Bom"></div>${sim ? '' : `<button type="button" class="sino sino-d" data-sino>${ic('bell')}<span>Notificações</span><i class="sino-n" hidden></i></button>`}<nav${agrupar ? ' class="agrupado"' : ''}>${side}</nav>
 <div class="eu"><span class="avatar">${ini}</span><div class="nm">${esc(me.nome)}<small>${papel}</small></div><button class="icon-btn" data-sair aria-label="Sair" style="color:#B8D4B9">${ic('logout', 18)}</button></div></aside>
-<main class="main">${sim ? `<div class="sim-faixa nao-print">${ic('eye', 18)}<span>Você está vendo o sistema como <b>${esc(me.nome)}</b> (${esc(papel)}). Nada pode ser alterado aqui.</span><button type="button" id="sim-sair">Voltar para mim</button></div>` : ''}<div class="wrap">${me.soLeitura && !sim && !['tarefas', 'semfin', 'chat'].includes(rota) ? `<div class="aviso nao-print" style="margin-bottom:14px">${ic('eye')}<div><b>Modo somente leitura.</b> Você vê tudo, mas não consegue alterar nada.</div></div>` : ''}${faixaAniversario()}<div id="tf-aviso"></div>${!sim && !['meu', 'painel', 'inicio', 'ver', 'chat'].includes(rota) && localStorage.getItem('esp-ola-' + me.id) !== hojeISO() ? saudacaoEsp(me, { fechar: true }) : ''}${html}</div></main>
+<main class="main">${sim ? `<div class="sim-faixa nao-print">${ic('eye', 18)}<span>Você está vendo o sistema como <b>${esc(me.nome)}</b> (${esc(papel)}). Nada pode ser alterado aqui.</span><button type="button" id="sim-sair">Voltar para mim</button></div>` : ''}<div class="wrap">${me.soLeitura && !sim && !['tarefas', 'semfin', 'chat', 'pedidos'].includes(rota) ? `<div class="aviso nao-print" style="margin-bottom:14px">${ic('eye')}<div><b>Modo somente leitura.</b> Você vê tudo, mas não consegue alterar nada.</div></div>` : ''}${faixaAniversario()}<div id="tf-aviso"></div>${!sim && !['meu', 'painel', 'inicio', 'ver', 'chat'].includes(rota) && localStorage.getItem('esp-ola-' + me.id) !== hojeISO() ? saudacaoEsp(me, { fechar: true }) : ''}${html}</div></main>
 ${it.length > 1 ? `<nav class="mnav" aria-label="Menu">${mob}</nav>` : ''}${sim || rota === 'chat' || !me.ativo ? '' : `<a href="#/chat" class="ch-fab nao-print" aria-label="Mensagens" title="Mensagens">${ic('chat', 28)}</a>`}</div>`;
   $app.querySelectorAll('[data-sair]').forEach((b) => (b.onclick = async () => { if (S.eu) return sairVerComo(); await sb.auth.signOut(); }));
   const ss = document.getElementById('sim-sair'); if (ss) ss.onclick = sairVerComo;
   if (!sim) ligaSino();
   avisoTarefas(rota); avisoChat();
   const ex = $app.querySelector('[data-esp-x]'); if (ex) ex.onclick = () => { localStorage.setItem('esp-ola-' + me.id, hojeISO()); ex.closest('.esp-ola').remove(); };
-  if (me.soLeitura && (sim || !['tarefas', 'semfin', 'chat'].includes(rota))) travaLeitura();
+  if (me.soLeitura && (sim || !['tarefas', 'semfin', 'chat', 'pedidos'].includes(rota))) travaLeitura();
   const fx = $app.querySelector('[data-aniv-x]'); if (fx) fx.onclick = () => { const f = fx.closest('[data-aniv]'); try { localStorage.setItem('aniv-visto', f.dataset.aniv); } catch (e) {} f.remove(); };
   $app.querySelectorAll('[data-grp]').forEach((b) => (b.onclick = () => {
     const box = b.parentElement; if (box.classList.contains('ativo')) return; // a área da tela atual não fecha
@@ -3492,7 +3662,7 @@ ${muito ? `<br><b>Atenção: muitos títulos sumiram (${sim.recebidos} de ${sim.
   document.getElementById('rci-u').onchange = go;
   document.getElementById('rci-arq').onchange = () => { const f = document.getElementById('rci-arq').files[0], l = f && lojaPeloNome(f.name); if (l) document.getElementById('rci-u').value = l; go(); };
 }
-const ROTAS = { historico: vHistorico, receber: vReceber, contas: vContasPagar, estoque: () => vEstoque(false), precos: vPrecos, uso: vUso, tarefas: vTarefas, sugestoes: vSugestoes, projecao: () => vEstoque(true), painel: vPainel, lancar: vLancar, fechamento: vFechamento, metas: vMetas, avisos: vAvisos, vendas: () => { location.hash = '#/faturamento'; }, faturamento: () => { S._vt = 'faturado'; return vVendas(); }, liquidado: () => { S._vt = 'liquidado'; return vVendas(); }, formas: () => vFormas(), semfin: vSemFin, chat: vChat, inicio: vInicio, importar: vImportar, tabela: vTabela, geral: vGeral, pagar: vPagar, pessoas: vPessoas, backup: vBackup, minhasvendas: vMinhasVendas, meu: () => vMeu(S.me._sim ? S.me : undefined), ver: vVer };
+const ROTAS = { historico: vHistorico, receber: vReceber, contas: vContasPagar, estoque: () => vEstoque(false), precos: vPrecos, uso: vUso, tarefas: vTarefas, sugestoes: vSugestoes, projecao: () => vEstoque(true), pedidos: vPedidos, painel: vPainel, lancar: vLancar, fechamento: vFechamento, metas: vMetas, avisos: vAvisos, vendas: () => { location.hash = '#/faturamento'; }, faturamento: () => { S._vt = 'faturado'; return vVendas(); }, liquidado: () => { S._vt = 'liquidado'; return vVendas(); }, formas: () => vFormas(), semfin: vSemFin, chat: vChat, inicio: vInicio, importar: vImportar, tabela: vTabela, geral: vGeral, pagar: vPagar, pessoas: vPessoas, backup: vBackup, minhasvendas: vMinhasVendas, meu: () => vMeu(S.me._sim ? S.me : undefined), ver: vVer };
 /* Uso para o ranking: uma vez por tela por dia, e cada busca de preço diferente. Só a quantidade; o texto pesquisado não sai daqui.
    Administrador e "ver como" não contam. Nunca atrapalha a tela se falhar. */
 const USO = { feito: new Set(), tm: 0 };
@@ -3567,10 +3737,11 @@ async function abreSino() {
   const its = (S.sino && S._sinoDe === S.me.id && S.sino.itens) || [];
   const rotas = menu().map((x) => x[0]);
   const lin = (n, i) => { const vai = n.rota && rotas.includes(n.rota);
-    return `<${vai ? 'button type="button"' : 'div'} class="sino-i${n.nova ? ' nova' : ''}${n.alerta ? ' al' : ''}" ${vai ? `data-n="${i}"` : ''}><span class="si">${ic(n.ico || 'bell', 18)}</span><span class="st"><b>${esc(n.t)}</b>${n.d ? `<span>${msgHTML(n.d)}</span>` : ''}<small>${quandoSino(n.em)}</small></span></${vai ? 'button' : 'div'}>`; };
+    return `<${vai ? 'button type="button"' : 'div'} class="sino-i${n.nova ? ' nova' : ''}${n.alerta ? ' al' : ''}" ${vai ? `data-n="${i}"` : ''}><span class="si">${ic(n.ico || 'bell', 18)}</span><span class="st"><b>${esc(n.t)}</b>${n.d ? `<span>${msgHTML(n.d)}</span>` : ''}<small>${quandoSino(n.em)}</small></span></${vai ? 'button' : 'div'}>${sinoPedido(n)}`; };
   const idx = its.map((n, i) => [n, i]), nov = idx.filter(([n]) => n.nova), ant = idx.filter(([n]) => !n.nova);
   w.querySelector('.sino-l').innerHTML = its.length ? (nov.length ? `<div class="sino-g">Novas</div>${nov.map(([n, i]) => lin(n, i)).join('')}` : '') + (ant.length ? `<div class="sino-g">Anteriores</div>${ant.map(([n, i]) => lin(n, i)).join('')}` : '')
     : '<p class="vazio">Nenhuma notificação por enquanto.</p>';
+  ligaSinoPedido(w);
   w.querySelectorAll('[data-n]').forEach((b) => (b.onclick = () => { const n = its[+b.dataset.n]; fecha();
     if (n.mes) { S.mes = n.mes; try { localStorage.setItem('mes', n.mes); } catch (e) {} }
     if (n.per && n.rota === 'contas') S._cpf = { u: '', per: n.per, cat: '', busca: '', aba: 'abertos', mais: 0 };
