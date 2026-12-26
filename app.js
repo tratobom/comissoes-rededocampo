@@ -439,6 +439,78 @@ ${trocada ? '<br><b>Atenção: pelo nome, o arquivo parece ser da outra loja. Co
     } catch (e) { if (minha === vez) res.innerHTML = `<div class="aviso laranja" style="margin:0">${ic('info')}<div>${esc(e.message || String(e))}</div></div>`; } };
   arq.onchange = () => { const l = arq.files[0] && pelaNome(arq.files[0].name); if (l) sel.value = l; go(); }; sel.onchange = go;
 }
+/* ---------------- Transferência entre lojas ----------------
+   Uma lista aberta para cada sentido (matriz → filial e filial → matriz). Todos colocam produtos; no dia do carro alguém marca
+   no celular o que foi colocado e finaliza; quem recebe confere do mesmo jeito. As marcações ficam no banco. O que não foi marcado continua na lista para a próxima viagem. A baixa no Órix continua sendo feita lá. */
+const trRota = (o) => `${curtoUnid(o)} → ${curtoUnid(o === 'ita' ? 'pa' : 'ita')}`;
+const trHora = (em) => new Date(em).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }).replace(',', ' às');
+async function vTransf() {
+  const me = S.me; const F = S._tr || (S._tr = { o: me.unidade === 'ita' ? 'pa' : 'ita', carga: false, rec: 0, prod: null });
+  const [P, , prods] = await Promise.all([q(sb.rpc('transf_painel')), D.unidades(), pcProdutos().catch(() => [])]);
+  const sit = {}; prods.forEach((p) => (sit[p.codigo] = p[F.o]));
+  const its = P.itens.filter((x) => x.origem === F.o), cargas = P.cargas.filter((c) => c.origem === F.o), n = (o) => P.itens.filter((x) => x.origem === o).length;
+  const marc = its.filter((x) => x.no_carro);
+  const linha = (x) => { const s = x.codigo && PR_SIT[sit[x.codigo]];
+    return `<div class="tr-it${F.carga && x.no_carro ? ' tr-ok' : ''}" data-tr-id="${x.id}">${F.carga ? `<input type="checkbox" data-tr-ok ${x.no_carro ? 'checked' : ''} aria-label="Já está no carro">` : ''}
+<div class="tr-n"><b>${esc(x.nome)}</b><small>${[x.codigo ? 'Cód. ' + esc(x.codigo) : 'fora do cadastro', esc(x.autor_nome), x.obs ? esc(x.obs) : ''].filter(Boolean).join(' · ')}</small>${s && sit[x.codigo] !== 'tem' ? `<span class="chip ${s[0]}">${s[1]} em ${esc(curtoUnid(F.o))}</span>` : ''}</div>
+<input class="inp tr-q" data-tr-q value="${esc(x.qtd || '')}" maxlength="30" placeholder="Qtd." aria-label="Quantidade de ${esc(x.nome)}">${F.carga ? '' : `<button class="icon-btn" data-tr-x aria-label="Tirar ${esc(x.nome)} da lista">✕</button>`}</div>`; };
+  const rec = F.rec && cargas.find((c) => c.id === F.rec && !c.recebido_por); if (rec) return telaRecebe(rec, F, P.equipe);
+  const falt = (c) => (c.recebido_por ? c.itens.filter((x) => !x.chegou).length : 0);
+  shell('transf', `${topo('Transferência entre lojas', 'Coloque aqui o que precisa ir de uma loja para a outra.', '', false)}
+<div class="abas tr-abas" role="tablist">${['ita', 'pa'].map((o) => `<button role="tab" data-tr-o="${o}" class="${F.o === o ? 'on' : ''}">${trRota(o)} (${n(o)})</button>`).join('')}</div>
+${F.carga ? `<div class="aviso" style="margin-bottom:14px">${ic('info')}<div><b>Carregando o carro.</b> Marque o que já foi colocado e acerte a quantidade. O que ficar sem marcar continua na lista para a próxima viagem.</div></div>`
+    : `<form class="card pad tr-add" id="tr-f"><div class="tr-busca"><input class="inp" id="tr-b" type="search" autocomplete="off" placeholder="Produto para ${esc(curtoUnid(F.o === 'ita' ? 'pa' : 'ita'))}: nome ou código" aria-label="Produto"><div id="tr-r" class="pc-res"></div></div><input class="inp tr-q" id="tr-qt" maxlength="30" placeholder="Qtd." aria-label="Quantidade"><button class="btn" type="submit">${ic('plus', 18)} Colocar</button><input class="inp tr-obs" id="tr-ob" maxlength="120" placeholder="Observação (se precisar)" aria-label="Observação"></form>`}
+<div class="card pad"><div class="tr-cab"><h2 style="font-size:22px">${F.carga ? `No carro: ${marc.length} de ${its.length}` : 'Próxima viagem'}</h2>${its.length && F.carga ? '<button class="btn sec sg-b" data-tr-todos>Marcar todos</button>' : ''}</div>
+${its.map(linha).join('') || '<div class="vazio">Nenhum produto na lista ainda.</div>'}
+${its.length ? `<div class="acoes" style="justify-content:flex-end;margin-top:14px">${F.carga ? `<button class="btn sec" data-tr-volta>Voltar</button><button class="btn" data-tr-fim ${marc.length ? '' : 'disabled'}>${ic('check', 18)} Finalizar carga (${marc.length})</button>` : '<button class="btn sol" data-tr-carga>Carregar o carro</button>'}</div>` : ''}</div>
+${!F.carga && cargas.length ? `<h2 style="font-size:22px;margin:20px 0 10px">Cargas enviadas</h2>${cargas.map((c) => `<details class="card pad tr-carga" data-tr-c="${c.id}"><summary><div class="tr-n"><b>${trHora(c.saiu_em)}</b><small>${c.itens.length} produto${c.itens.length > 1 ? 's' : ''} · motorista ${esc(c.motorista)}</small></div><span class="chip ${falt(c) ? 'al' : c.recebido_por ? 'ok' : 'sol'}">${falt(c) ? `Faltou ${falt(c)}` : c.recebido_por ? 'Recebida ✓' : 'A caminho'}</span></summary>
+${trQuem(c)}<div class="pc-lst">${c.itens.map((x) => `<div><span>${esc(x.nome)}<small class="tr-cod">${x.codigo ? 'Cód. ' + esc(x.codigo) : 'fora do cadastro'}</small></span>${c.recebido_por && !x.chegou ? '<span class="chip al">Não chegou</span>' : ''}<b>${esc(x.qtd || '')}</b></div>`).join('')}</div>${c.recebido_por ? '' : `<button class="btn tr-larg" data-tr-rec>${ic('check', 18)} Conferir chegada</button>`}</details>`).join('')}` : ''}`);
+  const cada = (s, f) => $app.querySelectorAll(s).forEach(f), idDe = (e) => Number(e.closest('[data-tr-id]').dataset.trId);
+  const faz = (s, f) => cada(s, (b) => (b.onclick = async () => { b.disabled = true; try { if ((await f(b)) !== false) return render(); } catch (e) { erro(e); } b.disabled = false; }));
+  cada('[data-tr-o]', (b) => (b.onclick = () => { S._tr = { o: b.dataset.trO, carga: false, rec: 0, prod: null }; render(); }));
+  cada('[data-tr-q]', (e) => (e.onchange = async () => { const x = its.find((y) => y.id === idDe(e)); try { await q(sb.rpc('transf_quantidade', { p_id: x.id, p_qtd: e.value.trim() || null })); x.qtd = e.value.trim(); } catch (er) { erro(er); e.value = x.qtd || ''; } }));
+  cada('[data-tr-ok]', (e) => (e.onchange = async () => { try { await q(sb.rpc('transf_marcar', { p_ids: [idDe(e)], p_ok: e.checked })); render(); } catch (er) { erro(er); e.checked = !e.checked; } }));
+  faz('[data-tr-x]', (b) => { const x = its.find((y) => y.id === idDe(b)); return confirm(`Tirar ${x.nome} da lista?`) ? q(sb.rpc('transf_tirar', { p_id: x.id })) : false; });
+  faz('[data-tr-carga]', () => { F.carga = true; }); faz('[data-tr-volta]', () => { F.carga = false; }); faz('[data-tr-todos]', () => q(sb.rpc('transf_marcar', { p_ids: its.map((x) => x.id), p_ok: true })));
+  cada('[data-tr-fim]', (b) => (b.onclick = () => abreFimTransf(F.o, marc.length, its.length - marc.length, P.equipe, async (m, c) => {
+    await q(sb.rpc('transf_finalizar', { p_origem: F.o, p_ids: marc.map((x) => x.id), p_motorista: m, p_carregou: c })); F.carga = false; toast('Carga finalizada. Boa viagem! 🚚', 3500); })));
+  faz('[data-tr-rec]', (b) => { F.rec = Number(b.closest('[data-tr-c]').dataset.trC); window.scrollTo(0, 0); });
+  const f = document.getElementById('tr-f'); if (!f) return; const bu = document.getElementById('tr-b'), res = document.getElementById('tr-r'), qt = document.getElementById('tr-qt'); let tm;
+  if (F.foco) { F.foco = 0; bu.focus(); }
+  bu.oninput = () => { F.prod = null; clearTimeout(tm); tm = setTimeout(() => { const t = semAcento(bu.value).replace(/[^a-z0-9]+/g, ' ').split(' ').filter(Boolean); if (t.join('').length < 2) { res.innerHTML = ''; return; }
+    const l = prods.filter((p) => t.every((k) => p._k.includes(' ' + k))).slice(0, 7);
+    res.innerHTML = l.map((p, i) => { const s = PR_SIT[p[F.o]]; return `<button type="button" data-i="${i}"><b>${esc(p.nome)}</b><small>Cód. ${esc(p.codigo)}${s ? ` · ${s[1]} em ${esc(curtoUnid(F.o))}` : ''}</small></button>`; }).join('') || '<small class="pc-nada">Não achei no cadastro. Se quiser, coloque assim mesmo.</small>';
+    res.querySelectorAll('[data-i]').forEach((b) => (b.onclick = () => { F.prod = l[b.dataset.i]; bu.value = F.prod.nome; res.innerHTML = ''; qt.focus(); })); }, 200); };
+  f.onsubmit = async (e) => { e.preventDefault(); const nome = bu.value.trim(); if (nome.length < 3) { toast('Escreva o produto.'); bu.focus(); return; }
+    if (!F.prod && res.querySelector('[data-i]') && !confirm(`"${nome}" não foi escolhido na lista. Colocar assim mesmo?`)) return;
+    const bt = f.querySelector('[type=submit]'); bt.disabled = true;
+    try { const r = await q(sb.rpc('transf_colocar', { p_origem: F.o, p_codigo: F.prod ? F.prod.codigo : null, p_nome: nome, p_qtd: qt.value.trim() || null, p_obs: document.getElementById('tr-ob').value.trim() || null })); F.prod = null; F.foco = 1; toast(r && r.ja_estava ? 'Esse produto já estava na lista.' : 'Colocado na lista.'); render(); } catch (er) { erro(er); bt.disabled = false; } };
+}
+const trNomes = (eq) => `<datalist id="tr-eq">${(eq || []).map((n) => `<option value="${esc(n)}"></option>`).join('')}</datalist>`;
+const trQuem = (c) => `<div class="tr-quem">${[['Motorista', c.motorista], ['Quem carregou', c.carregou], ['Quem recebeu', c.recebeu]].map(([l, v]) => `<div><small>${l}</small><b>${v ? esc(v) : '—'}</b></div>`).join('')}</div>`;
+function abreFimTransf(o, n, fica, eq, envia) { // motorista e quem carregou, antes de fechar a carga
+  const w = document.createElement('div'); w.className = 'modal-fundo';
+  w.innerHTML = `<form class="modal pc-form" role="dialog" aria-modal="true" aria-labelledby="trf-t"><h2 id="trf-t" style="font-size:24px">Finalizar carga</h2><p style="color:var(--suave)">${trRota(o)} · ${n} produto${n > 1 ? 's' : ''} no carro.${fica ? ` ${fica} sem marcar continua${fica > 1 ? 'm' : ''} na lista para a próxima viagem.` : ''}</p>
+<label class="campo">Motorista<input class="inp" name="mot" list="tr-eq" required minlength="2" maxlength="60" autocomplete="off" placeholder="Quem vai dirigir"></label>
+<label class="campo">Quem carregou o carro<input class="inp" name="car" list="tr-eq" required minlength="2" maxlength="80" autocomplete="off" value="${esc(S.me.nome)}"></label>${trNomes(eq)}
+<div class="acoes" style="justify-content:flex-end"><button type="button" class="btn sec" data-x>Cancelar</button><button class="btn" type="submit">${ic('check', 18)} Finalizar carga</button></div></form>`;
+  document.body.appendChild(w); const f = w.querySelector('form'); w.onclick = (e) => { if (e.target === w || e.target.closest('[data-x]')) w.remove(); }; f.mot.focus();
+  f.onsubmit = async (e) => { e.preventDefault(); const m = f.mot.value.trim(), c = f.car.value.trim(); if (m.length < 2 || c.length < 2) { toast('Preencha o motorista e quem carregou.'); return; } const bt = f.querySelector('[type=submit]'); bt.disabled = true; try { await envia(m, c); w.remove(); render(); } catch (er) { erro(er); bt.disabled = false; } };
+}
+function telaRecebe(c, F, eq) { // quem recebe marca o que desceu do carro
+  const ok = c.itens.filter((x) => x.chegou), falta = c.itens.length - ok.length;
+  shell('transf', `${topo('Conferir chegada', `${trRota(c.origem)} · saiu ${trHora(c.saiu_em)} · motorista ${esc(c.motorista)}`, '', false)}
+<div class="card pad"><div class="tr-cab"><h2 style="font-size:22px">Chegou: ${ok.length} de ${c.itens.length}</h2>${falta ? '<button class="btn sec sg-b" data-rc-todos>Marcar todos</button>' : ''}</div>
+${c.itens.map((x) => `<label class="tr-it${x.chegou ? ' tr-ok' : ''}"><input type="checkbox" data-rc="${x.id}" ${x.chegou ? 'checked' : ''}><div class="tr-n"><b>${esc(x.nome)}</b>${x.obs ? `<small>${esc(x.obs)}</small>` : ''}</div><b>${esc(x.qtd || '')}</b></label>`).join('')}
+<label class="campo" style="margin-top:14px">Quem recebeu a carga<input class="inp" id="rc-quem" list="tr-eq" maxlength="80" autocomplete="off" value="${esc(F.recebeu || S.me.nome)}"></label>${trNomes(eq)}
+<div class="acoes" style="justify-content:flex-end;margin-top:14px"><button class="btn sec" data-rc-volta>Voltar</button><button class="btn" data-rc-fim ${ok.length ? '' : 'disabled'}>${ic('check', 18)} Confirmar chegada</button></div></div>`);
+  const marca = async (ids, v) => { try { await q(sb.rpc('transf_conferir', { p_ids: ids, p_ok: v })); } catch (e) { erro(e); } render(); };
+  $app.querySelectorAll('[data-rc]').forEach((e) => (e.onchange = () => marca([Number(e.dataset.rc)], e.checked)));
+  const td = $app.querySelector('[data-rc-todos]'); if (td) td.onclick = () => marca(c.itens.map((x) => x.id), true);
+  $app.querySelector('[data-rc-volta]').onclick = () => { F.rec = 0; render(); };
+  const fm = $app.querySelector('[data-rc-fim]'); const qr = document.getElementById('rc-quem'); qr.oninput = () => (F.recebeu = qr.value); fm.onclick = async () => { const quem = qr.value.trim(); if (quem.length < 2) { toast('Escreva quem recebeu.'); qr.focus(); return; } if (!confirm(falta ? `${falta} produto${falta > 1 ? 's' : ''} sem marcar vai aparecer como "Não chegou". Confirmar assim?` : 'Tudo chegou. Confirmar?')) return;
+    fm.disabled = true; try { await q(sb.rpc('transf_receber', { p_carga: c.id, p_recebeu: quem })); F.rec = 0; F.recebeu = ''; toast('Chegada confirmada.', 3000); render(); } catch (e) { erro(e); fm.disabled = false; } };
+}
 /* ---------------- Pedidos de compra ----------------
    A equipe avisa o que precisa ser comprado: produto que a loja já trabalha ou produto novo que os clientes estão procurando.
    Todos veem a lista (evita pedir duas vezes) e podem marcar "Também preciso". Quem compra (tabela compradores) muda a situação
@@ -1090,12 +1162,12 @@ function menu() {
   if (!me.is_admin && !me.is_financeiro && me.ativo) it.push(['inicio', 'home', 'Início', 'Início']); // equipe: o que tem para fazer hoje
   if (!me.is_admin && (me.is_vendedor || Number(me.pct_geral) > 0)) it.push(['meu', 'coin', 'Meu painel', 'Meu painel']);
   if (!me.is_admin && me.is_vendedor) it.push(['minhasvendas', 'trend', 'Minhas vendas', 'Vendas']);
-  if (me.ativo) it.push(['precos', 'tag', 'Consulta de preços', 'Preços'], ['pedidos', 'plus', 'Pedidos de compra', 'Pedir'], ['tarefas', 'check', 'Tarefas do dia', 'Tarefas'], ['uso', 'target', 'Ranking de uso', 'Ranking'], ['sugestoes', 'bulb', NOME_SUG, 'Espantalho'], ['chat', 'chat', 'Mensagens', 'Mensagens']); // todo mundo
+  if (me.ativo) it.push(['precos', 'tag', 'Consulta de preços', 'Preços'], ['pedidos', 'plus', 'Pedidos de compra', 'Pedir'], ['transf', 'shop', 'Transferência entre lojas', 'Transferir'], ['tarefas', 'check', 'Tarefas do dia', 'Tarefas'], ['uso', 'target', 'Ranking de uso', 'Ranking'], ['sugestoes', 'bulb', NOME_SUG, 'Espantalho'], ['chat', 'chat', 'Mensagens', 'Mensagens']); // todo mundo
   return me.soLeitura ? it.filter((x) => x[0] !== 'importar') : it; // somente leitura não importa
 }
 /* Áreas do sistema: cada tela pertence a uma. Área nova = uma linha em GRUPOS + as telas em GRUPO_DA. */
 const GRUPOS = [['ini', 'home', 'Início'], ['com', 'coin', 'Comissões'], ['ven', 'trend', 'Vendas'], ['fin', 'cal', 'Financeiro'], ['est', 'box', 'Estoque'], ['eqp', 'target', 'Equipe'], ['msg', 'chat', 'Mensagens'], ['adm', 'users', 'Administração']];
-const GRUPO_DA = { inicio: 'ini', painel: 'com', lancar: 'com', fechamento: 'com', metas: 'com', tabela: 'com', geral: 'com', pagar: 'com', meu: 'com', minhasvendas: 'ven', vendas: 'ven', importar: 'ven', faturamento: 'ven', liquidado: 'ven', formas: 'ven', receber: 'fin', contas: 'fin', estoque: 'est', projecao: 'est', pedidos: 'est', precos: 'est', tarefas: 'eqp', uso: 'eqp', sugestoes: 'eqp', chat: 'msg', pessoas: 'adm', avisos: 'adm', historico: 'adm', backup: 'adm' };
+const GRUPO_DA = { inicio: 'ini', painel: 'com', lancar: 'com', fechamento: 'com', metas: 'com', tabela: 'com', geral: 'com', pagar: 'com', meu: 'com', minhasvendas: 'ven', vendas: 'ven', importar: 'ven', faturamento: 'ven', liquidado: 'ven', formas: 'ven', receber: 'fin', contas: 'fin', estoque: 'est', projecao: 'est', pedidos: 'est', transf: 'est', precos: 'est', tarefas: 'eqp', uso: 'eqp', sugestoes: 'eqp', chat: 'msg', pessoas: 'adm', avisos: 'adm', historico: 'adm', backup: 'adm' };
 const gruposMenu = (it) => GRUPOS.map(([id, i, l]) => ({ id, i, l, itens: it.filter((x) => (GRUPO_DA[x[0]] || 'com') === id) })).filter((g) => g.itens.length);
 function gruposAbertos() { try { return new Set(JSON.parse(localStorage.getItem('menu-aberto') || '[]')); } catch (e) { return new Set(); } }
 function salvaAbertos(s) { try { localStorage.setItem('menu-aberto', JSON.stringify([...s])); } catch (e) {} }
@@ -1134,14 +1206,14 @@ function shell(rota, html) {
 <header class="mtop"><a href="#/" class="mlogo"><img src="logo.png" alt="Rede do Campo · Trato Bom"></a><div style="display:flex;align-items:center;gap:6px">${sim ? '' : `<button class="icon-btn sino" data-sino aria-label="Notificações">${ic('bell', 22)}<i class="sino-n" hidden></i></button>`}<span class="avatar" title="${esc(me.nome)}">${ini}</span><button class="icon-btn" data-sair aria-label="Sair">${ic('logout')}</button></div></header>
 <aside class="side"><div class="logo"><img src="logo.png" alt="Rede do Campo · Trato Bom"></div>${sim ? '' : `<button type="button" class="sino sino-d" data-sino>${ic('bell')}<span>Notificações</span><i class="sino-n" hidden></i></button>`}<nav${agrupar ? ' class="agrupado"' : ''}>${side}</nav>
 <div class="eu"><span class="avatar">${ini}</span><div class="nm">${esc(me.nome)}<small>${papel}</small></div><button class="icon-btn" data-sair aria-label="Sair" style="color:#B8D4B9">${ic('logout', 18)}</button></div></aside>
-<main class="main">${sim ? `<div class="sim-faixa nao-print">${ic('eye', 18)}<span>Você está vendo o sistema como <b>${esc(me.nome)}</b> (${esc(papel)}). Nada pode ser alterado aqui.</span><button type="button" id="sim-sair">Voltar para mim</button></div>` : ''}<div class="wrap">${me.soLeitura && !sim && !['tarefas', 'semfin', 'chat', 'pedidos'].includes(rota) ? `<div class="aviso nao-print" style="margin-bottom:14px">${ic('eye')}<div><b>Modo somente leitura.</b> Você vê tudo, mas não consegue alterar nada.</div></div>` : ''}${faixaAniversario()}<div id="tf-aviso"></div>${!sim && !['meu', 'painel', 'inicio', 'ver', 'chat'].includes(rota) && localStorage.getItem('esp-ola-' + me.id) !== hojeISO() ? saudacaoEsp(me, { fechar: true }) : ''}${html}</div></main>
+<main class="main">${sim ? `<div class="sim-faixa nao-print">${ic('eye', 18)}<span>Você está vendo o sistema como <b>${esc(me.nome)}</b> (${esc(papel)}). Nada pode ser alterado aqui.</span><button type="button" id="sim-sair">Voltar para mim</button></div>` : ''}<div class="wrap">${me.soLeitura && !sim && !['tarefas', 'semfin', 'chat', 'pedidos', 'transf'].includes(rota) ? `<div class="aviso nao-print" style="margin-bottom:14px">${ic('eye')}<div><b>Modo somente leitura.</b> Você vê tudo, mas não consegue alterar nada.</div></div>` : ''}${faixaAniversario()}<div id="tf-aviso"></div>${!sim && !['meu', 'painel', 'inicio', 'ver', 'chat'].includes(rota) && localStorage.getItem('esp-ola-' + me.id) !== hojeISO() ? saudacaoEsp(me, { fechar: true }) : ''}${html}</div></main>
 ${it.length > 1 ? `<nav class="mnav" aria-label="Menu">${mob}</nav>` : ''}${sim || rota === 'chat' || !me.ativo ? '' : `<a href="#/chat" class="ch-fab nao-print" aria-label="Mensagens" title="Mensagens">${ic('chat', 28)}</a>`}</div>`;
   $app.querySelectorAll('[data-sair]').forEach((b) => (b.onclick = async () => { if (S.eu) return sairVerComo(); await sb.auth.signOut(); }));
   const ss = document.getElementById('sim-sair'); if (ss) ss.onclick = sairVerComo;
   if (!sim) ligaSino();
   avisoTarefas(rota); avisoChat();
   const ex = $app.querySelector('[data-esp-x]'); if (ex) ex.onclick = () => { localStorage.setItem('esp-ola-' + me.id, hojeISO()); ex.closest('.esp-ola').remove(); };
-  if (me.soLeitura && (sim || !['tarefas', 'semfin', 'chat', 'pedidos'].includes(rota))) travaLeitura();
+  if (me.soLeitura && (sim || !['tarefas', 'semfin', 'chat', 'pedidos', 'transf'].includes(rota))) travaLeitura();
   const fx = $app.querySelector('[data-aniv-x]'); if (fx) fx.onclick = () => { const f = fx.closest('[data-aniv]'); try { localStorage.setItem('aniv-visto', f.dataset.aniv); } catch (e) {} f.remove(); };
   $app.querySelectorAll('[data-grp]').forEach((b) => (b.onclick = () => {
     const box = b.parentElement; if (box.classList.contains('ativo')) return; // a área da tela atual não fecha
@@ -3662,7 +3734,7 @@ ${muito ? `<br><b>Atenção: muitos títulos sumiram (${sim.recebidos} de ${sim.
   document.getElementById('rci-u').onchange = go;
   document.getElementById('rci-arq').onchange = () => { const f = document.getElementById('rci-arq').files[0], l = f && lojaPeloNome(f.name); if (l) document.getElementById('rci-u').value = l; go(); };
 }
-const ROTAS = { historico: vHistorico, receber: vReceber, contas: vContasPagar, estoque: () => vEstoque(false), precos: vPrecos, uso: vUso, tarefas: vTarefas, sugestoes: vSugestoes, projecao: () => vEstoque(true), pedidos: vPedidos, painel: vPainel, lancar: vLancar, fechamento: vFechamento, metas: vMetas, avisos: vAvisos, vendas: () => { location.hash = '#/faturamento'; }, faturamento: () => { S._vt = 'faturado'; return vVendas(); }, liquidado: () => { S._vt = 'liquidado'; return vVendas(); }, formas: () => vFormas(), semfin: vSemFin, chat: vChat, inicio: vInicio, importar: vImportar, tabela: vTabela, geral: vGeral, pagar: vPagar, pessoas: vPessoas, backup: vBackup, minhasvendas: vMinhasVendas, meu: () => vMeu(S.me._sim ? S.me : undefined), ver: vVer };
+const ROTAS = { historico: vHistorico, receber: vReceber, contas: vContasPagar, estoque: () => vEstoque(false), precos: vPrecos, uso: vUso, tarefas: vTarefas, sugestoes: vSugestoes, projecao: () => vEstoque(true), pedidos: vPedidos, transf: vTransf, painel: vPainel, lancar: vLancar, fechamento: vFechamento, metas: vMetas, avisos: vAvisos, vendas: () => { location.hash = '#/faturamento'; }, faturamento: () => { S._vt = 'faturado'; return vVendas(); }, liquidado: () => { S._vt = 'liquidado'; return vVendas(); }, formas: () => vFormas(), semfin: vSemFin, chat: vChat, inicio: vInicio, importar: vImportar, tabela: vTabela, geral: vGeral, pagar: vPagar, pessoas: vPessoas, backup: vBackup, minhasvendas: vMinhasVendas, meu: () => vMeu(S.me._sim ? S.me : undefined), ver: vVer };
 /* Uso para o ranking: uma vez por tela por dia, e cada busca de preço diferente. Só a quantidade; o texto pesquisado não sai daqui.
    Administrador e "ver como" não contam. Nunca atrapalha a tela se falhar. */
 const USO = { feito: new Set(), tm: 0 };

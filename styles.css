@@ -953,3 +953,14 @@ button.sino-i:hover{background:#F6F3EB}
 .pc-comp{margin-bottom:12px}.pc-lst{margin-top:10px}.pc-lst>div{display:flex;gap:10px;align-items:center;border-top:1px solid #F0ECE2;padding:9px 0}.pc-lst>div>span{flex:1;min-width:0;overflow-wrap:anywhere}.pc-lst b{white-space:nowrap}
 .pc-larga{max-width:760px}.pc-lidos>div{display:grid;grid-template-columns:22px 1fr 110px;gap:4px 10px;align-items:center;border-top:1px solid #F0ECE2;padding:10px 0}.pc-lidos>div:first-child{border-top:0}.pc-lidos input[type=checkbox]{width:20px;height:20px}.pc-lidos b,.pc-lidos small{overflow-wrap:anywhere}.pc-lidos small{display:block;color:var(--suave);font-size:13px}.pc-lidos .lnk{grid-column:2;justify-self:start;font-size:13px}.pc-off b{color:var(--suave)}.pc-duv{color:var(--alerta-fg);font-weight:700}.pc-quem{margin-top:8px;font-size:14px;color:var(--g700)}.pc-quem svg{vertical-align:-3px}
 .sino-pc{display:flex;gap:12px;align-items:center;padding:0 10px 10px 56px;font-size:14px;color:var(--g700)}
+
+/* transferência entre lojas */
+.tr-abas{display:flex;max-width:560px}.tr-abas button{flex:1;padding:6px 10px}
+.tr-add{display:flex;gap:10px;align-items:flex-start;margin-bottom:14px}.tr-busca{flex:1;min-width:0}.inp.tr-q{width:104px;flex:none}
+.tr-cab{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:6px}
+.tr-it{display:flex;gap:10px;align-items:center;border-top:1px solid #F0ECE2;padding:10px 0}.tr-it input[type=checkbox]{width:24px;height:24px;flex:none}.tr-n{flex:1;min-width:0;overflow-wrap:anywhere}.tr-n small{display:block;color:var(--suave);font-size:13px}.tr-ok{background:#F3F8EF}
+.tr-carga{margin-bottom:10px}.tr-carga summary{display:flex;gap:10px;align-items:center;cursor:pointer;list-style:none}.tr-carga summary::-webkit-details-marker{display:none}
+@media (max-width:560px){.tr-add{flex-wrap:wrap}.tr-busca{flex:1 1 100%}.tr-add .btn{flex:1}.inp.tr-q{width:112px;padding-left:10px;padding-right:6px}}
+.tr-add{flex-wrap:wrap}.inp.tr-obs{flex:1 1 100%}.tr-busca{flex:1 1 200px}.btn.tr-larg{width:100%;margin-top:12px}.tr-cod{display:block;color:var(--suave);font-size:13px}
+label.tr-it{cursor:pointer}
+.tr-add>.btn{order:9;flex:1 1 100%}.tr-quem{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:12px;background:#F8F6F0;border-radius:10px;padding:10px 12px}.tr-quem small{display:block;color:var(--suave);font-size:12.5px}.tr-quem b{overflow-wrap:anywhere}
