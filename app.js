@@ -1108,7 +1108,7 @@ async function cardFormasDia() {
   const semana = ['Domingo', 'Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado'][new Date(dia + 'T12:00:00').getDay()];
   const rot = dia === hoje ? 'Hoje' : dia === ontem ? 'Ontem' : 'Dia ' + dataBR(dia).slice(0, 5);
   return `<div class="card pad vh" style="margin-bottom:18px">
-<div class="vh-cab"><h2 style="font-size:24px">${dia === hoje ? 'Vendas de hoje' : 'Vendas do dia'}</h2><small>${semana}, ${dataBR(dia)}${dia !== hoje ? ' · último dia importado' : ''} · dados do Órix</small></div>
+<div class="vh-cab"><h2 style="font-size:24px">${dia === hoje ? 'Vendas de hoje' : 'Vendas do dia'}</h2><small>${semana}, ${dataBR(dia)}${dia !== hoje ? ' · último dia importado' : ''} · dados do Órix</small></div><!--sinc-->
 ${blocoFormas({ T, Q, rotulo: rot, extraEsq: `<div class="vh-mes">No mês até agora: <b>${brl(totM)}</b> · ${dia === hoje ? 'hoje' : dataBR(dia).slice(0, 5)} = ${totM ? Math.round((tot / totM) * 100) : 0}%</div>` })}
 <div class="vh-rodape"><a href="#/formas" data-ir-formas>Ver por dia, mês e vendedor →</a></div></div>`;
 }
@@ -1197,7 +1197,7 @@ ${C.length ? `<div class="at-lista">${C.join('')}</div>` : '<div class="at-ok">�
       const sv = d.vendLoja(u.id), t = d.tot(d.porUnid[u.id] || []), ml = d.ML[u.id] != null ? d.ML[u.id] : t.meta, p = pctN(sv, ml), falta = Math.max(0, (ml || 0) - sv);
       return `<div class="vd-l"><div class="vd-cab"><b>${esc(curtoUnid(u.id))}</b>${chipPct(p)}</div><div class="vd-v">${brl(sv)}</div><small>${ml ? `de ${brl(ml)} da meta` : 'meta da loja não definida'}</small>${barra(p)}
 <small>${ml ? (falta ? `Faltam <b>${brl(falta)}</b>${dias ? ` · ${brl(falta / dias)} por dia até o fim do mês` : ''}` : '<b style="color:var(--g700)">Meta batida! 🎉</b>') : ''}</small></div>`; }).join('')}</div></div>`; }
-  shell('inicio', `${topo('Olá, ' + esc(me.nome.split(' ')[0]), 'O que precisa da sua atenção hoje')}${saudacaoEsp(me, { avisos: fa.n })}${fa.html}${atencao}${vendas}${d ? blocoRanking(d, minhaLoja, true) : ''}${formasDia || ''}${soFin ? '' : cardProxAniversarios()}`);
+  shell('inicio', `${topo('Olá, ' + esc(me.nome.split(' ')[0]), 'O que precisa da sua atenção hoje')}${saudacaoEsp(me, { avisos: fa.n })}${fa.html}${atencao}${vendas}${d ? blocoRanking(d, minhaLoja, true) : ''}${(formasDia || '').replace('<!--sinc-->', () => sinc)}${soFin ? '' : cardProxAniversarios()}`);
   ligaMes(); fa.ligar();
   $app.querySelectorAll('[data-rk]').forEach((b) => (b.onclick = () => { S._rk = b.dataset.rk; render(); }));
   $app.querySelectorAll('[data-ir-formas]').forEach((a) => (a.onclick = () => { S._vd = ''; S._vf = ''; }));
