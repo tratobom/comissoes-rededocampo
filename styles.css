@@ -964,3 +964,6 @@ button.sino-i:hover{background:#F6F3EB}
 .tr-add{flex-wrap:wrap}.inp.tr-obs{flex:1 1 100%}.tr-busca{flex:1 1 200px}.btn.tr-larg{width:100%;margin-top:12px}.tr-cod{display:block;color:var(--suave);font-size:13px}
 label.tr-it{cursor:pointer}
 .tr-add>.btn{order:9;flex:1 1 100%}.tr-quem{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:12px;background:#F8F6F0;border-radius:10px;padding:10px 12px}.tr-quem small{display:block;color:var(--suave);font-size:12.5px}.tr-quem b{overflow-wrap:anywhere}
+
+/* lançamento da transferência no Órix */
+.tr-carga summary{flex-wrap:wrap}.tr-carga summary .tr-n{flex:1 1 180px}.tr-orix{display:flex;justify-content:space-between;gap:10px;margin-top:12px;font-size:14px;color:var(--suave)}.tr-ox label{display:grid;grid-template-columns:22px 62px 1fr auto;gap:10px;align-items:center;border-top:1px solid #F0ECE2;padding:11px 0;cursor:pointer}.tr-ox label:has(:checked){opacity:.45}.tr-ox input{width:20px;height:20px}.tr-ox span{min-width:0;overflow-wrap:anywhere;font-size:14.5px}.tr-oc{font-size:17px;color:var(--g700)}.tr-oq{white-space:nowrap}

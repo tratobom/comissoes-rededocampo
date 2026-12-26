@@ -441,7 +441,8 @@ ${trocada ? '<br><b>Atenção: pelo nome, o arquivo parece ser da outra loja. Co
 }
 /* ---------------- Transferência entre lojas ----------------
    Uma lista aberta para cada sentido (matriz → filial e filial → matriz). Todos colocam produtos; no dia do carro alguém marca
-   no celular o que foi colocado e finaliza; quem recebe confere do mesmo jeito. As marcações ficam no banco. O que não foi marcado continua na lista para a próxima viagem. A baixa no Órix continua sendo feita lá. */
+   no celular o que foi colocado e finaliza; quem recebe confere do mesmo jeito. As marcações ficam no banco. O que não foi marcado continua na lista para a próxima viagem. A baixa no Órix continua sendo feita lá:
+   cada carga fica com "Falta lançar no Órix" até alguém marcar que lançou. */
 const trRota = (o) => `${curtoUnid(o)} → ${curtoUnid(o === 'ita' ? 'pa' : 'ita')}`;
 const trHora = (em) => new Date(em).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }).replace(',', ' às');
 async function vTransf() {
@@ -455,7 +456,7 @@ async function vTransf() {
 <div class="tr-n"><b>${esc(x.nome)}</b><small>${[x.codigo ? 'Cód. ' + esc(x.codigo) : 'fora do cadastro', esc(x.autor_nome), x.obs ? esc(x.obs) : ''].filter(Boolean).join(' · ')}</small>${s && sit[x.codigo] !== 'tem' ? `<span class="chip ${s[0]}">${s[1]} em ${esc(curtoUnid(F.o))}</span>` : ''}</div>
 <input class="inp tr-q" data-tr-q value="${esc(x.qtd || '')}" maxlength="30" placeholder="Qtd." aria-label="Quantidade de ${esc(x.nome)}">${F.carga ? '' : `<button class="icon-btn" data-tr-x aria-label="Tirar ${esc(x.nome)} da lista">✕</button>`}</div>`; };
   const rec = F.rec && cargas.find((c) => c.id === F.rec && !c.recebido_por); if (rec) return telaRecebe(rec, F, P.equipe);
-  const falt = (c) => (c.recebido_por ? c.itens.filter((x) => !x.chegou).length : 0);
+  const semOrix = cargas.filter((c) => !c.lancado_por); const falt = (c) => (c.recebido_por ? c.itens.filter((x) => !x.chegou).length : 0);
   shell('transf', `${topo('Transferência entre lojas', 'Coloque aqui o que precisa ir de uma loja para a outra.', '', false)}
 <div class="abas tr-abas" role="tablist">${['ita', 'pa'].map((o) => `<button role="tab" data-tr-o="${o}" class="${F.o === o ? 'on' : ''}">${trRota(o)} (${n(o)})</button>`).join('')}</div>
 ${F.carga ? `<div class="aviso" style="margin-bottom:14px">${ic('info')}<div><b>Carregando o carro.</b> Marque o que já foi colocado e acerte a quantidade. O que ficar sem marcar continua na lista para a próxima viagem.</div></div>`
@@ -463,8 +464,10 @@ ${F.carga ? `<div class="aviso" style="margin-bottom:14px">${ic('info')}<div><b>
 <div class="card pad"><div class="tr-cab"><h2 style="font-size:22px">${F.carga ? `No carro: ${marc.length} de ${its.length}` : 'Próxima viagem'}</h2>${its.length && F.carga ? '<button class="btn sec sg-b" data-tr-todos>Marcar todos</button>' : ''}</div>
 ${its.map(linha).join('') || '<div class="vazio">Nenhum produto na lista ainda.</div>'}
 ${its.length ? `<div class="acoes" style="justify-content:flex-end;margin-top:14px">${F.carga ? `<button class="btn sec" data-tr-volta>Voltar</button><button class="btn" data-tr-fim ${marc.length ? '' : 'disabled'}>${ic('check', 18)} Finalizar carga (${marc.length})</button>` : '<button class="btn sol" data-tr-carga>Carregar o carro</button>'}</div>` : ''}</div>
-${!F.carga && cargas.length ? `<h2 style="font-size:22px;margin:20px 0 10px">Cargas enviadas</h2>${cargas.map((c) => `<details class="card pad tr-carga" data-tr-c="${c.id}"><summary><div class="tr-n"><b>${trHora(c.saiu_em)}</b><small>${c.itens.length} produto${c.itens.length > 1 ? 's' : ''} · motorista ${esc(c.motorista)}</small></div><span class="chip ${falt(c) ? 'al' : c.recebido_por ? 'ok' : 'sol'}">${falt(c) ? `Faltou ${falt(c)}` : c.recebido_por ? 'Recebida ✓' : 'A caminho'}</span></summary>
-${trQuem(c)}<div class="pc-lst">${c.itens.map((x) => `<div><span>${esc(x.nome)}<small class="tr-cod">${x.codigo ? 'Cód. ' + esc(x.codigo) : 'fora do cadastro'}</small></span>${c.recebido_por && !x.chegou ? '<span class="chip al">Não chegou</span>' : ''}<b>${esc(x.qtd || '')}</b></div>`).join('')}</div>${c.recebido_por ? '' : `<button class="btn tr-larg" data-tr-rec>${ic('check', 18)} Conferir chegada</button>`}</details>`).join('')}` : ''}`);
+${!F.carga && semOrix.length ? `<div class="aviso laranja" style="margin-top:16px">${ic('info')}<div><b>${semOrix.length === 1 ? '1 carga falta' : semOrix.length + ' cargas faltam'} lançar no Órix.</b> Sem isso, o estoque de lá fica com diferença.</div></div>` : ''}
+${!F.carga && cargas.length ? `<h2 style="font-size:22px;margin:20px 0 10px">Cargas enviadas</h2>${cargas.map((c) => `<details class="card pad tr-carga" data-tr-c="${c.id}"><summary><div class="tr-n"><b>${trHora(c.saiu_em)}</b><small>${c.itens.length} produto${c.itens.length > 1 ? 's' : ''} · motorista ${esc(c.motorista)}</small></div><span class="chip ${falt(c) ? 'al' : c.recebido_por ? 'ok' : 'sol'}">${falt(c) ? `Faltou ${falt(c)}` : c.recebido_por ? 'Recebida ✓' : 'A caminho'}</span>${c.lancado_por ? '' : '<span class="chip al">Falta lançar no Órix</span>'}</summary>
+${trQuem(c)}<div class="pc-lst">${c.itens.map((x) => `<div><span>${esc(x.nome)}<small class="tr-cod">${x.codigo ? 'Cód. ' + esc(x.codigo) : 'fora do cadastro'}</small></span>${c.recebido_por && !x.chegou ? '<span class="chip al">Não chegou</span>' : ''}<b>${esc(x.qtd || '')}</b></div>`).join('')}</div>${c.recebido_por ? '' : `<button class="btn tr-larg" data-tr-rec>${ic('check', 18)} Conferir chegada</button>`}
+${c.lancado_por ? `<div class="tr-orix"><span>✓ Lançada no Órix por <b>${esc(c.lancado_por)}</b>, ${trHora(c.lancado_em)}</span><button type="button" class="lnk" data-tr-ox>ver lista</button></div>` : '<button class="btn sec tr-larg" data-tr-ox>Lançar no Órix</button>'}</details>`).join('')}` : ''}`);
   const cada = (s, f) => $app.querySelectorAll(s).forEach(f), idDe = (e) => Number(e.closest('[data-tr-id]').dataset.trId);
   const faz = (s, f) => cada(s, (b) => (b.onclick = async () => { b.disabled = true; try { if ((await f(b)) !== false) return render(); } catch (e) { erro(e); } b.disabled = false; }));
   cada('[data-tr-o]', (b) => (b.onclick = () => { S._tr = { o: b.dataset.trO, carga: false, rec: 0, prod: null }; render(); }));
@@ -475,6 +478,7 @@ ${trQuem(c)}<div class="pc-lst">${c.itens.map((x) => `<div><span>${esc(x.nome)}<
   cada('[data-tr-fim]', (b) => (b.onclick = () => abreFimTransf(F.o, marc.length, its.length - marc.length, P.equipe, async (m, c) => {
     await q(sb.rpc('transf_finalizar', { p_origem: F.o, p_ids: marc.map((x) => x.id), p_motorista: m, p_carregou: c })); F.carga = false; toast('Carga finalizada. Boa viagem! 🚚', 3500); })));
   faz('[data-tr-rec]', (b) => { F.rec = Number(b.closest('[data-tr-c]').dataset.trC); window.scrollTo(0, 0); });
+  cada('[data-tr-ox]', (b) => (b.onclick = () => abreOrix(cargas.find((c) => c.id === Number(b.closest('[data-tr-c]').dataset.trC)))));
   const f = document.getElementById('tr-f'); if (!f) return; const bu = document.getElementById('tr-b'), res = document.getElementById('tr-r'), qt = document.getElementById('tr-qt'); let tm;
   if (F.foco) { F.foco = 0; bu.focus(); }
   bu.oninput = () => { F.prod = null; clearTimeout(tm); tm = setTimeout(() => { const t = semAcento(bu.value).replace(/[^a-z0-9]+/g, ' ').split(' ').filter(Boolean); if (t.join('').length < 2) { res.innerHTML = ''; return; }
@@ -496,6 +500,19 @@ function abreFimTransf(o, n, fica, eq, envia) { // motorista e quem carregou, an
 <div class="acoes" style="justify-content:flex-end"><button type="button" class="btn sec" data-x>Cancelar</button><button class="btn" type="submit">${ic('check', 18)} Finalizar carga</button></div></form>`;
   document.body.appendChild(w); const f = w.querySelector('form'); w.onclick = (e) => { if (e.target === w || e.target.closest('[data-x]')) w.remove(); }; f.mot.focus();
   f.onsubmit = async (e) => { e.preventDefault(); const m = f.mot.value.trim(), c = f.car.value.trim(); if (m.length < 2 || c.length < 2) { toast('Preencha o motorista e quem carregou.'); return; } const bt = f.querySelector('[type=submit]'); bt.disabled = true; try { await envia(m, c); w.remove(); render(); } catch (er) { erro(er); bt.disabled = false; } };
+}
+const trNum = (t) => { const m = String(t || '').match(/\d+(?:[.,]\d+)?/); return m ? m[0].replace('.', ',') : ''; };
+function abreOrix(c) { // código e quantidade na ordem, para digitar a transferência no Órix
+  const com = c.itens.filter((x) => x.codigo), sem = c.itens.filter((x) => !x.codigo), semQ = com.filter((x) => !trNum(x.qtd)).length, w = document.createElement('div'); w.className = 'modal-fundo';
+  w.innerHTML = `<div class="modal pc-form" role="dialog" aria-modal="true" aria-labelledby="trx-t"><div><h2 id="trx-t" style="font-size:24px">Lançar no Órix</h2><p style="color:var(--suave)">${trRota(c.origem)} · saiu ${trHora(c.saiu_em)} · ${com.length} produto${com.length === 1 ? '' : 's'}</p></div>
+${semQ ? `<div class="aviso laranja" style="margin:0">${ic('info')}<div>${semQ} produto${semQ > 1 ? 's estão' : ' está'} sem quantidade. Confira antes de lançar.</div></div>` : ''}
+<div class="tr-ox">${com.map((x) => `<label><input type="checkbox"><b class="tr-oc">${esc(x.codigo)}</b><span>${esc(x.nome)}${c.recebido_por && !x.chegou ? ' <span class="chip al">Não chegou</span>' : ''}</span><b class="tr-oq${trNum(x.qtd) ? '' : ' es-al'}">${esc(x.qtd || 'sem qtd.')}</b></label>`).join('') || '<div class="vazio">Nenhum produto com código.</div>'}</div>
+${sem.length ? `<small style="color:var(--suave)"><b>Fora do cadastro, sem código:</b> ${sem.map((x) => esc(x.nome)).join(', ')}</small>` : ''}
+<div class="acoes" style="justify-content:flex-end"><button type="button" class="btn sec" data-x>Fechar</button><button type="button" class="btn sec" data-cp>Copiar lista</button>${c.lancado_por ? '<button type="button" class="btn sec" data-ox="0">Não foi lançada</button>' : `<button type="button" class="btn" data-ox="1">${ic('check', 18)} Já lancei no Órix</button>`}</div></div>`;
+  document.body.appendChild(w); w.onclick = (e) => { if (e.target === w || e.target.closest('[data-x]')) w.remove(); };
+  w.querySelector('[data-cp]').onclick = async () => { const t = com.map((x) => `${x.codigo}\t${trNum(x.qtd)}\t${x.nome}`).join('\n'); try { await navigator.clipboard.writeText(t); toast('Lista copiada: código, quantidade e nome.', 3000); } catch (e) { window.prompt('Copie a lista:', t); } };
+  const b = w.querySelector('[data-ox]'); b.onclick = async () => { const sim = b.dataset.ox === '1'; if (sim && !confirm('A transferência já foi lançada no Órix?')) return; b.disabled = true;
+    try { await q(sb.rpc('transf_lancar', { p_carga: c.id, p_ok: sim })); w.remove(); toast(sim ? 'Marcada como lançada no Órix.' : 'Voltou para "Falta lançar no Órix".', 3000); render(); } catch (e) { erro(e); b.disabled = false; } };
 }
 function telaRecebe(c, F, eq) { // quem recebe marca o que desceu do carro
   const ok = c.itens.filter((x) => x.chegou), falta = c.itens.length - ok.length;
