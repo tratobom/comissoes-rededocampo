@@ -1478,7 +1478,7 @@ async function vInicio() {
   const bk = me.is_admin && !me.soLeitura ? avisoBackup() : '';
   const atencao = `<div class="card pad at-box"><div class="at-cab"><h2>⚠️ Precisa de atenção</h2><small>${minhaLoja ? curtoUnid(minhaLoja) + ' · ' : ''}${new Date().toLocaleDateString('pt-BR', { weekday: 'long', day: '2-digit', month: 'long' }).replace(/^./, (c) => c.toUpperCase())}</small></div>
 ${C.length ? `<div class="at-lista">${C.join('')}</div>` : '<div class="at-ok">✅ <b>Tudo em dia!</b> Nada pendente por aqui.</div>'}</div>${bk}`;
-  const minhaMeta = soFin && me.is_vendedor && !me.sem_comissao ? await cardMetaDia(me, sim) : '';
+  const minhaMeta = soFin && me.is_vendedor && !me.sem_comissao ? await blocoVendedor(me, sim) : '';
   // resumo das vendas por loja (sem financeiro só)
   let vendas = '';
   if (d) { const dias = (() => { const x = new Date(S.mes + 'T12:00:00'), fim = new Date(x.getFullYear(), x.getMonth() + 1, 0).getDate(); const hj = new Date(); return S.mes.slice(0, 7) === hoje.slice(0, 7) ? Math.max(1, fim - hj.getDate() + 1) : 0; })();
@@ -1486,7 +1486,7 @@ ${C.length ? `<div class="at-lista">${C.join('')}</div>` : '<div class="at-ok">�
       const sv = d.vendLoja(u.id), t = d.tot(d.porUnid[u.id] || []), ml = d.ML[u.id] != null ? d.ML[u.id] : t.meta, p = pctN(sv, ml), falta = Math.max(0, (ml || 0) - sv);
       return `<div class="vd-l"><div class="vd-cab"><b>${esc(curtoUnid(u.id))}</b>${chipPct(p)}</div><div class="vd-v">${brl(sv)}</div><small>${ml ? `de ${brl(ml)} da meta` : 'meta da loja não definida'}</small>${barra(p)}
 <small>${ml ? (falta ? `Faltam <b>${brl(falta)}</b>${dias ? ` · ${brl(falta / dias)} por dia até o fim do mês` : ''}` : '<b style="color:var(--g700)">Meta batida! 🎉</b>') : ''}</small></div>`; }).join('')}</div></div>`; }
-  shell('inicio', `${topo('Olá, ' + esc(me.nome.split(' ')[0]), 'O que precisa da sua atenção hoje')}${saudacaoEsp(me, { avisos: fa.n })}${fa.html}${ld}${minhaMeta}${atencao}${vendas}${d ? blocoRanking(d, minhaLoja, true) : ''}${(formasDia || '').replace('<!--sinc-->', () => sinc)}${soFin ? '' : cardProxAniversarios()}`);
+  shell('inicio', `${topo('Olá, ' + esc(me.nome.split(' ')[0]), 'O que precisa da sua atenção hoje')}${saudacaoEsp(me, { avisos: fa.n })}${fa.html}${ld}${atencao}${minhaMeta}${vendas}${d ? blocoRanking(d, minhaLoja, true) : ''}${(formasDia || '').replace('<!--sinc-->', () => sinc)}${soFin ? '' : cardProxAniversarios()}`);
   ligaMes(); fa.ligar();
   $app.querySelectorAll('[data-rk]').forEach((b) => (b.onclick = () => { S._rk = b.dataset.rk; render(); }));
   $app.querySelectorAll('[data-ir-formas]').forEach((a) => (a.onclick = () => { S._vd = ''; S._vf = ''; }));
@@ -1988,7 +1988,20 @@ ${l.batida ? `<small>Vendido hoje</small><div class="vd-v">${brl(hj)}</div>` : `
 <small class="ld-pe">É quanto cada loja precisa vender por dia para bater a meta do mês${r.dias ? `, contando ${r.dias} dia${r.dias > 1 ? 's' : ''} de trabalho` : ''}.</small>
 ${R ? `<div class="ld-res"><h3>Resultado ${quando}</h3><div class="ld-g"><div><span class="ld-e" aria-hidden="true">🏆</span><div><small>${empate ? 'Empate' : 'Loja que mais vendeu'}</small><b>${empate ? 'As duas lojas' : esc(curtoUnid(R.lojas[0].unidade))}</b><small>${R.lojas.map((l) => `${esc(curtoUnid(l.unidade))} ${brl(l.valor)}${l.pc != null ? ` (${l.pc}% da meta do dia)` : ''}`).join('<br>')}</small></div></div>
 ${R.top && R.top.length ? `<div><span class="ld-e" aria-hidden="true">⭐</span><div class="ld-top"><small>${R.top.length > 1 ? `Top ${R.top.length} do dia` : 'Destaque do dia'}</small>${R.top.map((x, i) => `<div><span aria-label="${i + 1}º lugar">${['🥇', '🥈', '🥉'][i]}</span><b>${esc(x.nome)}</b><small>${esc(curtoUnid(x.unidade))}</small></div>`).join('')}</div></div>` : ''}</div></div>` : ''}</div>`;
-}async function vInicioEquipe() {
+}function cardSeuMes(me, hist, ocultos) {
+  let mesH = '';
+  const l = !ocultos.some((x) => x.mes === S.mes) && hist.find((x) => x.mes === S.mes);
+  if (l && l.vendido != null) { const p = me.sem_comissao ? null : pctN(Number(l.vendido) || 0, l.meta);
+    mesH = `<div class="card pad" style="margin-bottom:18px"><div class="at-cab"><h2 style="font-size:23px">Seu mês · ${mesLabel(S.mes)}</h2><a href="#/meu" class="at-mais">Ver meu painel →</a></div>
+<div style="display:flex;align-items:baseline;gap:12px;flex-wrap:wrap"><div class="vd-v">${brl(l.vendido)}</div>${p != null ? `<small style="color:var(--suave)">de ${brl(l.meta)} da meta</small>${chipPct(p)}` : '<small style="color:var(--suave)">vendido no mês</small>'}</div>${p != null ? barra(p) : ''}</div>`; }
+  return mesH;
+}
+/* Inicio de quem e do financeiro e tambem vende: os mesmos cartoes dos outros vendedores */
+async function blocoVendedor(me, sim) {
+  const [md, hist, ocultos, rk] = await Promise.all([cardMetaDia(me, sim), D.meus(me.id).catch(() => []), q(sb.from('meses').select('mes').eq('visivel', false)).catch(() => []), cardRankingEquipe(me, sim)]);
+  return md + cardSeuMes(me, hist, ocultos) + (rk ? rk.replace('style="margin-top:16px"', 'style="margin-bottom:18px"') : '');
+}
+async function vInicioEquipe() {
   const me = S.me, sim = !!me._sim, hoje = hojeISO();
   let [ld, fa, tf, ch, hist, ocultos, fg] = await Promise.all([cardLojasDia(), faixaAvisos(me, sim),
     q(sb.from('tarefas').select('id,data,titulo').eq('responsavel', me.id).eq('excluida', false).eq('aprovacao', 'aprovada').eq('status', 'aberta').lte('data', addDiaISO(hoje, 7)).gte('data', addDiaISO(hoje, -14)).order('data')).catch(() => []),
@@ -2007,11 +2020,7 @@ ${R.top && R.top.length ? `<div><span class="ld-e" aria-hidden="true">⭐</span>
   const atencao = `<div class="card pad at-box"><div class="at-cab"><h2>⚠️ Precisa de atenção</h2><small>${new Date().toLocaleDateString('pt-BR', { weekday: 'long', day: '2-digit', month: 'long' }).replace(/^./, (c) => c.toUpperCase())}</small></div>
 ${C.length ? `<div class="at-lista">${C.join('')}</div>` : '<div class="at-ok">✅ <b>Tudo em dia!</b> Nenhuma tarefa pendente.</div>'}</div>`;
   // seu mês (só se os números já foram liberados)
-  let mesH = '';
-  const l = !ocultos.some((x) => x.mes === S.mes) && hist.find((x) => x.mes === S.mes);
-  if (l && l.vendido != null) { const p = me.sem_comissao ? null : pctN(Number(l.vendido) || 0, l.meta);
-    mesH = `<div class="card pad" style="margin-bottom:18px"><div class="at-cab"><h2 style="font-size:23px">Seu mês · ${mesLabel(S.mes)}</h2><a href="#/meu" class="at-mais">Ver meu painel →</a></div>
-<div style="display:flex;align-items:baseline;gap:12px;flex-wrap:wrap"><div class="vd-v">${brl(l.vendido)}</div>${p != null ? `<small style="color:var(--suave)">de ${brl(l.meta)} da meta</small>${chipPct(p)}` : '<small style="color:var(--suave)">vendido no mês</small>'}</div>${p != null ? barra(p) : ''}</div>`; }
+  const mesH = cardSeuMes(me, hist, ocultos);
   const vend = me.is_vendedor && !me.sem_comissao;
   const [md, rk] = vend ? await Promise.all([cardMetaDia(me, sim), cardRankingEquipe(me, sim)]) : ['', ''];
   shell('inicio', `${topo('Olá, ' + esc(me.nome.split(' ')[0]), 'O que tem para você hoje')}${saudacaoEsp(me, { avisos: fa.n })}${fa.html}${ld}${atencao}${md}${mesH}${rk ? rk.replace('style="margin-top:16px"', 'style="margin-bottom:18px"') : ''}${cardProxAniversarios()}`);
