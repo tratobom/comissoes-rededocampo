@@ -933,3 +933,8 @@ button.sino-i:hover{background:#F6F3EB}
 .uso-d1 .uso-base{height:104px;background:linear-gradient(180deg,#F1D016,#DDB90C);color:#3B2A12;font-size:40px}
 .uso-d2 .uso-base{height:74px;background:linear-gradient(180deg,#D9DDE0,#BFC6CB);color:#333}
 .uso-d3 .uso-base{height:52px;background:linear-gradient(180deg,#E3B98A,#D09A63);color:#4A2E12}
+/* Hora da última sincronização com o Órix (administrador) */
+.sinc{display:flex;gap:7px;align-items:center;margin:0 0 10px;font-size:12.5px;color:var(--suave)}
+.sinc i{flex:0 0 auto;width:8px;height:8px;border-radius:50%;background:#3E9B4F}
+.sinc.parou{color:var(--alerta-fg)}
+.sinc.parou i{background:#D9822B}

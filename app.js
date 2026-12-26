@@ -1126,18 +1126,36 @@ function cartaoAt({ e, tit, val, sub, linhas, nota, href, nivel = 'sol', lbl = '
   // uma linha por assunto, no estilo da lista do Top 5 / aniversários
   return `<a class="at-r${nivel === 'al' ? ' urg' : nivel === 'leve' ? ' leve' : ''}" href="${href}"><span class="at-e">${e}</span><div class="at-t"><b>${tit}</b>${sub ? `<small>${sub}</small>` : ''}${linhas ? `<small class="at-l">${linhas}</small>` : ''}${nota ? `<small class="at-n">${nota}</small>` : ''}</div><div class="at-v">${val || ''}</div><span class="at-ir">${lbl} →</span></a>`;
 }
+/* Hora da última conferência com o Órix que deu certo, por loja (vale mesmo sem venda nova). Só no mês atual. */
+const quandoSinc = (em) => `${em.toLocaleDateString('pt-BR')} às ${em.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}`;
+async function buscarSinc(lojas) {
+  if (S.mes.slice(0, 7) !== hojeISO().slice(0, 7)) return [];
+  const r = await q(sb.rpc('ultima_sinc')).catch(() => []);
+  // última vez em que deveria ter atualizado: a cada 15 min, das 7h às 19h, de segunda a sábado
+  const agora = new Date(), dev = new Date(agora);
+  if (agora.getDay() === 0 || agora.getHours() < 7) { do dev.setDate(dev.getDate() - 1); while (dev.getDay() === 0); dev.setHours(19, 0, 0, 0); }
+  else if (agora.getHours() >= 19) dev.setHours(19, 0, 0, 0);
+  const abriu = new Date(dev); abriu.setHours(7, 0, 0, 0);
+  return r.filter((x) => lojas.includes(x.unidade)).map((x) => { const em = new Date(x.em); return { u: x.unidade, em, parou: dev - em > 40 * 60000 && dev - abriu > 40 * 60000 }; }).sort((a, z) => a.em - z.em);
+}
+async function linhaSinc(lojas) {
+  const L = await buscarSinc(lojas); if (!L.length) return '';
+  const ruins = L.filter((x) => x.parou);
+  if (!ruins.length) return `<div class="sinc nao-print"><i></i><span>Atualizado em <b>${quandoSinc(L[0].em)}</b></span></div>`;
+  return `<div class="sinc parou nao-print"><i></i><span>${ruins.length < L.length ? `<b>${esc(curtoUnid(ruins[0].u))}</b>: sem` : 'Sem'} atualizar desde <b>${quandoSinc(ruins[0].em)}</b></span></div>`;
+}
 async function vInicio() {
   if (!S.me.is_admin && !S.me.is_financeiro) return vInicioEquipe();
   await D.unidades();
   const me = S.me, hoje = hojeISO(), sim = !!me._sim, soFin = !me.is_admin && me.is_financeiro;
   const minhaLoja = me.soLeitura && me.unidade ? me.unidade : null;
   const lojas = S.unidades.filter((u) => !minhaLoja || u.id === minhaLoja);
-  let [at, fa, chatN, minhas, d, formasDia, folgasHj] = await Promise.all([
+  let [at, fa, chatN, minhas, d, formasDia, folgasHj, sinc] = await Promise.all([
     q(sb.rpc('inicio_atencao', { p_unidade: null })).catch((e) => { console.error(e); return {}; }),
     faixaAvisos(me), sim ? 0 : q(sb.rpc('chat_nao_lidas')).catch(() => 0),
     q(sb.from('tarefas').select('id,data,titulo').eq('responsavel', me.id).eq('excluida', false).eq('aprovacao', 'aprovada').eq('status', 'aberta').lte('data', addDiaISO(hoje, 7)).gte('data', addDiaISO(hoje, -14)).order('data')).catch(() => []),
     soFin ? null : carregarMes(S.mes), soFin ? '' : cardFormasDia(),
-    q(sb.from('tarefa_folgas').select('pessoa,obs,pessoas!tarefa_folgas_pessoa_fkey(nome,unidade)').eq('data', hoje)).catch(() => [])]);
+    q(sb.from('tarefa_folgas').select('pessoa,obs,pessoas!tarefa_folgas_pessoa_fkey(nome,unidade)').eq('data', hoje)).catch(() => []), soFin ? '' : linhaSinc(lojas.map((u) => u.id))]);
   const C = [], n = (x) => Number(x) || 0, s = (k, um, v) => `${k} ${k === 1 ? um : v}`;
   // tarefas
   const tf = at.tarefas || {}, futuras = minhas.filter((t) => t.data > hoje); minhas = minhas.filter((t) => t.data <= hoje); const minhasAtr = minhas.filter((t) => t.data < hoje).length;
@@ -1175,7 +1193,7 @@ ${C.length ? `<div class="at-lista">${C.join('')}</div>` : '<div class="at-ok">�
   // resumo das vendas por loja (sem financeiro só)
   let vendas = '';
   if (d) { const dias = (() => { const x = new Date(S.mes + 'T12:00:00'), fim = new Date(x.getFullYear(), x.getMonth() + 1, 0).getDate(); const hj = new Date(); return S.mes.slice(0, 7) === hoje.slice(0, 7) ? Math.max(1, fim - hj.getDate() + 1) : 0; })();
-    vendas = `<div class="card pad" style="margin-bottom:18px"><div class="at-cab"><h2>Vendas de ${mesLabel(S.mes)}</h2><a href="#/painel" class="at-mais">Resumo de comissões →</a></div><div class="vd-grid">${lojas.map((u) => {
+    vendas = `<div class="card pad" style="margin-bottom:18px"><div class="at-cab"><h2>Vendas de ${mesLabel(S.mes)}</h2><a href="#/painel" class="at-mais">Resumo de comissões →</a></div>${sinc}<div class="vd-grid">${lojas.map((u) => {
       const sv = d.vendLoja(u.id), t = d.tot(d.porUnid[u.id] || []), ml = d.ML[u.id] != null ? d.ML[u.id] : t.meta, p = pctN(sv, ml), falta = Math.max(0, (ml || 0) - sv);
       return `<div class="vd-l"><div class="vd-cab"><b>${esc(curtoUnid(u.id))}</b>${chipPct(p)}</div><div class="vd-v">${brl(sv)}</div><small>${ml ? `de ${brl(ml)} da meta` : 'meta da loja não definida'}</small>${barra(p)}
 <small>${ml ? (falta ? `Faltam <b>${brl(falta)}</b>${dias ? ` · ${brl(falta / dias)} por dia até o fim do mês` : ''}` : '<b style="color:var(--g700)">Meta batida! 🎉</b>') : ''}</small></div>`; }).join('')}</div></div>`; }
@@ -1200,7 +1218,7 @@ function blocoRanking(d, loja, soTop) {
 ${rank.length ? `<div class="desk tab-wrap"><table><thead><tr><th>#</th><th>Vendedor</th><th>Unidade</th><th class="r">Meta</th><th class="r">Vendido</th><th class="c">%</th><th class="r">Comissão</th></tr></thead><tbody>${rows}</tbody></table></div><div class="mob">${mrows}</div>` : '<div class="vazio">Nenhum lançamento neste mês ainda.</div>'}</div>`;
 }
 async function vPainel() {
-  const d = await carregarMes(S.mes);
+  const [d, sinc] = await Promise.all([carregarMes(S.mes), D.unidades().then(() => linhaSinc(S.unidades.map((u) => u.id)))]);
   const T = d.tot(d.vend); const G = d.geral.reduce((a, g) => a + Number(g.valor), 0);
   const lanc = d.vend.filter((p) => comissionado(p) && d.L[p.id] && d.L[p.id].vendido != null); // ranking: só comissionados
   const acima = lanc.filter((p) => Number(d.L[p.id].vendido) >= Number(d.L[p.id].meta || Infinity)).length;
@@ -1213,7 +1231,7 @@ async function vPainel() {
 <div class="kpis-loja"><div>META<b style="color:var(--madeira)">${brl(t.meta)}</b></div><div>FATURADO<b style="color:var(--g700)">${brl(sv)}</b><small>vendido no mês</small></div><div>LIQUIDADO<b style="color:${liqLoja(u.id) != null ? '#1F6FB2' : 'var(--suave)'}">${liqLoja(u.id) != null ? brl(liqLoja(u.id)) : '—'}</b><small>${liqLoja(u.id) != null ? 'recebido · base da comissão' : 'ainda não importado'}</small></div><div>COMISSÕES<b style="color:var(--madeira)">${brl(t.com)}</b><small>sobre o liquidado</small></div></div>
 <div style="font-size:13px;color:var(--suave)">Meta da loja (no faturado): ${ml != null ? `${brl(ml)} · ${sv >= ml ? '<span class="chip ok">batida</span>' : '<span class="chip al">não batida</span>'}` : '<a href="#/lancar">definir</a>'}</div></div>`; }).join('');
   shell('painel', `${topo('Resumo de comissões', 'Vendas, metas e comissões de ' + mesLabel(S.mes))}
-<div class="grid">
+${sinc}<div class="grid">
 <div class="card pad kpi"><div class="rot"><span class="ico">${ic('trend')}</span>Faturado no mês</div><div class="val">${brl(VL)}</div><small>${T.meta ? Math.round(pctN(VL, T.meta) * 10) / 10 + '% da soma das metas' : 'sem metas lançadas'}<br>Liquidado (recebido): <b style="color:#1F6FB2">${LQ != null ? brl(LQ) : 'não importado'}</b></small></div>
 <div class="card pad kpi"><div class="rot"><span class="ico">${ic('coin')}</span>Comissões do mês</div><div class="val">${brl(T.com + G)}</div><small>Vendas ${brl(T.com)} + geral ${brl(G)}</small></div>
 <div class="card pad kpi"><div class="rot"><span class="ico">${ic('target')}</span>Acima da meta</div><div class="val">${acima} de ${lanc.length}</div><small>vendedores lançados</small></div>
@@ -1649,6 +1667,8 @@ async function faixaAtualizacao(me) {
   const hoje = hojeISO(), mesAtual = hoje.slice(0, 7) === S.mes.slice(0, 7);
   const txt = lista.map((u) => { const quando = new Date(u.em); const d = quando.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' }), h = quando.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
     return `${lista.length > 1 || !doMeu.length ? `<b>${curtoUnid(u.unidade)}:</b> ` : ''}Vendas até <b>${u.ate ? dataBR(u.ate).slice(0, 5) : '—'}</b> · atualizado em ${d} às ${h}`; }).join('<br>');
+  const sc = me.unidade ? (await buscarSinc([me.unidade]))[0] : null;
+  if (sc) { const u = doMeu[0]; return `<div class="atualiz nao-print${sc.parou ? ' velho' : ''}">${ic('clock', 18)}<div>${u && u.ate ? `Vendas até <b>${dataBR(u.ate).slice(0, 5)}</b> · ` : ''}${sc.parou ? 'sem atualizar desde' : 'atualizado em'} <b>${quandoSinc(sc.em)}</b>${sc.parou ? '<br><small>Vendas feitas depois disso ainda não aparecem aqui.</small>' : ''}</div></div>`; }
   const ate = lista.map((u) => u.ate).filter(Boolean).sort()[0];
   const velho = mesAtual && ate && Math.round((Date.parse(hoje) - Date.parse(ate)) / 86400000) >= 2;
   return `<div class="atualiz nao-print${velho ? ' velho' : ''}">${ic('clock', 18)}<div>${txt}${velho ? '<br><small>Os números podem estar desatualizados: as vendas dos últimos dias ainda não foram importadas.</small>' : ''}</div></div>`;
@@ -1789,7 +1809,8 @@ async function cardMetaDia(me, vendo) {
   if (!r) return '';
   const meta = Number(r.meta), ant = Number(r.ate_ontem), hj = Number(r.hoje_vendido), md = Number(r.meta_dia), dias = r.dias_restantes;
   const faltaMes = meta - ant, nome = esc(me.nome.split(' ')[0]);
-  const at = r.atualizado_em ? new Date(r.atualizado_em) : null;
+  const sc = me.unidade ? (await buscarSinc([me.unidade]))[0] : null;
+  const at = sc ? sc.em : r.atualizado_em ? new Date(r.atualizado_em) : null;
   const atHoje = at && hojeISO() === `${at.getFullYear()}-${String(at.getMonth() + 1).padStart(2, '0')}-${String(at.getDate()).padStart(2, '0')}`;
   const quando = at ? (atHoje ? `Vendas de hoje atualizadas às ${at.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}.` : `As vendas de hoje ainda não foram atualizadas (última atualização em ${at.toLocaleDateString('pt-BR')}).`) : '';
   const domingo = new Date().getDay() === 0;
