@@ -1438,7 +1438,7 @@ async function vInicio() {
   const me = S.me, hoje = hojeISO(), sim = !!me._sim, soFin = !me.is_admin && me.is_financeiro;
   const minhaLoja = me.soLeitura && me.unidade ? me.unidade : null;
   const lojas = S.unidades.filter((u) => !minhaLoja || u.id === minhaLoja);
-  let [at, fa, chatN, minhas, d, formasDia, folgasHj, sinc] = await Promise.all([
+  let [ld, at, fa, chatN, minhas, d, formasDia, folgasHj, sinc] = await Promise.all([cardLojasDia(),
     q(sb.rpc('inicio_atencao', { p_unidade: null })).catch((e) => { console.error(e); return {}; }),
     faixaAvisos(me), sim ? 0 : q(sb.rpc('chat_nao_lidas')).catch(() => 0),
     q(sb.from('tarefas').select('id,data,titulo').eq('responsavel', me.id).eq('excluida', false).eq('aprovacao', 'aprovada').eq('status', 'aberta').lte('data', addDiaISO(hoje, 7)).gte('data', addDiaISO(hoje, -14)).order('data')).catch(() => []),
@@ -1478,6 +1478,7 @@ async function vInicio() {
   const bk = me.is_admin && !me.soLeitura ? avisoBackup() : '';
   const atencao = `<div class="card pad at-box"><div class="at-cab"><h2>⚠️ Precisa de atenção</h2><small>${minhaLoja ? curtoUnid(minhaLoja) + ' · ' : ''}${new Date().toLocaleDateString('pt-BR', { weekday: 'long', day: '2-digit', month: 'long' }).replace(/^./, (c) => c.toUpperCase())}</small></div>
 ${C.length ? `<div class="at-lista">${C.join('')}</div>` : '<div class="at-ok">✅ <b>Tudo em dia!</b> Nada pendente por aqui.</div>'}</div>${bk}`;
+  const minhaMeta = soFin && me.is_vendedor && !me.sem_comissao ? await cardMetaDia(me, sim) : '';
   // resumo das vendas por loja (sem financeiro só)
   let vendas = '';
   if (d) { const dias = (() => { const x = new Date(S.mes + 'T12:00:00'), fim = new Date(x.getFullYear(), x.getMonth() + 1, 0).getDate(); const hj = new Date(); return S.mes.slice(0, 7) === hoje.slice(0, 7) ? Math.max(1, fim - hj.getDate() + 1) : 0; })();
@@ -1485,7 +1486,7 @@ ${C.length ? `<div class="at-lista">${C.join('')}</div>` : '<div class="at-ok">�
       const sv = d.vendLoja(u.id), t = d.tot(d.porUnid[u.id] || []), ml = d.ML[u.id] != null ? d.ML[u.id] : t.meta, p = pctN(sv, ml), falta = Math.max(0, (ml || 0) - sv);
       return `<div class="vd-l"><div class="vd-cab"><b>${esc(curtoUnid(u.id))}</b>${chipPct(p)}</div><div class="vd-v">${brl(sv)}</div><small>${ml ? `de ${brl(ml)} da meta` : 'meta da loja não definida'}</small>${barra(p)}
 <small>${ml ? (falta ? `Faltam <b>${brl(falta)}</b>${dias ? ` · ${brl(falta / dias)} por dia até o fim do mês` : ''}` : '<b style="color:var(--g700)">Meta batida! 🎉</b>') : ''}</small></div>`; }).join('')}</div></div>`; }
-  shell('inicio', `${topo('Olá, ' + esc(me.nome.split(' ')[0]), 'O que precisa da sua atenção hoje')}${saudacaoEsp(me, { avisos: fa.n })}${fa.html}${atencao}${vendas}${d ? blocoRanking(d, minhaLoja, true) : ''}${(formasDia || '').replace('<!--sinc-->', () => sinc)}${soFin ? '' : cardProxAniversarios()}`);
+  shell('inicio', `${topo('Olá, ' + esc(me.nome.split(' ')[0]), 'O que precisa da sua atenção hoje')}${saudacaoEsp(me, { avisos: fa.n })}${fa.html}${ld}${minhaMeta}${atencao}${vendas}${d ? blocoRanking(d, minhaLoja, true) : ''}${(formasDia || '').replace('<!--sinc-->', () => sinc)}${soFin ? '' : cardProxAniversarios()}`);
   ligaMes(); fa.ligar();
   $app.querySelectorAll('[data-rk]').forEach((b) => (b.onclick = () => { S._rk = b.dataset.rk; render(); }));
   $app.querySelectorAll('[data-ir-formas]').forEach((a) => (a.onclick = () => { S._vd = ''; S._vf = ''; }));
@@ -1973,9 +1974,23 @@ ${eu ? `<div class="rk-voce">Você está em <b>${eu.pos}º lugar</b> de ${rk.len
 <div class="rk-lista">${linhas}</div><small style="display:block;margin-top:10px;color:var(--suave)">Valor vendido (faturado) no mês. Atualiza a cada importação de vendas.</small></div>`;
 }
 // Meu painel: atalhos do que é da pessoa hoje (tarefas, mensagens, preços)
-async function vInicioEquipe() {
+/* Meta do dia de cada loja e resultado do dia (Início de todo mundo). A conta é feita no banco: (meta do mês − vendido até ontem) ÷ dias de
+   trabalho que faltam. O resultado do dia aparece no fim do expediente e fica até o do dia seguinte. Top 3: só o nome, sem valor. */
+async function cardLojasDia() {
+  const r = await q(sb.rpc('lojas_dia')).catch(() => null); if (!r || !r.lojas || !r.lojas.length) return '';
+  const at = r.atualizado_em ? new Date(r.atualizado_em).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }) : '', R = r.resultado;
+  const loja = (l) => { const md = Number(l.meta_dia), hj = Number(l.hoje), pc = md > 0 ? Math.round((hj / md) * 100) : 0, ok = l.batida || (md > 0 && hj >= md);
+    return `<div class="vd-l ld-l${ok ? ' ld-ok' : ''}"><div class="vd-cab"><b>${esc(curtoUnid(l.unidade))}</b>${l.batida ? '<span class="chip ok">Meta do mês batida 🏆</span>' : r.trabalha ? `<span class="chip ${ok ? 'ok' : 'sol'}">${ok ? 'Meta do dia batida 🎉' : pc + '%'}</span>` : ''}</div>
+${l.batida ? `<small>Vendido hoje</small><div class="vd-v">${brl(hj)}</div>` : `<small>${r.trabalha ? 'Meta de hoje' : 'Meta por dia, a partir do próximo dia de trabalho'}</small><div class="vd-v">${brl(md)}</div>${r.trabalha ? `<div class="barra ld-b"><i style="width:${Math.max(0, Math.min(100, pc))}%"></i></div><small>Vendido hoje: <b>${brl(hj)}</b>${ok ? '' : ` · faltam <b>${brl(md - hj)}</b>`}</small>` : ''}`}</div>`; };
+  const quando = R && (R.dia === hojeISO() ? 'de hoje' : R.dia === addDiaISO(hojeISO(), -1) ? 'de ontem' : `de ${new Date(R.dia + 'T12:00:00').toLocaleDateString('pt-BR', { weekday: 'long' })}, ${pcDia(R.dia)}`);
+  const empate = R && R.lojas.length > 1 && Number(R.lojas[0].valor) === Number(R.lojas[1].valor);
+  return `<div class="card pad" style="margin-bottom:18px"><div class="at-cab"><h2>🎯 Meta do dia das lojas</h2><small>${at ? `vendas até ${at}` : ''}</small></div><div class="vd-grid">${r.lojas.map(loja).join('')}</div>
+<small class="ld-pe">É quanto cada loja precisa vender por dia para bater a meta do mês${r.dias ? `, contando ${r.dias} dia${r.dias > 1 ? 's' : ''} de trabalho` : ''}.</small>
+${R ? `<div class="ld-res"><h3>Resultado ${quando}</h3><div class="ld-g"><div><span class="ld-e" aria-hidden="true">🏆</span><div><small>${empate ? 'Empate' : 'Loja que mais vendeu'}</small><b>${empate ? 'As duas lojas' : esc(curtoUnid(R.lojas[0].unidade))}</b><small>${R.lojas.map((l) => `${esc(curtoUnid(l.unidade))} ${brl(l.valor)}${l.pc != null ? ` (${l.pc}% da meta do dia)` : ''}`).join('<br>')}</small></div></div>
+${R.top && R.top.length ? `<div><span class="ld-e" aria-hidden="true">⭐</span><div class="ld-top"><small>${R.top.length > 1 ? `Top ${R.top.length} do dia` : 'Destaque do dia'}</small>${R.top.map((x, i) => `<div><span aria-label="${i + 1}º lugar">${['🥇', '🥈', '🥉'][i]}</span><b>${esc(x.nome)}</b><small>${esc(curtoUnid(x.unidade))}</small></div>`).join('')}</div></div>` : ''}</div></div>` : ''}</div>`;
+}async function vInicioEquipe() {
   const me = S.me, sim = !!me._sim, hoje = hojeISO();
-  let [fa, tf, ch, hist, ocultos, fg] = await Promise.all([faixaAvisos(me, sim),
+  let [ld, fa, tf, ch, hist, ocultos, fg] = await Promise.all([cardLojasDia(), faixaAvisos(me, sim),
     q(sb.from('tarefas').select('id,data,titulo').eq('responsavel', me.id).eq('excluida', false).eq('aprovacao', 'aprovada').eq('status', 'aberta').lte('data', addDiaISO(hoje, 7)).gte('data', addDiaISO(hoje, -14)).order('data')).catch(() => []),
     sim ? 0 : q(sb.rpc('chat_nao_lidas')).catch(() => 0), me.is_vendedor ? D.meus(me.id).catch(() => []) : [], q(sb.from('meses').select('mes').eq('visivel', false)).catch(() => []),
     q(sb.from('tarefa_folgas').select('data,obs').eq('pessoa', me.id).gte('data', hoje).lte('data', addDiaISO(hoje, 7)).order('data')).catch(() => [])]);
@@ -1999,7 +2014,7 @@ ${C.length ? `<div class="at-lista">${C.join('')}</div>` : '<div class="at-ok">�
 <div style="display:flex;align-items:baseline;gap:12px;flex-wrap:wrap"><div class="vd-v">${brl(l.vendido)}</div>${p != null ? `<small style="color:var(--suave)">de ${brl(l.meta)} da meta</small>${chipPct(p)}` : '<small style="color:var(--suave)">vendido no mês</small>'}</div>${p != null ? barra(p) : ''}</div>`; }
   const vend = me.is_vendedor && !me.sem_comissao;
   const [md, rk] = vend ? await Promise.all([cardMetaDia(me, sim), cardRankingEquipe(me, sim)]) : ['', ''];
-  shell('inicio', `${topo('Olá, ' + esc(me.nome.split(' ')[0]), 'O que tem para você hoje')}${saudacaoEsp(me, { avisos: fa.n })}${fa.html}${atencao}${md}${mesH}${rk ? rk.replace('style="margin-top:16px"', 'style="margin-bottom:18px"') : ''}${cardProxAniversarios()}`);
+  shell('inicio', `${topo('Olá, ' + esc(me.nome.split(' ')[0]), 'O que tem para você hoje')}${saudacaoEsp(me, { avisos: fa.n })}${fa.html}${ld}${atencao}${md}${mesH}${rk ? rk.replace('style="margin-top:16px"', 'style="margin-bottom:18px"') : ''}${cardProxAniversarios()}`);
   ligaMes(); fa.ligar();
 }
 async function vMeu(alvo) {
