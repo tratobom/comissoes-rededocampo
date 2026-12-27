@@ -1302,7 +1302,7 @@ const marcaSilo = () => { const i = 'silo-o' + (++nSilo); return `<span class="s
 async function vLogin(modo) {
   const rec = modo === 'recuperar'; const cad = modo === 'cadastro';
   $app.innerHTML = `<div class="login">
-<section class="login-hero"><div class="txt"><small>Sistema interno · Comissões</small><h2>Suas vendas e comissões, de onde você estiver.</h2><p>Acompanhe sua meta, o que já vendeu no mês e o histórico de comissões, no computador ou no celular.</p></div>
+<section class="login-hero"><div class="txt"><small>Sistema interno · SILO</small><h2>Suas vendas e comissões, de onde você estiver.</h2><p>Acompanhe sua meta, o que já vendeu no mês e o histórico de comissões, no computador ou no celular.</p></div>
 <svg width="100%" height="160" viewBox="0 0 400 120" preserveAspectRatio="none" aria-hidden="true"><circle cx="250" cy="70" r="34" fill="#F1D016"/><path d="M0 78 C90 48 190 46 300 72 L400 96 L400 120 L0 120 Z" fill="#B9C82C"/><path d="M60 120 C150 70 260 52 400 70 L400 120 Z" fill="#2E9E3E"/><path d="M180 120 C260 92 330 86 400 92 L400 120 Z" fill="#0E6B34"/></svg></section>
 <section class="login-form"><div class="box"><img src="logo.png" alt="Rede do Campo · Trato Bom">${marcaSilo()}<p class="silo-sig">Sistema Integrado das Lojas e Operação</p>
 <form class="card pad" id="f" style="display:flex;flex-direction:column;gap:14px;padding:28px">
