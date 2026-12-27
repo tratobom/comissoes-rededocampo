@@ -697,35 +697,6 @@ async function avisoPedidos() { // aviso no topo da projeção de compras
   try { const n = (await q(sb.rpc('compras_painel'))).pedidos.filter((x) => x.status === 'novo'); if (!n.length || !box.isConnected) return; const nv = n.filter((x) => x.tipo === 'novidade').length, ur = n.filter((x) => x.urgente).length;
     box.innerHTML = `<a class="card pad pc-faixa" href="#/pedidos">${ic('users', 20)}<div><b>${n.length} pedido${n.length > 1 ? 's' : ''} da equipe esperando</b><small>${[`${n.length - nv} que já trabalhamos`, `${nv} produto${nv === 1 ? '' : 's'} novo${nv === 1 ? '' : 's'}`, ur ? `${ur} urgente${ur > 1 ? 's' : ''}` : ''].filter(Boolean).join(' · ')}</small></div><span>Ver pedidos ›</span></a>`; } catch (e) {}
 }
-/* ---------------- Votação do nome do sistema ----------------
-   Cada pessoa tem um voto e pode trocar até encerrar. A contagem só aparece para o administrador; quando ele encerra, todos veem.
-   Sugestão de nome passa pelo administrador antes de entrar na votação. */
-const buscaVotacao = async () => { S.vot = S.me && S.me.ativo ? await q(sb.rpc('votacao_nome_painel')).catch(() => null) : null; };
-function faixaVotacao(rota) {
-  const v = S.vot; if (!v || !v.aberta || v.meu_voto || rota === 'nome' || rota === 'chat' || S.me._sim) return '';
-  return `<a class="vn-faixa nao-print" href="#/nome"><span class="vn-ico" aria-hidden="true">🗳️</span><div><b>Vote no nome do nosso sistema!</b><small>Leva 10 segundos, e você também pode sugerir um nome.</small></div><span class="btn sol sg-b">Votar</span></a>`;
-}
-async function vNome() {
-  const adm = S.me.is_admin && !S.me.soLeitura && !S.me._sim; S.vot = await q(sb.rpc('votacao_nome_painel')); const v = S.vot, conta = v.opcoes.some((o) => o.votos != null);
-  const total = conta ? v.opcoes.reduce((s, o) => s + o.votos, 0) : 0, max = conta ? Math.max(...v.opcoes.map((o) => o.votos)) : 0;
-  const ops = conta && !v.aberta ? [...v.opcoes].sort((a, b) => b.votos - a.votos) : v.opcoes; const venceu = !v.aberta && max ? ops.filter((o) => o.votos === max) : [];
-  const cartao = (o) => { const meu = v.meu_voto === o.id, pc = total ? Math.round((o.votos / total) * 100) : 0, t = v.aberta ? 'button' : 'div';
-    return `<${t} ${v.aberta ? `type="button" data-vn="${o.id}" aria-pressed="${meu}"` : ''} class="vn-op${meu ? ' on' : ''}${venceu.includes(o) ? ' vn-1' : ''}"><span class="vn-n">${esc(o.nome)}</span>${o.significado ? `<small>${esc(o.significado)}</small>` : ''}${meu ? '<span class="chip ok">✓ Seu voto</span>' : ''}${conta ? `<span class="vn-b"><i style="width:${pc}%"></i></span><small><b>${o.votos}</b> voto${o.votos === 1 ? '' : 's'} · ${pc}%</small>` : ''}</${t}>`; };
-  shell('nome', `${topo('Nome do sistema', v.aberta ? 'Escolha o nome que você mais gostou.' : 'Votação encerrada.', '', false)}
-<div class="card pad vn-msg">${v.aberta ? `<b>Nosso sistema cresceu e merece um nome! 🌱</b><p>Ele já cuida das vendas, das metas, dos pedidos de compra e do que vai de uma loja para a outra. Quem usa todo dia é você, então nada mais justo do que ajudar a escolher. Toque no nome preferido. Dá para trocar o voto até a votação encerrar.</p>`
-    : venceu.length ? `<b>${venceu.length > 1 ? 'Deu empate: ' : 'O nome mais votado foi '}${esc(venceu.map((o) => o.nome).join(' e '))}! 🎉</b><p>Obrigado a todos que votaram.</p>` : '<b>A votação foi encerrada.</b>'}</div>
-<div class="vn-ops">${ops.map(cartao).join('')}</div>
-${conta && v.aberta ? `<p class="vn-pe">${total} de ${v.pessoas} pessoas votaram. Só o administrador vê a contagem.</p>` : ''}
-${v.aberta ? `<form class="card pad vn-sug" id="vn-f"><h2 style="font-size:22px">Tem uma ideia melhor?</h2><label class="campo">Nome ou sigla<input class="inp" name="nome" required minlength="2" maxlength="40" autocomplete="off"></label><label class="campo">O que significa? (se quiser)<input class="inp" name="sig" maxlength="120" autocomplete="off"></label><div class="acoes" style="justify-content:flex-end"><button class="btn" type="submit">${ic('bulb', 18)} Sugerir nome</button></div>
-${v.minhas.length ? `<div class="vn-min"><b>Suas sugestões</b>${v.minhas.map((s) => `<div>${esc(s.nome)} <span class="chip ${s.situacao === 'aprovada' ? 'ok' : s.situacao === 'recusada' ? 'cinza' : 'sol'}">${{ aprovada: 'Está na votação', recusada: 'Não entrou', nova: 'Em análise' }[s.situacao]}</span></div>`).join('')}</div>` : ''}</form>` : ''}
-${adm ? `<div class="card pad"><h2 style="font-size:22px;margin-bottom:6px">Sugestões da equipe</h2>${v.sugestoes.map((s) => `<div class="vn-it" data-vs="${s.id}"><div><b>${esc(s.nome)}</b><small>${[s.significado ? esc(s.significado) : '', esc(s.autor)].filter(Boolean).join(' · ')}</small></div><div class="pc-ac"><button class="btn sg-b" data-vs-ok="1">Colocar na votação</button><button class="btn sec sg-b" data-vs-ok="0">Não usar</button></div></div>`).join('') || '<div class="vazio">Nenhuma sugestão esperando.</div>'}
-<div class="acoes" style="justify-content:flex-end;margin-top:14px"><button class="btn sec" id="vn-fim">${v.aberta ? 'Encerrar votação e mostrar resultado' : 'Abrir votação de novo'}</button></div></div>` : ''}`);
-  const faz = async (b, f, msg) => { b.disabled = true; try { await q(f()); toast(msg, 3500); render(); } catch (e) { erro(e); b.disabled = false; } };
-  $app.querySelectorAll('[data-vn]').forEach((b) => (b.onclick = () => { const id = Number(b.dataset.vn); if (id !== v.meu_voto) faz(b, () => sb.rpc('votacao_nome_votar', { p_opcao: id }), `Voto registrado: ${v.opcoes.find((o) => o.id === id).nome}. Obrigado!`); }));
-  const f = document.getElementById('vn-f'); if (f) f.onsubmit = (e) => { e.preventDefault(); const d = new FormData(f); faz(f.querySelector('[type=submit]'), () => sb.rpc('votacao_nome_sugerir', { p_nome: String(d.get('nome')).trim(), p_significado: String(d.get('sig')).trim() || null }), 'Sugestão enviada. Obrigado!'); };
-  $app.querySelectorAll('[data-vs-ok]').forEach((b) => (b.onclick = () => faz(b, () => sb.rpc('votacao_nome_decidir', { p_id: Number(b.closest('[data-vs]').dataset.vs), p_aprovar: b.dataset.vsOk === '1' }), b.dataset.vsOk === '1' ? 'Entrou na votação.' : 'Sugestão arquivada.')));
-  const fm = document.getElementById('vn-fim'); if (fm) fm.onclick = () => { if (confirm(v.aberta ? 'Encerrar a votação? Todos vão ver o resultado.' : 'Abrir a votação de novo?')) faz(fm, () => sb.rpc('votacao_nome_abrir', { p_aberta: !v.aberta }), v.aberta ? 'Votação encerrada.' : 'Votação aberta.'); };
-}
 /* ---------------- Sugestões e melhorias ----------------
    Qualquer pessoa manda e acompanha as suas. Só o administrador vê todas, muda a situação e responde. */
 const NOME_SUG = 'Pergunte ao Espantalho';
@@ -1208,13 +1179,13 @@ function menu() {
   if (!me.is_admin && !me.is_financeiro && me.ativo) it.push(['inicio', 'home', 'Início', 'Início']); // equipe: o que tem para fazer hoje
   if (!me.is_admin && (me.is_vendedor || Number(me.pct_geral) > 0)) it.push(['meu', 'coin', 'Meu painel', 'Meu painel']);
   if (!me.is_admin && me.is_vendedor) it.push(['minhasvendas', 'trend', 'Minhas vendas', 'Vendas']);
-  if (me.ativo) it.push(['precos', 'tag', 'Consulta de preços', 'Preços'], ['pedidos', 'plus', 'Pedidos de compra', 'Pedir'], ['transf', 'shop', 'Transferência entre lojas', 'Transferir'], ['tarefas', 'check', 'Tarefas do dia', 'Tarefas'], ['uso', 'target', 'Ranking de uso', 'Ranking'], ['nome', 'tag', 'Nome do sistema', 'Votação'], ['sugestoes', 'bulb', NOME_SUG, 'Espantalho'], ['chat', 'chat', 'Mensagens', 'Mensagens']); // todo mundo
+  if (me.ativo) it.push(['precos', 'tag', 'Consulta de preços', 'Preços'], ['pedidos', 'plus', 'Pedidos de compra', 'Pedir'], ['transf', 'shop', 'Transferência entre lojas', 'Transferir'], ['tarefas', 'check', 'Tarefas do dia', 'Tarefas'], ['uso', 'target', 'Ranking de uso', 'Ranking'], ['sugestoes', 'bulb', NOME_SUG, 'Espantalho'], ['chat', 'chat', 'Mensagens', 'Mensagens']); // todo mundo
   if (me.ativo && !me.is_admin) it.push(['recados', 'bell', 'Avisos', 'Avisos']);
   return me.soLeitura ? it.filter((x) => x[0] !== 'importar') : it; // somente leitura não importa
 }
 /* Áreas do sistema: cada tela pertence a uma. Área nova = uma linha em GRUPOS + as telas em GRUPO_DA. */
 const GRUPOS = [['ini', 'home', 'Início'], ['com', 'coin', 'Comissões'], ['ven', 'trend', 'Vendas'], ['fin', 'cal', 'Financeiro'], ['est', 'box', 'Estoque'], ['eqp', 'target', 'Equipe'], ['msg', 'chat', 'Mensagens'], ['adm', 'users', 'Administração']];
-const GRUPO_DA = { inicio: 'ini', painel: 'com', lancar: 'com', fechamento: 'com', metas: 'com', tabela: 'com', geral: 'com', pagar: 'com', meu: 'com', minhasvendas: 'ven', vendas: 'ven', importar: 'ven', faturamento: 'ven', liquidado: 'ven', formas: 'ven', receber: 'fin', contas: 'fin', estoque: 'est', projecao: 'est', pedidos: 'est', transf: 'est', precos: 'est', tarefas: 'eqp', uso: 'eqp', nome: 'eqp', sugestoes: 'eqp', recados: 'eqp', chat: 'msg', pessoas: 'adm', avisos: 'adm', historico: 'adm', backup: 'adm' };
+const GRUPO_DA = { inicio: 'ini', painel: 'com', lancar: 'com', fechamento: 'com', metas: 'com', tabela: 'com', geral: 'com', pagar: 'com', meu: 'com', minhasvendas: 'ven', vendas: 'ven', importar: 'ven', faturamento: 'ven', liquidado: 'ven', formas: 'ven', receber: 'fin', contas: 'fin', estoque: 'est', projecao: 'est', pedidos: 'est', transf: 'est', precos: 'est', tarefas: 'eqp', uso: 'eqp', sugestoes: 'eqp', recados: 'eqp', chat: 'msg', pessoas: 'adm', avisos: 'adm', historico: 'adm', backup: 'adm' };
 const gruposMenu = (it) => GRUPOS.map(([id, i, l]) => ({ id, i, l, itens: it.filter((x) => (GRUPO_DA[x[0]] || 'com') === id) })).filter((g) => g.itens.length);
 function gruposAbertos() { try { return new Set(JSON.parse(localStorage.getItem('menu-aberto') || '[]')); } catch (e) { return new Set(); } }
 function salvaAbertos(s) { try { localStorage.setItem('menu-aberto', JSON.stringify([...s])); } catch (e) {} }
@@ -1253,14 +1224,14 @@ function shell(rota, html) {
 <header class="mtop"><a href="#/" class="mlogo"><img src="logo.png" alt="Rede do Campo · Trato Bom"></a>${marcaSilo()}<div style="display:flex;align-items:center;gap:6px">${sim ? '' : `<button class="icon-btn sino" data-sino aria-label="Notificações">${ic('bell', 22)}<i class="sino-n" hidden></i></button>`}<span class="avatar" title="${esc(me.nome)}">${ini}</span><button class="icon-btn" data-sair aria-label="Sair">${ic('logout')}</button></div></header>
 <aside class="side"><div class="logo"><img src="logo.png" alt="Rede do Campo · Trato Bom"></div>${marcaSilo()}${sim ? '' : `<button type="button" class="sino sino-d" data-sino>${ic('bell')}<span>Notificações</span><i class="sino-n" hidden></i></button>`}<nav${agrupar ? ' class="agrupado"' : ''}>${side}</nav>
 <div class="eu"><span class="avatar">${ini}</span><div class="nm">${esc(me.nome)}<small>${papel}</small></div><button class="icon-btn" data-sair aria-label="Sair" style="color:#B8D4B9">${ic('logout', 18)}</button></div></aside>
-<main class="main">${sim ? `<div class="sim-faixa nao-print">${ic('eye', 18)}<span>Você está vendo o sistema como <b>${esc(me.nome)}</b> (${esc(papel)}). Nada pode ser alterado aqui.</span><button type="button" id="sim-sair">Voltar para mim</button></div>` : ''}<div class="wrap">${me.soLeitura && !sim && !['tarefas', 'semfin', 'chat', 'pedidos', 'transf', 'nome'].includes(rota) ? `<div class="aviso nao-print" style="margin-bottom:14px">${ic('eye')}<div><b>Modo somente leitura.</b> Você vê tudo, mas não consegue alterar nada.</div></div>` : ''}${faixaVotacao(rota)}${faixaAniversario()}<div id="tf-aviso"></div>${!sim && !['meu', 'painel', 'inicio', 'ver', 'chat'].includes(rota) && localStorage.getItem('esp-ola-' + me.id) !== hojeISO() ? saudacaoEsp(me, { fechar: true }) : ''}${html}</div></main>
+<main class="main">${sim ? `<div class="sim-faixa nao-print">${ic('eye', 18)}<span>Você está vendo o sistema como <b>${esc(me.nome)}</b> (${esc(papel)}). Nada pode ser alterado aqui.</span><button type="button" id="sim-sair">Voltar para mim</button></div>` : ''}<div class="wrap">${me.soLeitura && !sim && !['tarefas', 'semfin', 'chat', 'pedidos', 'transf'].includes(rota) ? `<div class="aviso nao-print" style="margin-bottom:14px">${ic('eye')}<div><b>Modo somente leitura.</b> Você vê tudo, mas não consegue alterar nada.</div></div>` : ''}${faixaAniversario()}<div id="tf-aviso"></div>${!sim && !['meu', 'painel', 'inicio', 'ver', 'chat'].includes(rota) && localStorage.getItem('esp-ola-' + me.id) !== hojeISO() ? saudacaoEsp(me, { fechar: true }) : ''}${html}</div></main>
 ${it.length > 1 ? `<nav class="mnav" aria-label="Menu">${mob}</nav>` : ''}${sim || rota === 'chat' || !me.ativo ? '' : `<a href="#/chat" class="ch-fab nao-print" aria-label="Mensagens" title="Mensagens">${ic('chat', 28)}</a>`}</div>`;
   $app.querySelectorAll('[data-sair]').forEach((b) => (b.onclick = async () => { if (S.eu) return sairVerComo(); await sb.auth.signOut(); }));
   const ss = document.getElementById('sim-sair'); if (ss) ss.onclick = sairVerComo;
   if (!sim) ligaSino();
   avisoTarefas(rota); avisoChat();
   const ex = $app.querySelector('[data-esp-x]'); if (ex) ex.onclick = () => { localStorage.setItem('esp-ola-' + me.id, hojeISO()); ex.closest('.esp-ola').remove(); };
-  if (me.soLeitura && (sim || !['tarefas', 'semfin', 'chat', 'pedidos', 'transf', 'nome'].includes(rota))) travaLeitura();
+  if (me.soLeitura && (sim || !['tarefas', 'semfin', 'chat', 'pedidos', 'transf'].includes(rota))) travaLeitura();
   const fx = $app.querySelector('[data-aniv-x]'); if (fx) fx.onclick = () => { const f = fx.closest('[data-aniv]'); try { localStorage.setItem('aniv-visto', f.dataset.aniv); } catch (e) {} f.remove(); };
   $app.querySelectorAll('[data-grp]').forEach((b) => (b.onclick = () => {
     const box = b.parentElement; if (box.classList.contains('ativo')) return; // a área da tela atual não fecha
@@ -3818,7 +3789,7 @@ ${muito ? `<br><b>Atenção: muitos títulos sumiram (${sim.recebidos} de ${sim.
   document.getElementById('rci-u').onchange = go;
   document.getElementById('rci-arq').onchange = () => { const f = document.getElementById('rci-arq').files[0], l = f && lojaPeloNome(f.name); if (l) document.getElementById('rci-u').value = l; go(); };
 }
-const ROTAS = { historico: vHistorico, recados: vRecados, receber: vReceber, contas: vContasPagar, estoque: () => vEstoque(false), precos: vPrecos, uso: vUso, nome: vNome, tarefas: vTarefas, sugestoes: vSugestoes, projecao: () => vEstoque(true), pedidos: vPedidos, transf: vTransf, painel: vPainel, lancar: vLancar, fechamento: vFechamento, metas: vMetas, avisos: vAvisos, vendas: () => { location.hash = '#/faturamento'; }, faturamento: () => { S._vt = 'faturado'; return vVendas(); }, liquidado: () => { S._vt = 'liquidado'; return vVendas(); }, formas: () => vFormas(), semfin: vSemFin, chat: vChat, inicio: vInicio, importar: vImportar, tabela: vTabela, geral: vGeral, pagar: vPagar, pessoas: vPessoas, backup: vBackup, minhasvendas: vMinhasVendas, meu: () => vMeu(S.me._sim ? S.me : undefined), ver: vVer };
+const ROTAS = { historico: vHistorico, recados: vRecados, receber: vReceber, contas: vContasPagar, estoque: () => vEstoque(false), precos: vPrecos, uso: vUso, tarefas: vTarefas, sugestoes: vSugestoes, projecao: () => vEstoque(true), pedidos: vPedidos, transf: vTransf, painel: vPainel, lancar: vLancar, fechamento: vFechamento, metas: vMetas, avisos: vAvisos, vendas: () => { location.hash = '#/faturamento'; }, faturamento: () => { S._vt = 'faturado'; return vVendas(); }, liquidado: () => { S._vt = 'liquidado'; return vVendas(); }, formas: () => vFormas(), semfin: vSemFin, chat: vChat, inicio: vInicio, importar: vImportar, tabela: vTabela, geral: vGeral, pagar: vPagar, pessoas: vPessoas, backup: vBackup, minhasvendas: vMinhasVendas, meu: () => vMeu(S.me._sim ? S.me : undefined), ver: vVer };
 /* Uso para o ranking: uma vez por tela por dia, e cada busca de preço diferente. Só a quantidade; o texto pesquisado não sai daqui.
    Administrador e "ver como" não contam. Nunca atrapalha a tela se falhar. */
 const USO = { feito: new Set(), tm: 0 };
@@ -3848,7 +3819,6 @@ async function carregarMe() {
   if (!data || !data.ativo) { S.me = { id: S.session.user.id, nome: '', ativo: false }; } else S.me = data;
   if (S.me.is_leitura && !S.me.is_admin) { S.me.is_admin = true; S.me.soLeitura = true; }
   if (S.me.ativo) sb.rpc('registrar_acesso').then(() => {}, () => {}); // histórico: entrou no sistema
-  await buscaVotacao();
   S.aniv = S.me.ativo ? await q(sb.rpc('aniversariantes', { p_dias: 7 })).catch(() => []) : [];
 }
 /* Aniversários: faixa no topo de qualquer tela no dia (fecha com X e não volta no mesmo dia) */
