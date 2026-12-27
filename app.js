@@ -697,6 +697,192 @@ async function avisoPedidos() { // aviso no topo da projeção de compras
   try { const n = (await q(sb.rpc('compras_painel'))).pedidos.filter((x) => x.status === 'novo'); if (!n.length || !box.isConnected) return; const nv = n.filter((x) => x.tipo === 'novidade').length, ur = n.filter((x) => x.urgente).length;
     box.innerHTML = `<a class="card pad pc-faixa" href="#/pedidos">${ic('users', 20)}<div><b>${n.length} pedido${n.length > 1 ? 's' : ''} da equipe esperando</b><small>${[`${n.length - nv} que já trabalhamos`, `${nv} produto${nv === 1 ? '' : 's'} novo${nv === 1 ? '' : 's'}`, ur ? `${ur} urgente${ur > 1 ? 's' : ''}` : ''].filter(Boolean).join(' · ')}</small></div><span>Ver pedidos ›</span></a>`; } catch (e) {}
 }
+/* ---------------- Orçamentos ----------------
+   Cliente do Órix (ou nome digitado), produtos com o preço do sistema, desconto por item e no total, e envio pelo WhatsApp em texto ou imagem.
+   Desconto livre, mas o cliente só recebe depois que o administrador aprova; ele vê custo, margem e a comissão estimada pela Tabela de comissão.
+   O orçamento não baixa estoque, não entra no Órix e não muda comissão nenhuma. */
+const OR_ST = { pendente: ['Esperando aprovação', 'sol'], devolvido: ['Devolvido', 'al'], aprovado: ['Aprovado', 'ok'], vendido: ['Virou venda', 'ok'], perdido: ['Não fechou', 'cinza'] };
+const OR_PAG = ['À vista', 'Pix', 'Dinheiro', 'Cartão de débito', 'Cartão de crédito', 'Boleto', 'A prazo', 'A combinar'];
+const orNum = (v) => { // número do banco passa direto; digitado aceita 1.000,50 / 1.000 / 2,5 / 2.5
+  if (typeof v === 'number') return v > 0 ? v : 0;
+  const s = String(v ?? '').trim(), x = parseFloat(s.includes(',') || /^\d{1,3}(\.\d{3})+$/.test(s) ? s.replace(/\./g, '').replace(',', '.') : s); return Number.isFinite(x) && x > 0 ? x : 0;
+};
+const orTx = (v) => (v ? String(v).replace('.', ',') : '');
+const orR = (v) => Math.round((v + Number.EPSILON) * 100) / 100;
+const orDesc = (base, d, t) => Math.min(base, orR(t === 'r' ? orNum(d) : (base * orNum(d)) / 100));
+function orConta(o) {
+  let bruto = 0, liq = 0; const it = o.itens.map((i) => { const b = orR(orNum(i.qtd) * orNum(i.preco)), d = orDesc(b, i.desc, i.dt); bruto += b; liq += b - d; return { b, d, t: orR(b - d) }; });
+  bruto = orR(bruto); liq = orR(liq); const dg = orDesc(liq, o.desc, o.dt), fr = orR(orNum(o.frete)), desc = orR(bruto - liq + dg);
+  return { it, bruto, desc, frete: fr, total: orR(liq - dg + fr), pc: bruto ? (desc / bruto) * 100 : 0 };
+}
+const orDia = (d) => (d ? `${d.slice(8, 10)}/${d.slice(5, 7)}/${d.slice(0, 4)}` : '');
+const orCel = (c) => { let x = String(c || '').replace(/\D/g, ''); if (/^55\d{10,11}$/.test(x)) x = x.slice(2); return /^\d{10,11}$/.test(x) ? x : ''; };
+const orCelF = (c) => { const x = orCel(c); return x ? `(${x.slice(0, 2)}) ${x.slice(2, -4)}-${x.slice(-4)}` : ''; };
+const orNovo = () => ({ id: null, cod: null, cliente: '', cidade: '', celular: '', unidade: S.me.unidade || S.unidades[0].id, itens: [], desc: '', dt: 'p', frete: '', pagamento: 'À vista', validade: addDiaISO(hojeISO(), 7), obs: '' });
+const orAnda = (o) => ['pendente', 'devolvido', 'aprovado'].includes(o.status);
+const orVenceu = (o) => orAnda(o) && o.validade < hojeISO();
+/* quanto cada produto ficou de verdade: o desconto do total é dividido entre os produtos */
+function orAnalise(o) {
+  const c = orConta(o), liq = c.it.reduce((s, r) => s + r.t, 0), k = liq ? (c.total - c.frete) / liq : 1;
+  const it = o.itens.map((i, n) => { const v = c.it[n].t * k, qt = orNum(i.qtd), cu = Number(i.custo) > 0 ? Number(i.custo) : null; return { v, un: qt ? v / qt : 0, pc: c.it[n].b ? (1 - v / c.it[n].b) * 100 : 0, cu, mg: cu != null && v ? ((v - cu * qt) / v) * 100 : null, com: Number(i.com_pct) ? orR((v * Number(i.com_pct)) / 100) : 0 }; });
+  const comCusto = it.filter((r) => r.cu != null), vc = comCusto.reduce((s, r) => s + r.v, 0), custo = o.itens.reduce((s, i, n) => s + (it[n].cu != null ? it[n].cu * orNum(i.qtd) : 0), 0);
+  return { it, custo, lucro: vc - custo, mg: vc ? ((vc - custo) / vc) * 100 : null, sem: it.length - comCusto.length, com: orR(it.reduce((s, r) => s + r.com, 0)) };
+}
+const orResumo = (c) => `<div><span>Produtos</span><span>${brl(c.bruto)}</span></div>${c.desc ? `<div class="or-des"><span>Desconto (${nq(c.pc, 1)}%)</span><span>− ${brl(c.desc)}</span></div>` : ''}${c.frete ? `<div><span>Frete</span><span>${brl(c.frete)}</span></div>` : ''}<div class="or-tt"><span>Total</span><b>${brl(c.total)}</b></div>`;
+
+async function vOrcamentos() {
+  const [P] = await Promise.all([q(sb.rpc('orcamentos_painel')), D.unidades()]); const F = S._or && S._or.de === S.me.id ? S._or : (S._or = { de: S.me.id, st: P.aprova && P.lista.some((o) => o.status === 'pendente') ? 'pendente' : 'anda', busca: '' }); S._orAp = P.aprova;
+  if (F.ed) return orEditor(F.ed);
+  if (F.ver) { const o = P.lista.find((x) => x.id === F.ver); if (o) return orVer(o, P); F.ver = null; }
+  const t = semAcento(F.busca).split(/\s+/).filter(Boolean), base = P.lista.filter((o) => t.every((k) => semAcento(`${o.cliente} ${o.id} ${o.autor_nome}`).includes(k))), noF = (o, k) => (k === 'anda' ? orAnda(o) : o.status === k), vis = base.filter((o) => noF(o, F.st)), FIL = [...(P.aprova ? [['pendente', 'Para aprovar']] : []), ['anda', 'Em andamento'], ['vendido', 'Virou venda'], ['perdido', 'Não fechou']];
+  shell('orcamentos', `${topo('Orçamentos', P.todos ? 'Os orçamentos de toda a equipe.' : 'Monte o orçamento. Depois de aprovado, mande para o cliente pelo WhatsApp.', S.me._sim ? '' : `<button class="btn" id="or-novo">${ic('plus', 18)} Novo orçamento</button>`, false)}
+<div class="card pad pc-fil"><input class="inp" id="or-b" type="search" placeholder="Procurar cliente ou número" value="${esc(F.busca)}" autocomplete="off"><div>${FIL.map(([k, l]) => `<button type="button" class="chip-btn ${F.st === k ? 'on' : ''}" data-or-st="${k}">${l} (${base.filter((o) => noF(o, k)).length})</button>`).join('')}</div></div>
+<div class="card pad">${vis.map((o) => `<button type="button" class="or-lin" data-or="${o.id}"><span><b>${esc(o.cliente)}</b><small>Nº ${o.id} · ${new Date(o.criado_em).toLocaleDateString('pt-BR')} · ${o.itens.length} ${o.itens.length === 1 ? 'item' : 'itens'}${P.todos ? ' · ' + esc(o.autor_nome) : ''}</small></span><span class="or-dir"><b>${brl(orConta(o).total)}</b>${orVenceu(o) ? '<span class="chip al">Venceu</span>' : orAnda(o) ? `<span class="chip ${OR_ST[o.status][1]}">${OR_ST[o.status][0]}</span>` : `<small>${orDia(o.validade)}</small>`}</span></button>`).join('') || `<div class="vazio">${F.st === 'pendente' ? 'Nenhum orçamento esperando a sua aprovação.' : F.st === 'anda' ? 'Nenhum orçamento em andamento.' : 'Nada por aqui.'}</div>`}</div>`);
+  const nv = document.getElementById('or-novo'); if (nv) nv.onclick = () => { F.ed = orNovo(); render(); };
+  $app.querySelectorAll('[data-or-st]').forEach((b) => (b.onclick = () => { F.st = b.dataset.orSt; render(); }));
+  $app.querySelectorAll('[data-or]').forEach((b) => (b.onclick = async () => { F.ver = Number(b.dataset.or); await render(); scrollTo(0, 0); }));
+  const bu = document.getElementById('or-b'); let tm; bu.oninput = () => { clearTimeout(tm); tm = setTimeout(() => { F.busca = bu.value; F.foco = 1; render(); }, 350); };
+  if (F.foco) { F.foco = 0; bu.focus(); bu.setSelectionRange(bu.value.length, bu.value.length); }
+}
+
+function orEditor(o) {
+  const F = S._or, sel = (a, v) => `<select class="inp or-dt" ${a} aria-label="Tipo de desconto"><option value="p" ${v === 'p' ? 'selected' : ''}>%</option><option value="r" ${v === 'r' ? 'selected' : ''}>R$</option></select>`;
+  shell('orcamentos', `${topo(o.id ? `Alterar orçamento ${o.id}` : 'Novo orçamento', S._orAp ? 'Escolha o cliente, coloque os produtos e salve.' : 'Escolha o cliente, coloque os produtos e mande para aprovação.', '', false)}
+${o.recado ? `<div class="aviso laranja" style="margin-bottom:14px">${ic('info')}<div><b>Devolvido para ajustar:</b> ${esc(o.recado)}</div></div>` : ''}<form id="or-f" class="or-f" novalidate><div class="card pad"><h2>1. Cliente</h2><div id="or-cli"></div>
+<div class="pc-dois"><label class="campo">WhatsApp do cliente<input class="inp" id="or-cel" type="tel" maxlength="20" placeholder="(35) 99999-9999" value="${esc(orCelF(o.celular) || o.celular || '')}"></label><label class="campo">Loja<select class="inp" id="or-u">${S.unidades.map((u) => `<option value="${u.id}" ${u.id === o.unidade ? 'selected' : ''}>${esc(curtoUnid(u.id))}</option>`).join('')}</select></label></div></div>
+<div class="card pad"><h2>2. Produtos</h2><input class="inp" id="or-p" type="search" autocomplete="off" placeholder="Nome, código ou código de barras" aria-label="Procurar produto"><div id="or-pr" class="pc-res"></div><div id="or-it"></div></div>
+<div class="card pad"><h2>3. Condições</h2><div class="or-3"><label class="campo">Desconto no total<span class="or-par"><input class="inp" id="or-d" inputmode="decimal" placeholder="0" value="${esc(o.desc)}">${sel('id="or-dt"', o.dt)}</span></label><label class="campo">Frete (R$)<input class="inp" id="or-fr" inputmode="decimal" placeholder="0,00" value="${esc(o.frete)}"></label>
+<label class="campo">Pagamento<select class="inp" id="or-pg">${OR_PAG.map((x) => `<option ${x === o.pagamento ? 'selected' : ''}>${x}</option>`).join('')}</select></label><label class="campo">Vale até<input class="inp" id="or-v" type="date" min="${hojeISO()}" value="${o.validade}"></label></div>
+<label class="campo">Observação para o cliente<textarea class="inp" id="or-o" rows="2" maxlength="400" placeholder="ex.: entrega na propriedade em até 3 dias">${esc(o.obs)}</textarea></label></div>
+<div class="card pad or-tot" id="or-tot"></div><div class="acoes" style="justify-content:flex-end"><button type="button" class="btn sec" id="or-x">Cancelar</button><button class="btn" type="submit">${ic('check', 18)} ${S._orAp ? 'Salvar orçamento' : 'Mandar para aprovação'}</button></div></form>`);
+  const g = (i) => document.getElementById(i), f = g('or-f'), bt = f.querySelector('[type=submit]');
+  const soma = () => {
+    const c = orConta(o);
+    $app.querySelectorAll('[data-t]').forEach((e) => { const x = c.it[e.dataset.t]; e.innerHTML = `${x.d ? `<s>${brl(x.b)}</s> ` : ''}<b>${brl(x.t)}</b>`; });
+    g('or-tot').innerHTML = orResumo(c); bt.disabled = !o.itens.length;
+  };
+  const pintaItens = () => {
+    g('or-it').innerHTML = o.itens.map((i, k) => `<div class="or-i"><div class="or-ic"><div><b>${esc(i.nome)}</b><small>Cód. ${esc(i.codigo)}${i.un ? ' · ' + esc(i.un) : ''}</small></div><button type="button" class="or-rm" data-rm="${k}" aria-label="Tirar ${esc(i.nome)}">×</button></div>
+<div class="or-cs"><label>Qtd.<input class="inp" inputmode="decimal" data-k="${k}" data-c="qtd" value="${esc(i.qtd)}"></label><label>Preço${i.fixo ? `<span class="or-fx">${brl(i.preco)}</span>` : `<input class="inp" inputmode="decimal" data-k="${k}" data-c="preco" value="${esc(i.preco || '')}" placeholder="0,00">`}</label><label>Desconto<span class="or-par"><input class="inp" inputmode="decimal" data-k="${k}" data-c="desc" value="${esc(i.desc)}" placeholder="0">${sel(`data-k="${k}" data-c="dt"`, i.dt)}</span></label></div><div class="or-st" data-t="${k}"></div></div>`).join('') || '<div class="vazio">Nenhum produto ainda. Procure acima.</div>';
+    g('or-it').querySelectorAll('[data-c]').forEach((e) => (e.oninput = () => { o.itens[e.dataset.k][e.dataset.c] = e.value; soma(); }));
+    g('or-it').querySelectorAll('[data-rm]').forEach((e) => (e.onclick = () => { o.itens.splice(Number(e.dataset.rm), 1); pintaItens(); })); soma();
+  };
+  const pintaCli = () => {
+    const c = g('or-cli');
+    if (o.cliente) {
+      c.innerHTML = `<div class="pc-esc"><div><b>${esc(o.cliente)}</b><small>${o.cod ? 'Cód. ' + esc(o.cod) : 'Sem cadastro no Órix'}${o.cidade ? ' · ' + esc(tituloCase(o.cidade)) : ''}</small></div><button type="button" class="lnk">trocar</button></div>`;
+      c.querySelector('button').onclick = () => { Object.assign(o, { cod: null, cliente: '', cidade: '', celular: '' }); g('or-cel').value = ''; pintaCli(); g('or-c').focus(); }; return;
+    }
+    c.innerHTML = '<input class="inp" id="or-c" type="search" autocomplete="off" maxlength="80" placeholder="Nome ou código do cliente" aria-label="Procurar cliente"><div class="pc-res" id="or-cr"></div>';
+    const bu = g('or-c'), r = g('or-cr'); let tm, vez = 0; const usa = (x) => { Object.assign(o, x); g('or-cel').value = orCelF(o.celular); pintaCli(); };
+    bu.onkeydown = (e) => { if (e.key === 'Enter') e.preventDefault(); };
+    bu.oninput = () => { clearTimeout(tm); tm = setTimeout(async () => {
+      const t = bu.value.trim(), eu = ++vez; if (t.length < 2) { r.innerHTML = ''; return; }
+      try {
+        const l = await q(sb.rpc('orcamento_clientes', { p_busca: t })); if (eu !== vez || !r.isConnected) return;
+        r.innerHTML = l.map((x, i) => `<button type="button" data-i="${i}"><b>${esc(x.nome)}</b><small>Cód. ${esc(x.codigo)}${x.cidade ? ' · ' + esc(tituloCase(x.cidade)) : ''}${x.celular ? ' · ' + orCelF(x.celular) : ''}</small></button>`).join('') + `<button type="button" data-sem><b>Usar “${esc(t)}”</b><small>Cliente sem cadastro no Órix</small></button>`;
+        r.querySelectorAll('[data-i]').forEach((b) => (b.onclick = () => { const x = l[b.dataset.i]; usa({ cod: x.codigo, cliente: x.nome, cidade: x.cidade || '', celular: x.celular || '' }); }));
+        r.querySelector('[data-sem]').onclick = () => usa({ cod: null, cliente: t, cidade: '', celular: '' });
+      } catch (e) { erro(e); } }, 300); };
+  };
+  const bp = g('or-p'), rp = g('or-pr'); let tp; bp.onkeydown = (e) => { if (e.key === 'Enter') e.preventDefault(); };
+  bp.oninput = () => { clearTimeout(tp); tp = setTimeout(async () => {
+    const t = semAcento(bp.value).replace(/[^a-z0-9]+/g, ' ').split(' ').filter(Boolean); if (t.join('').length < 2) { rp.innerHTML = ''; return; }
+    try {
+      const l = (await pcProdutos()).filter((x) => t.every((k) => x._k.includes(' ' + k))).slice(0, 8); if (!rp.isConnected) return;
+      rp.innerHTML = l.map((x, i) => `<button type="button" data-i="${i}" class="or-pb"><span><b>${esc(x.nome)}</b><small>Cód. ${esc(x.codigo)} · ${S.unidades.map((u) => `${esc(curtoUnid(u.id))}: ${{ tem: 'tem', pouco: 'pouco', falta: 'em falta' }[x[u.id]] || 'não trabalha'}`).join(' · ')}</small></span><b>${Number(x.preco) > 0 ? brl(x.preco) : 'sem preço'}</b></button>`).join('') || '<small class="pc-nada">Não achei este produto.</small>';
+      rp.querySelectorAll('[data-i]').forEach((b) => (b.onclick = () => {
+        const x = l[b.dataset.i], ja = o.itens.find((i) => i.codigo === x.codigo), tem = Number(x.preco) > 0;
+        if (ja) { ja.qtd = orTx(orNum(ja.qtd) + 1); toast('Já estava no orçamento. Somei mais 1.'); } else o.itens.push({ codigo: x.codigo, nome: x.nome, un: x.un, qtd: '1', preco: tem ? Number(x.preco) : '', fixo: tem, desc: '', dt: 'p' });
+        bp.value = ''; rp.innerHTML = ''; pintaItens();
+      }));
+    } catch (e) { erro(e); } }, 250); };
+  [['or-cel', 'celular'], ['or-u', 'unidade'], ['or-d', 'desc'], ['or-dt', 'dt'], ['or-fr', 'frete'], ['or-pg', 'pagamento'], ['or-v', 'validade'], ['or-o', 'obs']].forEach(([i, k]) => (g(i).oninput = () => { o[k] = g(i).value; soma(); }));
+  g('or-x').onclick = () => { if (!o.itens.length || confirm('Sair sem salvar o orçamento?')) { F.ed = null; render(); } };
+  f.onsubmit = async (e) => {
+    e.preventDefault(); if (bt.disabled) return;
+    if (!o.cliente) { toast('Escolha o cliente.'); g('or-c').focus(); return; }
+    if (o.celular && !orCel(o.celular)) { toast('Confira o WhatsApp: precisa do DDD e do número.', 3500); g('or-cel').focus(); return; }
+    if (!o.validade || o.validade < hojeISO()) { toast('Confira a data de validade.'); g('or-v').focus(); return; }
+    const ruim = o.itens.find((i) => !orNum(i.qtd) || !orNum(i.preco)); if (ruim) { toast(`Confira a quantidade e o preço de ${ruim.nome}.`, 3500); return; }
+    bt.disabled = true;
+    try {
+      const r = await q(sb.rpc('orcamento_salvar', { p_id: o.id, p_dados: { cod: o.cod, cliente: o.cliente, celular: orCel(o.celular) || null, unidade: o.unidade, desc: orNum(o.desc), dt: o.dt, frete: orNum(o.frete), pagamento: o.pagamento, validade: o.validade, obs: o.obs.trim() || null, itens: o.itens.map((i) => ({ codigo: i.codigo, qtd: orNum(i.qtd), preco: orNum(i.preco), desc: orNum(i.desc), dt: i.dt })) } }));
+      F.ed = null; F.ver = r; F.st = 'anda'; toast(S._orAp ? 'Orçamento salvo. Agora é só enviar.' : 'Enviado para aprovação. Você recebe um aviso quando sair a resposta.', 4000); await render(); scrollTo(0, 0);
+    } catch (err) { erro(err); bt.disabled = false; }
+  };
+  pintaCli(); pintaItens();
+}
+
+const OR_UN = { SCO: ['saco', 'sacos'], UND: ['un', 'un'], PCS: ['peça', 'peças'], KGS: ['kg', 'kg'], GRS: ['g', 'g'], MET: ['m', 'm'], LIT: ['litro', 'litros'], CXA: ['caixa', 'caixas'], PCT: ['pacote', 'pacotes'], FRC: ['frasco', 'frascos'], GAL: ['galão', 'galões'], BLD: ['balde', 'baldes'], RLO: ['rolo', 'rolos'], PAR: ['par', 'pares'], DUZ: ['dúzia', 'dúzias'], JGO: ['jogo', 'jogos'], CJN: ['conjunto', 'conjuntos'], KIT: ['kit', 'kits'], LAT: ['lata', 'latas'] };
+const orQt = (i) => { const n = Number(i.qtd), u = OR_UN[i.un]; return `${nq(n, n % 1 ? 2 : 0)}${u ? ' ' + u[n >= 2 ? 1 : 0] : ''}`; };
+function orTexto(o) {
+  const c = orConta(o), nome = nomeSaudacao(o.cliente);
+  return [`Olá, *${nome}*! Tudo bem?`, `Segue o seu orçamento da *Rede do Campo - Trato Bom* (nº ${o.id}):`, '', ...o.itens.map((i, k) => `▪️ *${i.nome}*\n${orQt(i)} x ${brl(i.preco)}${c.it[k].d ? ` (desconto ${brl(c.it[k].d)})` : ''} = *${brl(c.it[k].t)}*`), '',
+    c.desc ? `Produtos: ${brl(c.bruto)}\nDesconto: ${brl(c.desc)}` : null, c.frete ? `Frete: ${brl(c.frete)}` : null, `*TOTAL: ${brl(c.total)}*`, '', `Pagamento: ${o.pagamento}`, `Válido até ${orDia(o.validade)}`, o.obs ? `Obs.: ${o.obs}` : null, '', 'Posso separar para você?', `${o.autor_nome} · Loja ${curtoUnid(o.unidade)}`].filter((x) => x !== null).join('\n');
+}
+/* imagem do orçamento, desenhada aqui mesmo (nada sai do aparelho até a pessoa enviar) */
+async function orImagem(o) {
+  const c = orConta(o), L = 1080, M = 64, cv = document.createElement('canvas'), x = cv.getContext('2d'), BC = '"Barlow Condensed"';
+  try { await Promise.all([`700 40px ${BC}`, '400 28px Barlow', '600 28px Barlow'].map((f) => document.fonts.load(f))); } catch (e) {}
+  const logo = await new Promise((ok) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => ok(null); i.src = 'logo.png'; });
+  const quebra = (t, f, w) => { x.font = f; const out = []; String(t).split('\n').forEach((p) => { let l = ''; p.split(' ').forEach((s) => { if (l && x.measureText(l + ' ' + s).width > w) { out.push(l); l = s; } else l = l ? l + ' ' + s : s; }); out.push(l); }); return out; };
+  const FN = '600 30px Barlow', FT = '400 26px Barlow', FC = `700 44px ${BC}`, nomes = o.itens.map((i) => quebra(i.nome, FN, L - 2 * M - 230)), ob = o.obs ? quebra('Obs.: ' + o.obs, FT, L - 2 * M) : [], cl = quebra(o.cliente, FC, L - 2 * M);
+  const T = (t, px, py, f, cor, al) => { x.font = f; x.fillStyle = cor; x.textAlign = al || 'left'; x.fillText(t, px, py); }, risco = (py) => { x.fillStyle = '#E7E2D6'; x.fillRect(M, py, L - 2 * M, 2); };
+  // desenha duas vezes: a primeira só mede a altura
+  const desenha = () => {
+    x.fillStyle = '#fff'; x.fillRect(0, 0, L, cv.height); if (logo) x.drawImage(logo, M, 40, 380, (380 * logo.height) / logo.width);
+    T('ORÇAMENTO', L - M, 96, `700 58px ${BC}`, '#0B3D22', 'right'); T(`Nº ${o.id} · ${new Date(o.criado_em).toLocaleDateString('pt-BR')}`, L - M, 138, FT, '#6B6358', 'right'); T(`Válido até ${orDia(o.validade)}`, L - M, 176, '600 26px Barlow', '#0E6B34', 'right');
+    x.fillStyle = '#0E6B34'; x.fillRect(0, 240, L, 8); let y = 300; T('Cliente', M, y, FT, '#6B6358'); y += 48; cl.forEach((l) => { T(l, M, y, FC, '#3B2A12'); y += 50; }); y -= 14; risco(y); y += 48;
+    o.itens.forEach((i, k) => { const r = c.it[k]; T(brl(r.t), L - M, y, '600 32px Barlow', '#0B3D22', 'right'); nomes[k].forEach((l) => { T(l, M, y, FN, '#3B2A12'); y += 36; }); T(`${orQt(i)} x ${brl(i.preco)}${r.d ? `  (desconto de ${brl(r.d)})` : ''}`, M, y, FT, '#6B6358'); y += 22; risco(y); y += 46; });
+    y += 8; const lt = (a, b, cor) => { T(a, M, y, '400 28px Barlow', cor); T(b, L - M, y, '600 28px Barlow', cor, 'right'); y += 42; };
+    if (c.desc || c.frete) lt('Produtos', brl(c.bruto), '#3B2A12'); if (c.desc) lt('Desconto', '− ' + brl(c.desc), '#0E6B34'); if (c.frete) lt('Frete', brl(c.frete), '#3B2A12');
+    x.fillStyle = '#0B3D22'; x.beginPath(); if (x.roundRect) x.roundRect(M, y - 14, L - 2 * M, 96, 18); else x.rect(M, y - 14, L - 2 * M, 96); x.fill(); T('TOTAL', M + 30, y + 48, `700 42px ${BC}`, '#fff'); T(brl(c.total), L - M - 30, y + 52, `700 54px ${BC}`, '#F1D016', 'right'); y += 136;
+    T(`Pagamento: ${o.pagamento}`, M, y, '600 28px Barlow', '#3B2A12'); y += 42; ob.forEach((l) => { T(l, M, y, FT, '#3B2A12'); y += 36; }); y += 10; T(`${o.autor_nome} · Loja ${curtoUnid(o.unidade)}`, M, y, FT, '#6B6358'); return y + 50;
+  };
+  cv.width = L; cv.height = 10; cv.height = desenha(); desenha();
+  return new Promise((ok, no) => cv.toBlob((b) => (b ? ok(b) : no(new Error('Não consegui montar a imagem.'))), 'image/png'));
+}
+/* só para quem aprova: desconto, custo, margem e comissão de cada produto */
+function orQuadro(o) {
+  const a = orAnalise(o), pc = (v) => nq(v, 1) + '%', cel = (l, v, c = '') => `<div class="${c}"><small>${l}</small><b>${v}</b></div>`;
+  return `<div class="card pad or-ap"><h2>Análise para aprovação</h2>${o.itens.map((i, k) => { const r = a.it[k], abaixo = r.cu != null && r.un < r.cu; return `<div class="or-ai"><b>${esc(i.nome)}</b><small>${esc(orQt(i))}${abaixo ? ' · <span class="chip al">Abaixo do custo</span>' : ''}${i.preco_hoje != null && Number(i.preco_hoje) !== Number(i.preco) ? ` · <span class="chip sol">Preço mudou: hoje ${brl(i.preco_hoje)}</span>` : ''}</small>
+<div class="or-gr">${cel('Preço normal', brl(i.preco))}${cel('Preço orçado', brl(r.un))}${cel('Desconto', r.pc > 0.004 ? pc(r.pc) : 'sem', r.pc > 0.004 ? 'or-am' : '')}${cel('Custo', r.cu != null ? brl(r.cu) : 'sem custo')}${cel('Margem', r.mg != null ? pc(r.mg) : '—', r.mg != null && r.mg < 10 ? 'or-rm2' : '')}${cel(`Comissão${Number(i.com_pct) ? ` (${nq(i.com_pct, 2)}%)` : ''}`, brl(r.com))}</div></div>`; }).join('')}
+<div class="or-gr or-gt">${cel('Desconto total', pc(orConta(o).pc))}${cel('Custo total', brl(a.custo))}${cel('Lucro bruto', brl(a.lucro), a.lucro < 0 ? 'or-rm2' : '')}${cel('Margem', a.mg != null ? pc(a.mg) : '—', a.mg != null && a.mg < 10 ? 'or-rm2' : '')}${cel('Comissão de ' + esc(o.autor_nome.split(' ')[0]), o.sem_comissao ? 'não recebe' : brl(a.com))}${cel('Sobra depois da comissão', brl(a.lucro - (o.sem_comissao ? 0 : a.com)))}</div>
+<small>${a.sem ? `${a.sem} ${a.sem > 1 ? 'produtos sem custo cadastrado ficaram' : 'produto sem custo cadastrado ficou'} fora do lucro e da margem. ` : ''}Comissão estimada pela Tabela de comissão de hoje, com o desconto dado. O valor final é o do liquidado.</small>
+${o.status === 'pendente' ? `<div class="or-bts"><button class="btn" id="or-ok">${ic('check', 20)} Aprovar</button><button class="btn sec" id="or-no">Devolver para ajustar</button></div>` : ''}</div>`;
+}
+function orVer(o, P) {
+  const F = S._or, c = orConta(o), cel = orCel(o.celular), [sl, sc] = OR_ST[o.status], pronto = o.status === 'aprovado' && !orVenceu(o), zap = `https://wa.me/${cel ? '55' + cel : ''}?text=${encodeURIComponent(orTexto(o))}`;
+  shell('orcamentos', `${topo(`Orçamento ${o.id}`, `${esc(o.cliente)}${cel ? ' · ' + orCelF(cel) : ''}`, '', false)}<button type="button" class="btn sec sg-b" id="or-vt" style="margin-bottom:12px">‹ Voltar para a lista</button>
+${P.aprova && o.itens.some((i) => 'custo' in i) && ['pendente', 'devolvido', 'aprovado'].includes(o.status) ? orQuadro(o) : ''}${o.status === 'devolvido' ? `<div class="aviso laranja" style="margin-bottom:14px">${ic('info')}<div><b>Devolvido para ajustar${o.recado ? ':' : '.'}</b> ${esc(o.recado || '')}</div></div>` : o.status === 'pendente' && !P.aprova ? `<div class="aviso amarelo" style="margin-bottom:14px">${ic('clock')}<div><b>Esperando aprovação.</b> Assim que for aprovado, o botão do WhatsApp aparece aqui.</div></div>` : ''}${orVenceu(o) ? `<div class="aviso laranja" style="margin-bottom:14px">${ic('info')}<div>Este orçamento venceu em ${orDia(o.validade)}. ${o.meu ? 'Toque em Alterar para renovar com o preço de hoje.' : ''}</div></div>` : ''}${pronto ? `<div class="card pad or-env"><button type="button" class="btn or-zap" id="or-img" disabled>${ic('chat', 20)} <span>Preparando a imagem…</span></button><small id="or-dica"></small><a class="btn sec" href="${esc(zap)}" target="_blank" rel="noopener">${ic('chat', 20)} Enviar em texto no WhatsApp</a><small>${cel ? 'Abre direto a conversa do cliente, com a mensagem pronta.' : 'Sem número neste orçamento: você escolhe o contato.'}</small></div>` : ''}
+<div class="card pad"><div class="pc-chips" style="margin-bottom:8px"><span class="chip ${sc}">${sl}</span></div>${o.itens.map((i, k) => `<div class="or-v"><span><b>${esc(i.nome)}</b><small>${esc(orQt(i))} x ${brl(i.preco)}${c.it[k].d ? ` · desconto ${brl(c.it[k].d)}` : ''}</small></span><b>${brl(c.it[k].t)}</b></div>`).join('')}
+<div class="or-tot" style="margin-top:12px">${orResumo(c)}</div>
+<p class="or-pe">Pagamento: <b>${esc(o.pagamento)}</b> · Vale até <b>${orDia(o.validade)}</b> · ${esc(o.autor_nome)}, ${esc(curtoUnid(o.unidade))}${o.obs ? `<br>Obs.: ${esc(o.obs)}` : ''}</p>
+${S.me._sim ? '' : `<div class="acoes">${o.status === 'aprovado' ? '<button class="btn sg-b" data-or-s="vendido">Virou venda</button>' : ''}${orAnda(o) && (o.meu || P.aprova) ? '<button class="btn sec sg-b" data-or-s="perdido">Não fechou</button>' : ''}${orAnda(o) && o.meu ? '<button class="btn sec sg-b" id="or-ed">Alterar</button>' : ''}<button class="btn sec sg-b" id="or-cp">Fazer outro igual</button></div>`}</div>`);
+  const g = (i) => document.getElementById(i); g('or-vt').onclick = () => { F.ver = null; render(); };
+  // alterar ou copiar: sempre com o preço de hoje
+  const abre = async (copia) => { try {
+    const P = await pcProdutos(), e = { ...o, id: copia ? null : o.id, desc: orTx(o.desc), frete: orTx(o.frete), obs: o.obs || '', celular: o.celular || '', cidade: '', validade: copia || orVenceu(o) ? addDiaISO(hojeISO(), 7) : o.validade }; let mudou = 0;
+    e.itens = o.itens.map((i) => { const p = P.find((y) => y.codigo === i.codigo), fixo = !!p && Number(p.preco) > 0; if (fixo && Number(p.preco) !== Number(i.preco)) mudou++; return { ...i, qtd: orTx(i.qtd), desc: orTx(i.desc), fixo, preco: fixo ? Number(p.preco) : orTx(i.preco) }; });
+    F.ed = e; F.ver = null; await render(); scrollTo(0, 0); if (mudou) toast(`O preço de ${mudou} ${mudou > 1 ? 'produtos mudou' : 'produto mudou'}. Já coloquei o preço de hoje.`, 4500); } catch (e) { erro(e); } };
+  if (g('or-ed')) g('or-ed').onclick = () => abre(false); if (g('or-cp')) g('or-cp').onclick = () => abre(true);
+  $app.querySelectorAll('[data-or-s]').forEach((b) => (b.onclick = async () => { b.disabled = true; try { await q(sb.rpc('orcamento_situacao', { p_id: o.id, p_status: b.dataset.orS })); toast('Situação atualizada: ' + OR_ST[b.dataset.orS][0] + '.'); F.ver = null; render(); } catch (e) { erro(e); b.disabled = false; } }));
+  const decide = async (b, ok, recado) => { b.disabled = true; try { await q(sb.rpc('orcamento_decidir', { p_id: o.id, p_aprovar: ok, p_recado: recado })); toast(ok ? 'Aprovado. O vendedor foi avisado.' : 'Devolvido com o seu recado.', 3500); F.ver = null; render(); } catch (e) { erro(e); b.disabled = false; } };
+  if (g('or-ok')) { g('or-ok').onclick = () => decide(g('or-ok'), true, null); g('or-no').onclick = () => { const r = window.prompt('O que precisa ajustar? (o vendedor vê este recado)', ''); if (r != null) decide(g('or-no'), false, r.trim() || null); }; }
+  // celular: compartilha a imagem e a pessoa escolhe o contato. Computador: copia a imagem e abre a conversa, é só colar.
+  const im = g('or-img'); if (im) orImagem(o).then((blob) => {
+    if (!im.isConnected) return; const arq = new File([blob], `orcamento-${o.id}.png`, { type: 'image/png' }), tx = im.querySelector('span'), dica = g('or-dica'), fone = matchMedia('(pointer: coarse)').matches;
+    const envia = fone && !!(navigator.canShare && navigator.canShare({ files: [arq] })), copia = !fone && !!(navigator.clipboard && window.ClipboardItem);
+    im.disabled = false; tx.textContent = envia || copia ? 'Enviar imagem no WhatsApp' : 'Baixar a imagem'; dica.textContent = envia ? 'Toque, escolha o WhatsApp e depois o cliente.' : copia ? 'A imagem é copiada e a conversa abre. Lá, é só colar (Ctrl + V) e enviar.' : 'Baixe e anexe na conversa do cliente.';
+    const baixa = () => { const l = document.createElement('a'); l.href = URL.createObjectURL(blob); l.download = arq.name; l.click(); setTimeout(() => URL.revokeObjectURL(l.href), 5000); };
+    im.onclick = async () => {
+      if (envia) { try { await navigator.share({ files: [arq] }); } catch (e) { if (e.name !== 'AbortError') { baixa(); toast('Não consegui abrir o WhatsApp. Baixei a imagem para você anexar.', 4500); } } return; }
+      if (copia) { try { await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]); toast('Imagem copiada. Cole na conversa com Ctrl + V.', 5000); window.open(cel ? 'https://wa.me/55' + cel : 'https://web.whatsapp.com/', '_blank', 'noopener'); return; } catch (e) {} }
+      baixa(); };
+  }).catch(() => { im.hidden = true; });
+}
+
 /* ---------------- Sugestões e melhorias ----------------
    Qualquer pessoa manda e acompanha as suas. Só o administrador vê todas, muda a situação e responde. */
 const NOME_SUG = 'Pergunte ao Espantalho';
@@ -1179,13 +1365,13 @@ function menu() {
   if (!me.is_admin && !me.is_financeiro && me.ativo) it.push(['inicio', 'home', 'Início', 'Início']); // equipe: o que tem para fazer hoje
   if (!me.is_admin && (me.is_vendedor || Number(me.pct_geral) > 0)) it.push(['meu', 'coin', 'Meu painel', 'Meu painel']);
   if (!me.is_admin && me.is_vendedor) it.push(['minhasvendas', 'trend', 'Minhas vendas', 'Vendas']);
-  if (me.ativo) it.push(['precos', 'tag', 'Consulta de preços', 'Preços'], ['pedidos', 'plus', 'Pedidos de compra', 'Pedir'], ['transf', 'shop', 'Transferência entre lojas', 'Transferir'], ['tarefas', 'check', 'Tarefas do dia', 'Tarefas'], ['uso', 'target', 'Ranking de uso', 'Ranking'], ['sugestoes', 'bulb', NOME_SUG, 'Espantalho'], ['chat', 'chat', 'Mensagens', 'Mensagens']); // todo mundo
+  if (me.ativo) it.push(['orcamentos', 'edit', 'Orçamentos', 'Orçamentos'], ['precos', 'tag', 'Consulta de preços', 'Preços'], ['pedidos', 'plus', 'Pedidos de compra', 'Pedir'], ['transf', 'shop', 'Transferência entre lojas', 'Transferir'], ['tarefas', 'check', 'Tarefas do dia', 'Tarefas'], ['uso', 'target', 'Ranking de uso', 'Ranking'], ['sugestoes', 'bulb', NOME_SUG, 'Espantalho'], ['chat', 'chat', 'Mensagens', 'Mensagens']); // todo mundo
   if (me.ativo && !me.is_admin) it.push(['recados', 'bell', 'Avisos', 'Avisos']);
   return me.soLeitura ? it.filter((x) => x[0] !== 'importar') : it; // somente leitura não importa
 }
 /* Áreas do sistema: cada tela pertence a uma. Área nova = uma linha em GRUPOS + as telas em GRUPO_DA. */
 const GRUPOS = [['ini', 'home', 'Início'], ['com', 'coin', 'Comissões'], ['ven', 'trend', 'Vendas'], ['fin', 'cal', 'Financeiro'], ['est', 'box', 'Estoque'], ['eqp', 'target', 'Equipe'], ['msg', 'chat', 'Mensagens'], ['adm', 'users', 'Administração']];
-const GRUPO_DA = { inicio: 'ini', painel: 'com', lancar: 'com', fechamento: 'com', metas: 'com', tabela: 'com', geral: 'com', pagar: 'com', meu: 'com', minhasvendas: 'ven', vendas: 'ven', importar: 'ven', faturamento: 'ven', liquidado: 'ven', formas: 'ven', receber: 'fin', contas: 'fin', estoque: 'est', projecao: 'est', pedidos: 'est', transf: 'est', precos: 'est', tarefas: 'eqp', uso: 'eqp', sugestoes: 'eqp', recados: 'eqp', chat: 'msg', pessoas: 'adm', avisos: 'adm', historico: 'adm', backup: 'adm' };
+const GRUPO_DA = { inicio: 'ini', painel: 'com', lancar: 'com', fechamento: 'com', metas: 'com', tabela: 'com', geral: 'com', pagar: 'com', meu: 'com', minhasvendas: 'ven', orcamentos: 'ven', vendas: 'ven', importar: 'ven', faturamento: 'ven', liquidado: 'ven', formas: 'ven', receber: 'fin', contas: 'fin', estoque: 'est', projecao: 'est', pedidos: 'est', transf: 'est', precos: 'est', tarefas: 'eqp', uso: 'eqp', sugestoes: 'eqp', recados: 'eqp', chat: 'msg', pessoas: 'adm', avisos: 'adm', historico: 'adm', backup: 'adm' };
 const gruposMenu = (it) => GRUPOS.map(([id, i, l]) => ({ id, i, l, itens: it.filter((x) => (GRUPO_DA[x[0]] || 'com') === id) })).filter((g) => g.itens.length);
 function gruposAbertos() { try { return new Set(JSON.parse(localStorage.getItem('menu-aberto') || '[]')); } catch (e) { return new Set(); } }
 function salvaAbertos(s) { try { localStorage.setItem('menu-aberto', JSON.stringify([...s])); } catch (e) {} }
@@ -1224,14 +1410,14 @@ function shell(rota, html) {
 <header class="mtop"><a href="#/" class="mlogo"><img src="logo.png" alt="Rede do Campo · Trato Bom"></a>${marcaSilo()}<div style="display:flex;align-items:center;gap:6px">${sim ? '' : `<button class="icon-btn sino" data-sino aria-label="Notificações">${ic('bell', 22)}<i class="sino-n" hidden></i></button>`}<span class="avatar" title="${esc(me.nome)}">${ini}</span><button class="icon-btn" data-sair aria-label="Sair">${ic('logout')}</button></div></header>
 <aside class="side"><div class="logo"><img src="logo.png" alt="Rede do Campo · Trato Bom"></div>${marcaSilo()}${sim ? '' : `<button type="button" class="sino sino-d" data-sino>${ic('bell')}<span>Notificações</span><i class="sino-n" hidden></i></button>`}<nav${agrupar ? ' class="agrupado"' : ''}>${side}</nav>
 <div class="eu"><span class="avatar">${ini}</span><div class="nm">${esc(me.nome)}<small>${papel}</small></div><button class="icon-btn" data-sair aria-label="Sair" style="color:#B8D4B9">${ic('logout', 18)}</button></div></aside>
-<main class="main">${sim ? `<div class="sim-faixa nao-print">${ic('eye', 18)}<span>Você está vendo o sistema como <b>${esc(me.nome)}</b> (${esc(papel)}). Nada pode ser alterado aqui.</span><button type="button" id="sim-sair">Voltar para mim</button></div>` : ''}<div class="wrap">${me.soLeitura && !sim && !['tarefas', 'semfin', 'chat', 'pedidos', 'transf'].includes(rota) ? `<div class="aviso nao-print" style="margin-bottom:14px">${ic('eye')}<div><b>Modo somente leitura.</b> Você vê tudo, mas não consegue alterar nada.</div></div>` : ''}${faixaAniversario()}<div id="tf-aviso"></div>${!sim && !['meu', 'painel', 'inicio', 'ver', 'chat'].includes(rota) && localStorage.getItem('esp-ola-' + me.id) !== hojeISO() ? saudacaoEsp(me, { fechar: true }) : ''}${html}</div></main>
+<main class="main">${sim ? `<div class="sim-faixa nao-print">${ic('eye', 18)}<span>Você está vendo o sistema como <b>${esc(me.nome)}</b> (${esc(papel)}). Nada pode ser alterado aqui.</span><button type="button" id="sim-sair">Voltar para mim</button></div>` : ''}<div class="wrap">${me.soLeitura && !sim && !['tarefas', 'semfin', 'chat', 'pedidos', 'transf', 'orcamentos'].includes(rota) ? `<div class="aviso nao-print" style="margin-bottom:14px">${ic('eye')}<div><b>Modo somente leitura.</b> Você vê tudo, mas não consegue alterar nada.</div></div>` : ''}${faixaAniversario()}<div id="tf-aviso"></div>${!sim && !['meu', 'painel', 'inicio', 'ver', 'chat'].includes(rota) && localStorage.getItem('esp-ola-' + me.id) !== hojeISO() ? saudacaoEsp(me, { fechar: true }) : ''}${html}</div></main>
 ${it.length > 1 ? `<nav class="mnav" aria-label="Menu">${mob}</nav>` : ''}${sim || rota === 'chat' || !me.ativo ? '' : `<a href="#/chat" class="ch-fab nao-print" aria-label="Mensagens" title="Mensagens">${ic('chat', 28)}</a>`}</div>`;
   $app.querySelectorAll('[data-sair]').forEach((b) => (b.onclick = async () => { if (S.eu) return sairVerComo(); await sb.auth.signOut(); }));
   const ss = document.getElementById('sim-sair'); if (ss) ss.onclick = sairVerComo;
   if (!sim) ligaSino();
   avisoTarefas(rota); avisoChat();
   const ex = $app.querySelector('[data-esp-x]'); if (ex) ex.onclick = () => { localStorage.setItem('esp-ola-' + me.id, hojeISO()); ex.closest('.esp-ola').remove(); };
-  if (me.soLeitura && (sim || !['tarefas', 'semfin', 'chat', 'pedidos', 'transf'].includes(rota))) travaLeitura();
+  if (me.soLeitura && (sim || !['tarefas', 'semfin', 'chat', 'pedidos', 'transf', 'orcamentos'].includes(rota))) travaLeitura();
   const fx = $app.querySelector('[data-aniv-x]'); if (fx) fx.onclick = () => { const f = fx.closest('[data-aniv]'); try { localStorage.setItem('aniv-visto', f.dataset.aniv); } catch (e) {} f.remove(); };
   $app.querySelectorAll('[data-grp]').forEach((b) => (b.onclick = () => {
     const box = b.parentElement; if (box.classList.contains('ativo')) return; // a área da tela atual não fecha
@@ -3789,7 +3975,7 @@ ${muito ? `<br><b>Atenção: muitos títulos sumiram (${sim.recebidos} de ${sim.
   document.getElementById('rci-u').onchange = go;
   document.getElementById('rci-arq').onchange = () => { const f = document.getElementById('rci-arq').files[0], l = f && lojaPeloNome(f.name); if (l) document.getElementById('rci-u').value = l; go(); };
 }
-const ROTAS = { historico: vHistorico, recados: vRecados, receber: vReceber, contas: vContasPagar, estoque: () => vEstoque(false), precos: vPrecos, uso: vUso, tarefas: vTarefas, sugestoes: vSugestoes, projecao: () => vEstoque(true), pedidos: vPedidos, transf: vTransf, painel: vPainel, lancar: vLancar, fechamento: vFechamento, metas: vMetas, avisos: vAvisos, vendas: () => { location.hash = '#/faturamento'; }, faturamento: () => { S._vt = 'faturado'; return vVendas(); }, liquidado: () => { S._vt = 'liquidado'; return vVendas(); }, formas: () => vFormas(), semfin: vSemFin, chat: vChat, inicio: vInicio, importar: vImportar, tabela: vTabela, geral: vGeral, pagar: vPagar, pessoas: vPessoas, backup: vBackup, minhasvendas: vMinhasVendas, meu: () => vMeu(S.me._sim ? S.me : undefined), ver: vVer };
+const ROTAS = { historico: vHistorico, recados: vRecados, orcamentos: vOrcamentos, receber: vReceber, contas: vContasPagar, estoque: () => vEstoque(false), precos: vPrecos, uso: vUso, tarefas: vTarefas, sugestoes: vSugestoes, projecao: () => vEstoque(true), pedidos: vPedidos, transf: vTransf, painel: vPainel, lancar: vLancar, fechamento: vFechamento, metas: vMetas, avisos: vAvisos, vendas: () => { location.hash = '#/faturamento'; }, faturamento: () => { S._vt = 'faturado'; return vVendas(); }, liquidado: () => { S._vt = 'liquidado'; return vVendas(); }, formas: () => vFormas(), semfin: vSemFin, chat: vChat, inicio: vInicio, importar: vImportar, tabela: vTabela, geral: vGeral, pagar: vPagar, pessoas: vPessoas, backup: vBackup, minhasvendas: vMinhasVendas, meu: () => vMeu(S.me._sim ? S.me : undefined), ver: vVer };
 /* Uso para o ranking: uma vez por tela por dia, e cada busca de preço diferente. Só a quantidade; o texto pesquisado não sai daqui.
    Administrador e "ver como" não contam. Nunca atrapalha a tela se falhar. */
 const USO = { feito: new Set(), tm: 0 };
