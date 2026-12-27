@@ -1250,8 +1250,8 @@ function shell(rota, html) {
       : `<a href="#" data-area="${g.id}" class="${ativo(g) ? 'on' : ''}"><span class="i">${ic(g.i, 22)}</span>${g.l}</a>`).join('')
     : it.map(([r, i, , c]) => `<a href="#/${r}" class="${r === rota ? 'on' : ''}"><span class="i">${ic(i, 22)}</span>${c}</a>`).join('');
   $app.innerHTML = `<div class="shell">
-<header class="mtop"><a href="#/" class="mlogo"><img src="logo.png" alt="Rede do Campo · Trato Bom"></a><div style="display:flex;align-items:center;gap:6px">${sim ? '' : `<button class="icon-btn sino" data-sino aria-label="Notificações">${ic('bell', 22)}<i class="sino-n" hidden></i></button>`}<span class="avatar" title="${esc(me.nome)}">${ini}</span><button class="icon-btn" data-sair aria-label="Sair">${ic('logout')}</button></div></header>
-<aside class="side"><div class="logo"><img src="logo.png" alt="Rede do Campo · Trato Bom"></div>${sim ? '' : `<button type="button" class="sino sino-d" data-sino>${ic('bell')}<span>Notificações</span><i class="sino-n" hidden></i></button>`}<nav${agrupar ? ' class="agrupado"' : ''}>${side}</nav>
+<header class="mtop"><a href="#/" class="mlogo"><img src="logo.png" alt="Rede do Campo · Trato Bom"></a>${marcaSilo()}<div style="display:flex;align-items:center;gap:6px">${sim ? '' : `<button class="icon-btn sino" data-sino aria-label="Notificações">${ic('bell', 22)}<i class="sino-n" hidden></i></button>`}<span class="avatar" title="${esc(me.nome)}">${ini}</span><button class="icon-btn" data-sair aria-label="Sair">${ic('logout')}</button></div></header>
+<aside class="side"><div class="logo"><img src="logo.png" alt="Rede do Campo · Trato Bom"></div>${marcaSilo()}${sim ? '' : `<button type="button" class="sino sino-d" data-sino>${ic('bell')}<span>Notificações</span><i class="sino-n" hidden></i></button>`}<nav${agrupar ? ' class="agrupado"' : ''}>${side}</nav>
 <div class="eu"><span class="avatar">${ini}</span><div class="nm">${esc(me.nome)}<small>${papel}</small></div><button class="icon-btn" data-sair aria-label="Sair" style="color:#B8D4B9">${ic('logout', 18)}</button></div></aside>
 <main class="main">${sim ? `<div class="sim-faixa nao-print">${ic('eye', 18)}<span>Você está vendo o sistema como <b>${esc(me.nome)}</b> (${esc(papel)}). Nada pode ser alterado aqui.</span><button type="button" id="sim-sair">Voltar para mim</button></div>` : ''}<div class="wrap">${me.soLeitura && !sim && !['tarefas', 'semfin', 'chat', 'pedidos', 'transf', 'nome'].includes(rota) ? `<div class="aviso nao-print" style="margin-bottom:14px">${ic('eye')}<div><b>Modo somente leitura.</b> Você vê tudo, mas não consegue alterar nada.</div></div>` : ''}${faixaVotacao(rota)}${faixaAniversario()}<div id="tf-aviso"></div>${!sim && !['meu', 'painel', 'inicio', 'ver', 'chat'].includes(rota) && localStorage.getItem('esp-ola-' + me.id) !== hojeISO() ? saudacaoEsp(me, { fechar: true }) : ''}${html}</div></main>
 ${it.length > 1 ? `<nav class="mnav" aria-label="Menu">${mob}</nav>` : ''}${sim || rota === 'chat' || !me.ativo ? '' : `<a href="#/chat" class="ch-fab nao-print" aria-label="Mensagens" title="Mensagens">${ic('chat', 28)}</a>`}</div>`;
@@ -1296,12 +1296,15 @@ function ligaMes() {
 const statusChip = (m) => (m.status === 'fechado' ? `<span class="chip cinza">${ic('lock', 13)} Fechado</span>` : '<span class="chip al">Em aberto</span>');
 
 /* ---------------- telas ---------------- */
+/* Nome do sistema (SILO) ao lado ou embaixo da logo: o O tem o sol e os morros da Rede do Campo. A cor vem do texto em volta. */
+let nSilo = 0;
+const marcaSilo = () => { const i = 'silo-o' + (++nSilo); return `<span class="silo-m" role="img" aria-label="SILO">SIL<svg viewBox="0 0 100 100" aria-hidden="true"><clipPath id="${i}"><circle cx="50" cy="50" r="43"/></clipPath><g clip-path="url(#${i})"><circle cx="52" cy="46" r="22" fill="#F1D016"/><path d="M0 62Q30 42 100 66V100H0Z" fill="#B9C82C"/><path d="M0 84Q50 52 100 66V100H0Z" fill="#2E9E3E"/></g><circle cx="50" cy="50" r="43" fill="none" stroke="currentColor" stroke-width="13"/></svg></span>`; };
 async function vLogin(modo) {
   const rec = modo === 'recuperar'; const cad = modo === 'cadastro';
   $app.innerHTML = `<div class="login">
 <section class="login-hero"><div class="txt"><small>Sistema interno · Comissões</small><h2>Suas vendas e comissões, de onde você estiver.</h2><p>Acompanhe sua meta, o que já vendeu no mês e o histórico de comissões, no computador ou no celular.</p></div>
 <svg width="100%" height="160" viewBox="0 0 400 120" preserveAspectRatio="none" aria-hidden="true"><circle cx="250" cy="70" r="34" fill="#F1D016"/><path d="M0 78 C90 48 190 46 300 72 L400 96 L400 120 L0 120 Z" fill="#B9C82C"/><path d="M60 120 C150 70 260 52 400 70 L400 120 Z" fill="#2E9E3E"/><path d="M180 120 C260 92 330 86 400 92 L400 120 Z" fill="#0E6B34"/></svg></section>
-<section class="login-form"><div class="box"><img src="logo.png" alt="Rede do Campo · Trato Bom">
+<section class="login-form"><div class="box"><img src="logo.png" alt="Rede do Campo · Trato Bom">${marcaSilo()}<p class="silo-sig">Sistema Integrado das Lojas e Operação</p>
 <form class="card pad" id="f" style="display:flex;flex-direction:column;gap:14px;padding:28px">
 <h1 style="font-size:30px">${rec ? 'Criar nova senha' : cad ? 'Primeiro acesso' : 'Entrar'}</h1>
 ${cad ? '<p style="margin:0;color:var(--suave);font-size:14px">Use o e-mail e o código que o administrador mandou no convite, e crie a sua senha.</p>' : ''}

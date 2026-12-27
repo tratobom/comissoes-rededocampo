@@ -983,3 +983,11 @@ label.tr-it{cursor:pointer}
 .esp-silo b{display:block;font-family:'Barlow Condensed';font-size:44px;line-height:1.05;letter-spacing:.06em;color:var(--sol)}
 .esp-silo i{display:block;font-style:normal;font-weight:600;font-size:14px}
 .esp-silo p{margin:8px 0 0;font-size:14px;line-height:1.45}
+/* nome SILO junto da logo */
+.silo-m{display:inline-block;font-family:'Barlow Condensed';font-weight:700;line-height:1;letter-spacing:.07em;white-space:nowrap;color:#fff}
+.silo-m svg{display:inline-block;height:.74em;width:.74em;vertical-align:baseline;margin-bottom:-.02em}
+.side .silo-m{font-size:46px;text-align:center;margin:4px 0 8px}
+.mtop .silo-m{font-size:34px;margin:0 auto 0 12px}
+.login-form .silo-m{display:block;font-size:56px;text-align:center;color:var(--g900);margin:-14px 0 4px}
+.silo-sig{margin:0 0 20px;text-align:center;font-weight:600;font-size:16px;line-height:1.35;color:var(--g900)}
+@media (max-width:379px){.mtop .silo-m{font-size:26px;margin-left:8px}.mlogo{padding:4px 7px}.mlogo img{height:36px}}
