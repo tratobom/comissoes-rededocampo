@@ -976,3 +976,10 @@ label.tr-it{cursor:pointer}
 .vn-it{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;border-top:1px solid #F0ECE2;padding:12px 0}.vn-it small{display:block;color:var(--suave)}
 /* meta do dia das lojas */
 .ld-l.ld-ok{background:#F3F8EF;border-color:var(--g500)}.ld-b{margin:4px 0}.ld-pe{display:block;margin-top:10px;color:var(--suave);font-size:13px}.ld-res{margin-top:14px;padding-top:14px;border-top:1px solid var(--linha)}.ld-res h3{font-size:19px;margin-bottom:8px}.ld-g{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(240px,100%),1fr));gap:12px}.ld-g>div{display:flex;gap:12px;background:#FFFBEA;border-radius:12px;padding:12px 14px}.ld-g b{display:block;font:700 24px/1.15 'Barlow Condensed';color:var(--g900)}.ld-g small{color:var(--suave);line-height:1.45}.ld-e{font-size:28px;line-height:1}.ld-top{flex:1;min-width:0}.ld-top>div{display:flex;align-items:baseline;gap:8px;margin-top:5px}.ld-top>div b{flex:1;min-width:0;overflow-wrap:anywhere}
+
+/* anuncio do nome SILO no balao do Espantalho */
+.esp-silo{margin-top:8px;padding:12px 14px;border-radius:12px;background:var(--g900);color:#fff}
+.esp-silo small{display:block;font-size:13px;color:#CFE3CF}
+.esp-silo b{display:block;font-family:'Barlow Condensed';font-size:44px;line-height:1.05;letter-spacing:.06em;color:var(--sol)}
+.esp-silo i{display:block;font-style:normal;font-weight:600;font-size:14px}
+.esp-silo p{margin:8px 0 0;font-size:14px;line-height:1.45}

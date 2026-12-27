@@ -2144,6 +2144,8 @@ const ESP_FRASES = [
   'Devagar e sempre, a meta chega.', 'Chame o cliente pelo nome. Faz diferença!', 'Organização hoje é tranquilidade amanhã.',
   'Depois da chuva vem o sol, e depois do sol, a colheita.', 'Tem uma ideia? Me conta em "Pergunte ao Espantalho"!', 'Faça o simples bem feito. É isso que encanta.',
 ];
+/* Novo nome do sistema: durante a semana de 28/12 a 03/01 o Espantalho anuncia o SILO no Início de todos. Depois some sozinho. */
+const novoNomeEsp = () => { const h = hojeISO(); return h < '2026-12-28' || h > '2027-01-03' ? '' : `<div class="esp-silo"><small>Nosso sistema agora tem nome</small><b>SILO</b><i>Sistema Integrado das Lojas e Operação</i><p>Foi a equipe que escolheu, no voto! No silo a gente guarda o que colheu. Aqui a gente guarda as vendas, as metas, os pedidos e o trabalho de cada dia. Obrigado a quem votou! 🌾</p></div>`; };
 function saudacaoEsp(me, o = {}) {
   const h = new Date().getHours(), dia = new Date().getDay();
   const ola = h < 5 ? 'Boa noite' : h < 12 ? 'Bom dia' : h < 18 ? 'Boa tarde' : 'Boa noite';
@@ -2152,7 +2154,7 @@ function saudacaoEsp(me, o = {}) {
   const extra = dia === 1 && h < 12 ? 'Começo de semana! ' : dia === 6 ? 'Sábado animado! ' : dia === 0 ? 'Hoje é domingo, descansa! ' : '';
   const nome = esc(String(me.nome || '').trim().split(' ')[0] || '');
   const av = o.avisos ? ` <b>Tenho ${o.avisos} aviso${o.avisos > 1 ? 's' : ''} para você aqui embaixo. 👇</b>` : '';
-  return `<div class="esp-ola nao-print ${o.fechar ? 'fecha' : ''}"><img src="espantalho.png" alt="" class="esp-mini" width="286" height="400"><div class="esp-bal"><b class="esp-tit">${ola}${nome ? ', ' + nome : ''}! ${emoji}</b><span>${extra}${esc(fr)}${av}</span><span class="esp-tf" hidden></span>${o.fechar ? '<button class="esp-x" data-esp-x aria-label="Fechar" title="Fechar">×</button>' : ''}</div></div>`;
+  return `<div class="esp-ola nao-print ${o.fechar ? 'fecha' : ''}"><img src="espantalho.png" alt="" class="esp-mini" width="286" height="400"><div class="esp-bal"><b class="esp-tit">${ola}${nome ? ', ' + nome : ''}! ${emoji}</b><span>${extra}${esc(fr)}${av}</span>${o.fechar ? '' : novoNomeEsp()}<span class="esp-tf" hidden></span>${o.fechar ? '<button class="esp-x" data-esp-x aria-label="Fechar" title="Fechar">×</button>' : ''}</div></div>`;
 }
 
 /* Aviso de tarefas: o Espantalho conta quantas tarefas a pessoa tem hoje (e, para Matheus/Ismael, quantas esperam aprovação).
