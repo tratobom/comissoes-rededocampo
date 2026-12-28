@@ -1445,9 +1445,9 @@ function shell(rota, html) {
 <div class="eu"><span class="avatar">${ini}</span><div class="nm">${esc(me.nome)}<small>${papel}</small></div><button class="icon-btn" data-sair aria-label="Sair" style="color:#B8D4B9">${ic('logout', 18)}</button></div></aside>
 <main class="main">${sim ? `<div class="sim-faixa nao-print">${ic('eye', 18)}<span>Você está vendo o sistema como <b>${esc(me.nome)}</b> (${esc(papel)}). Nada pode ser alterado aqui.</span><button type="button" id="sim-sair">Voltar para mim</button></div>` : ''}<div class="wrap">${me.soLeitura && !sim && !['tarefas', 'semfin', 'chat', 'pedidos', 'transf', 'orcamentos'].includes(rota) ? `<div class="aviso nao-print" style="margin-bottom:14px">${ic('eye')}<div><b>Modo somente leitura.</b> Você vê tudo, mas não consegue alterar nada.</div></div>` : ''}${faixaAniversario()}<div id="tf-aviso"></div>${!sim && !['meu', 'painel', 'inicio', 'ver', 'chat'].includes(rota) && localStorage.getItem('esp-ola-' + me.id) !== hojeISO() ? saudacaoEsp(me, { fechar: true }) : ''}${html}</div></main>
 ${it.length > 1 ? `<nav class="mnav" aria-label="Menu">${mob}</nav>` : ''}${sim || rota === 'chat' || !me.ativo ? '' : `<a href="#/chat" class="ch-fab nao-print" aria-label="Mensagens" title="Mensagens">${ic('chat', 28)}</a>`}</div>`;
-  $app.querySelectorAll('[data-sair]').forEach((b) => (b.onclick = async () => { if (S.eu) return sairVerComo(); await sb.auth.signOut(); }));
+  $app.querySelectorAll('[data-sair]').forEach((b) => (b.onclick = async () => { if (S.eu) return sairVerComo(); try { await Promise.race([sb.rpc('presenca_online', { p_sair: true }), new Promise((r) => setTimeout(r, 1500))]); } catch (e) {} await sb.auth.signOut(); }));
   const ss = document.getElementById('sim-sair'); if (ss) ss.onclick = sairVerComo;
-  if (!sim) ligaSino();
+  if (!sim) ligaSino(); sinalOnline();
   avisoTarefas(rota); avisoChat();
   const ex = $app.querySelector('[data-esp-x]'); if (ex) ex.onclick = () => { localStorage.setItem('esp-ola-' + me.id, hojeISO()); ex.closest('.esp-ola').remove(); };
   if (me.soLeitura && (sim || !['tarefas', 'semfin', 'chat', 'pedidos', 'transf', 'orcamentos'].includes(rota))) travaLeitura();
@@ -1680,7 +1680,7 @@ ${C.length ? `<div class="at-lista">${C.join('')}</div>` : '<div class="at-ok">�
       const sv = d.vendLoja(u.id), t = d.tot(d.porUnid[u.id] || []), ml = d.ML[u.id] != null ? d.ML[u.id] : t.meta, p = pctN(sv, ml), falta = Math.max(0, (ml || 0) - sv);
       return `<div class="vd-l"><div class="vd-cab"><b>${esc(curtoUnid(u.id))}</b>${chipPct(p)}</div><div class="vd-v">${brl(sv)}</div><small>${ml ? `de ${brl(ml)} da meta` : 'meta da loja não definida'}</small>${barra(p)}
 <small>${ml ? (falta ? `Faltam <b>${brl(falta)}</b>${dias ? ` · ${brl(falta / dias)} por dia até o fim do mês` : ''}` : '<b style="color:var(--g700)">Meta batida! 🎉</b>') : ''}</small></div>`; }).join('')}</div></div>`; }
-  shell('inicio', `${topo('Olá, ' + esc(me.nome.split(' ')[0]), 'O que precisa da sua atenção hoje')}${saudacaoEsp(me, { avisos: fa.n })}${fa.html}${ld}${atencao}${minhaMeta}${vendas}${d ? blocoRanking(d, minhaLoja, true) : ''}${(formasDia || '').replace('<!--sinc-->', () => sinc)}${soFin ? '' : cardProxAniversarios()}`);
+  shell('inicio', `${topo('Olá, ' + esc(me.nome.split(' ')[0]), 'O que precisa da sua atenção hoje')}${caixaOnline()}${saudacaoEsp(me, { avisos: fa.n })}${fa.html}${ld}${atencao}${minhaMeta}${vendas}${d ? blocoRanking(d, minhaLoja, true) : ''}${(formasDia || '').replace('<!--sinc-->', () => sinc)}${soFin ? '' : cardProxAniversarios()}`);
   ligaMes(); fa.ligar();
   $app.querySelectorAll('[data-rk]').forEach((b) => (b.onclick = () => { S._rk = b.dataset.rk; render(); }));
   $app.querySelectorAll('[data-ir-formas]').forEach((a) => (a.onclick = () => { S._vd = ''; S._vf = ''; }));
@@ -2223,7 +2223,7 @@ ${C.length ? `<div class="at-lista">${C.join('')}</div>` : '<div class="at-ok">�
   const mesH = cardSeuMes(me, hist, ocultos);
   const vend = me.is_vendedor && !me.sem_comissao;
   const [md, rk] = vend ? await Promise.all([cardMetaDia(me, sim), cardRankingEquipe(me, sim)]) : ['', ''];
-  shell('inicio', `${topo('Olá, ' + esc(me.nome.split(' ')[0]), 'O que tem para você hoje')}${saudacaoEsp(me, { avisos: fa.n })}${fa.html}${ld}${atencao}${md}${mesH}${rk ? rk.replace('style="margin-top:16px"', 'style="margin-bottom:18px"') : ''}${cardProxAniversarios()}`);
+  shell('inicio', `${topo('Olá, ' + esc(me.nome.split(' ')[0]), 'O que tem para você hoje')}${caixaOnline()}${saudacaoEsp(me, { avisos: fa.n })}${fa.html}${ld}${atencao}${md}${mesH}${rk ? rk.replace('style="margin-top:16px"', 'style="margin-bottom:18px"') : ''}${cardProxAniversarios()}`);
   ligaMes(); fa.ligar();
 }
 async function vMeu(alvo) {
@@ -4105,6 +4105,23 @@ async function abreSino() {
 setInterval(() => { if (!document.hidden) buscaSino(); }, 300000);
 setInterval(atualizaLojasDia, 180000); document.addEventListener('visibilitychange', atualizaLojasDia);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) buscaSino(); });
+
+/* ---------------- Quem está online ----------------
+   Com o sistema aberto na frente, manda um sinal por minuto; o banco devolve quem deu sinal nos últimos 2 minutos e meio.
+   Guarda só o último sinal de cada pessoa, sem histórico. */
+const caixaOnline = () => `<div class="onl nao-print" id="onl">${listaOnline()}</div>`;
+function listaOnline() {
+  const l = S._onl || []; if (!l.length) return '';
+  const pri = (n) => String(n || '').trim().split(' ')[0], cont = {}; l.forEach((p) => { cont[pri(p.nome)] = (cont[pri(p.nome)] || 0) + 1; });
+  return `<small>Online agora</small>${l.map((p) => `<span title="${esc(p.nome)}${p.unidade ? ' · ' + esc(curtoUnid(p.unidade)) : ''}"><i aria-hidden="true"></i>${esc(cont[pri(p.nome)] > 1 ? p.nome : pri(p.nome))}${p.eu ? ' (você)' : ''}</span>`).join('')}`;
+}
+async function sinalOnline() {
+  if (document.hidden || !S.session || !S.me || !S.me.ativo || Date.now() - (S._onlEm || 0) < 20000) return;
+  S._onlEm = Date.now();
+  try { S._onl = await q(sb.rpc('presenca_online')) || []; } catch (e) { S._onl = []; }
+  const c = document.getElementById('onl'); if (c) c.innerHTML = listaOnline();
+}
+setInterval(sinalOnline, 60000); document.addEventListener('visibilitychange', sinalOnline);
 
 async function boot() {
   const { data } = await sb.auth.getSession(); S.session = data.session;

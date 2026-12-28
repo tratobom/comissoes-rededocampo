@@ -1006,3 +1006,9 @@ label.tr-it{cursor:pointer}
 .or-env{text-align:center}.or-env .lnk{padding:8px 0;color:var(--g700);font-weight:600}
 .or-f .or-tr{margin-top:10px}
 .or-fe{border-top:1px solid var(--linha);margin-top:12px;padding-top:12px}.or-fe .campo{margin:0 0 4px}.or-fe .or-par .btn{flex:none}.or-fe small{display:block;margin-top:8px;color:var(--suave);font-size:14px}.or-fe small.or-er{color:#9A2B12;font-weight:600}
+/* quem está online (tela inicial) */
+.onl{display:flex;flex-wrap:wrap;justify-content:flex-end;align-items:center;gap:4px 12px;margin:-8px 0 14px;font-size:13px;color:var(--suave)}
+.onl:empty{display:none}
+.onl small{font-size:12px}
+.onl span{display:inline-flex;align-items:center;gap:5px;color:var(--madeira);font-weight:600;white-space:nowrap}
+.onl i{width:8px;height:8px;border-radius:50%;background:var(--g500);flex:none}
