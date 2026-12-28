@@ -2169,20 +2169,26 @@ ${eu ? `<div class="rk-voce">Você está em <b>${eu.pos}º lugar</b> de ${rk.len
 }
 // Meu painel: atalhos do que é da pessoa hoje (tarefas, mensagens, preços)
 /* Meta do dia de cada loja e resultado do dia (Início de todo mundo). A conta é feita no banco: (meta do mês − vendido até ontem) ÷ dias de
-   trabalho que faltam. O resultado do dia aparece no fim do expediente e fica até o do dia seguinte. Top 3: só o nome, sem valor. */
+   trabalho que faltam. O resultado do dia muda ao vivo, desde a primeira venda; antes dela, mostra o último dia com venda. Top 3: só o nome, sem valor. */
 async function cardLojasDia() {
-  const r = await q(sb.rpc('lojas_dia')).catch(() => null); if (!r || !r.lojas || !r.lojas.length) return '';
+  const r = await q(sb.rpc('lojas_dia')).catch(() => null); if (!r || !r.lojas || !r.lojas.length) return ''; S._ldEm = Date.now();
   const at = r.atualizado_em ? new Date(r.atualizado_em).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }) : '', R = r.resultado;
   const loja = (l) => { const md = Number(l.meta_dia), hj = Number(l.hoje), pc = md > 0 ? Math.round((hj / md) * 100) : 0, ok = l.batida || (md > 0 && hj >= md);
     return `<div class="vd-l ld-l${ok ? ' ld-ok' : ''}"><div class="vd-cab"><b>${esc(curtoUnid(l.unidade))}</b>${l.batida ? '<span class="chip ok">Meta do mês batida 🏆</span>' : r.trabalha ? `<span class="chip ${ok ? 'ok' : 'sol'}">${ok ? 'Meta do dia batida 🎉' : pc + '%'}</span>` : ''}</div>
 ${l.batida ? `<small>Vendido hoje</small><div class="vd-v">${brl(hj)}</div>` : `<small>${r.trabalha ? 'Meta de hoje' : 'Meta por dia, a partir do próximo dia de trabalho'}</small><div class="vd-v">${brl(md)}</div>${r.trabalha ? `<div class="barra ld-b"><i style="width:${Math.max(0, Math.min(100, pc))}%"></i></div><small>Vendido hoje: <b>${brl(hj)}</b>${ok ? '' : ` · faltam <b>${brl(md - hj)}</b>`}</small>` : ''}`}</div>`; };
   const quando = R && (R.dia === hojeISO() ? 'de hoje' : R.dia === addDiaISO(hojeISO(), -1) ? 'de ontem' : `de ${new Date(R.dia + 'T12:00:00').toLocaleDateString('pt-BR', { weekday: 'long' })}, ${pcDia(R.dia)}`);
   const empate = R && R.lojas.length > 1 && Number(R.lojas[0].valor) === Number(R.lojas[1].valor);
-  return `<div class="card pad" style="margin-bottom:18px"><div class="at-cab"><h2>🎯 Meta do dia das lojas</h2><small>${at ? `vendas até ${at}` : ''}</small></div><div class="vd-grid">${r.lojas.map(loja).join('')}</div>
+  return `<div class="card pad" id="ld-card" style="margin-bottom:18px"><div class="at-cab"><h2>🎯 Meta do dia das lojas</h2><small>${at ? `vendas até ${at}` : ''}</small></div><div class="vd-grid">${r.lojas.map(loja).join('')}</div>
 <small class="ld-pe">É quanto cada loja precisa vender por dia para bater a meta do mês${r.dias ? `, contando ${r.dias} dia${r.dias > 1 ? 's' : ''} de trabalho (o sábado pesa menos, porque a loja fecha mais cedo)` : ''}.</small>
-${R ? `<div class="ld-res"><h3>Resultado ${quando}</h3><div class="ld-g"><div><span class="ld-e" aria-hidden="true">🏆</span><div><small>${empate ? 'Empate' : 'Loja que mais vendeu'}</small><b>${empate ? 'As duas lojas' : esc(curtoUnid(R.lojas[0].unidade))}</b><small>${R.lojas.map((l) => `${esc(curtoUnid(l.unidade))} ${brl(l.valor)}${l.pc != null ? ` (${l.pc}% da meta do dia)` : ''}`).join('<br>')}</small></div></div>
-${R.top && R.top.length ? `<div><span class="ld-e" aria-hidden="true">⭐</span><div class="ld-top"><small>${R.top.length > 1 ? `Top ${R.top.length} do dia` : 'Destaque do dia'}</small>${R.top.map((x, i) => `<div><span aria-label="${i + 1}º lugar">${['🥇', '🥈', '🥉'][i]}</span><b>${esc(x.nome)}</b><small>${esc(curtoUnid(x.unidade))}</small></div>`).join('')}</div></div>` : ''}</div></div>` : ''}</div>`;
-}function cardSeuMes(me, hist, ocultos) {
+${R ? `<div class="ld-res"><h3>${R.parcial ? 'Resultado de hoje, até agora' : `Resultado ${quando}`}</h3><div class="ld-g"><div><span class="ld-e" aria-hidden="true">🏆</span><div><small>${empate ? 'Empate' : R.parcial ? 'Loja que mais vendeu até agora' : 'Loja que mais vendeu'}</small><b>${empate ? 'As duas lojas' : esc(curtoUnid(R.lojas[0].unidade))}</b><small>${R.lojas.map((l) => `${esc(curtoUnid(l.unidade))} ${brl(l.valor)}${l.pc != null ? ` (${l.pc}% da meta do dia)` : ''}`).join('<br>')}</small></div></div>
+${R.top && R.top.length ? `<div><span class="ld-e" aria-hidden="true">⭐</span><div class="ld-top"><small>${R.top.length > 1 ? `Top ${R.top.length} do dia` : 'Destaque do dia'}</small>${R.top.map((x, i) => `<div><span aria-label="${i + 1}º lugar">${['🥇', '🥈', '🥉'][i]}</span><b>${esc(x.nome)}</b><small>${esc(curtoUnid(x.unidade))}</small></div>`).join('')}</div></div>` : ''}</div>${R.parcial ? '<small class="ld-pe">Muda durante o dia, junto com as vendas, a cada 15 minutos.</small>' : ''}</div>` : ''}</div>`;
+}
+// com o Início aberto, o cartão se renova sozinho (sem recarregar a tela)
+async function atualizaLojasDia() {
+  if (document.hidden || !document.getElementById('ld-card') || Date.now() - (S._ldEm || 0) < 120000) return;
+  const h = await cardLojasDia(), c = document.getElementById('ld-card'); if (h && c) c.outerHTML = h;
+}
+function cardSeuMes(me, hist, ocultos) {
   let mesH = '';
   const l = !ocultos.some((x) => x.mes === S.mes) && hist.find((x) => x.mes === S.mes);
   if (l && l.vendido != null) { const p = me.sem_comissao ? null : pctN(Number(l.vendido) || 0, l.meta);
@@ -4097,6 +4103,7 @@ async function abreSino() {
   if (nov.length) { try { await q(sb.rpc('marcar_notificacoes_vistas')); if (S.sino) S.sino.novas = 0; pintaSino(); } catch (e) { console.warn('sininho', e); } }
 }
 setInterval(() => { if (!document.hidden) buscaSino(); }, 300000);
+setInterval(atualizaLojasDia, 180000); document.addEventListener('visibilitychange', atualizaLojasDia);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) buscaSino(); });
 
 async function boot() {
