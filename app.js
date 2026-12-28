@@ -719,6 +719,18 @@ const orDia = (d) => (d ? `${d.slice(8, 10)}/${d.slice(5, 7)}/${d.slice(0, 4)}` 
 const orCel = (c) => { let x = String(c || '').replace(/\D/g, ''); if (/^55\d{10,11}$/.test(x)) x = x.slice(2); return /^\d{10,11}$/.test(x) ? x : ''; };
 const orCelF = (c) => { const x = orCel(c); return x ? `(${x.slice(0, 2)}) ${x.slice(2, -4)}-${x.slice(-4)}` : ''; };
 const orNovo = () => ({ id: null, cod: null, novo: false, cliente: '', cidade: '', celular: '', endereco: '', unidade: S.me.unidade || S.unidades[0].id, itens: [], desc: '', dt: 'p', frete: '', pagamento: 'À vista', validade: addDiaISO(hojeISO(), 7), obs: '' });
+/* fechar por um valor: a diferença vira desconto em reais, dividido por igual entre os produtos (nenhum fica negativo; centavos que sobram vão nos primeiros) */
+function orFecha(o, alvo) {
+  const c = orConta(o), ct = (v) => Math.round(v * 100), A = ct(alvo), fr = ct(c.frete), br = c.it.map((r) => ct(r.b)), soma = (l) => l.reduce((s, v) => s + v, 0);
+  if (!o.itens.length || br.some((v) => !v)) return { erro: 'Antes, confira os produtos, as quantidades e os preços.' };
+  if (A > soma(br) + fr) return { erro: `Sem desconto o total é ${brl((soma(br) + fr) / 100)}. Coloque um valor igual ou menor.` };
+  if (A <= fr) return { erro: fr ? `O valor precisa ser maior que o frete (${brl(c.frete)}).` : 'Coloque o valor total.' };
+  let liq = c.it.map((r) => ct(r.t)), falta = soma(liq) + fr - A; const doCheio = falta < 0; if (doCheio) { liq = br.slice(); falta = soma(br) + fr - A; } // subiu o valor: recalcula do preço cheio
+  const tira = falta, parte = br.map(() => 0); let ab = liq.map((v, k) => k).filter((k) => liq[k] > 0);
+  while (falta > 0 && ab.length) { const cada = Math.floor(falta / ab.length); if (!cada) { ab.slice(0, falta).forEach((k) => (parte[k] += 1)); falta = 0; break; } ab.forEach((k) => { const x = Math.min(cada, liq[k] - parte[k]); parte[k] += x; falta -= x; }); ab = ab.filter((k) => liq[k] > parte[k]); }
+  o.itens.forEach((i, k) => { const d = br[k] - liq[k] + parte[k]; if (parte[k] || doCheio) { i.desc = d ? (d / 100).toFixed(2).replace('.', ',') : ''; i.dt = 'r'; } }); o.desc = '';
+  return { tira: tira / 100, pc: (tira / soma(br)) * 100, menor: Math.min(...parte) / 100, maior: Math.max(...parte) / 100 };
+}
 const orAnda = (o) => ['pendente', 'devolvido', 'aprovado'].includes(o.status);
 const orVenceu = (o) => orAnda(o) && o.validade < hojeISO();
 /* quanto cada produto ficou de verdade: o desconto do total é dividido entre os produtos */
@@ -728,7 +740,7 @@ function orAnalise(o) {
   const comCusto = it.filter((r) => r.cu != null), vc = comCusto.reduce((s, r) => s + r.v, 0), custo = o.itens.reduce((s, i, n) => s + (it[n].cu != null ? it[n].cu * orNum(i.qtd) : 0), 0);
   return { it, custo, lucro: vc - custo, mg: vc ? ((vc - custo) / vc) * 100 : null, sem: it.length - comCusto.length, com: orR(it.reduce((s, r) => s + r.com, 0)) };
 }
-const orResumo = (c) => `<div><span>Produtos</span><span>${brl(c.bruto)}</span></div>${c.desc ? `<div class="or-des"><span>Desconto (${nq(c.pc, 1)}%)</span><span>− ${brl(c.desc)}</span></div>` : ''}${c.frete ? `<div><span>Frete</span><span>${brl(c.frete)}</span></div>` : ''}<div class="or-tt"><span>Total</span><b>${brl(c.total)}</b></div>`;
+const orResumo = (c) => `<div><span>Produtos</span><span>${brl(c.bruto)}</span></div>${c.desc ? `<div class="or-des"><span>Desconto (${nq(c.pc, c.pc < 1 ? 2 : 1)}%)</span><span>− ${brl(c.desc)}</span></div>` : ''}${c.frete ? `<div><span>Frete</span><span>${brl(c.frete)}</span></div>` : ''}<div class="or-tt"><span>Total</span><b>${brl(c.total)}</b></div>`;
 
 async function vOrcamentos() {
   const [P] = await Promise.all([q(sb.rpc('orcamentos_painel')), D.unidades()]); const F = S._or && S._or.de === S.me.id ? S._or : (S._or = { de: S.me.id, st: P.aprova && P.lista.some((o) => o.status === 'pendente') ? 'pendente' : 'anda', busca: '' }); S._orAp = P.aprova;
@@ -754,18 +766,30 @@ ${o.recado ? `<div class="aviso laranja" style="margin-bottom:14px">${ic('info')
 <div class="card pad"><h2>3. Condições</h2><div class="or-3"><label class="campo">Desconto no total<span class="or-par"><input class="inp" id="or-d" inputmode="decimal" placeholder="0" value="${esc(o.desc)}">${sel('id="or-dt"', o.dt)}</span></label><label class="campo">Frete (R$)<input class="inp" id="or-fr" inputmode="decimal" placeholder="0,00" value="${esc(o.frete)}"></label>
 <label class="campo">Pagamento<select class="inp" id="or-pg">${OR_PAG.map((x) => `<option ${x === o.pagamento ? 'selected' : ''}>${x}</option>`).join('')}</select></label><label class="campo">Vale até<input class="inp" id="or-v" type="date" min="${hojeISO()}" value="${o.validade}"></label></div>
 <label class="campo">Observação para o cliente<textarea class="inp" id="or-o" rows="2" maxlength="400" placeholder="ex.: entrega na propriedade em até 3 dias">${esc(o.obs)}</textarea></label></div>
-<div class="card pad or-tot" id="or-tot"></div><div class="acoes" style="justify-content:flex-end"><button type="button" class="btn sec" id="or-x">Cancelar</button><button class="btn" type="submit">${ic('check', 18)} ${S._orAp ? 'Salvar orçamento' : 'Mandar para aprovação'}</button></div></form>`);
+<div class="card pad"><div class="or-tot" id="or-tot"></div><div class="or-fe"><label class="campo" for="or-tf">Fechar o valor total em (R$)</label><span class="or-par"><input class="inp" id="or-tf" inputmode="decimal" autocomplete="off" placeholder="ex.: 1.100,00" value="${esc(o._alvo || '')}"><button type="button" class="btn sec" id="or-ta">Aplicar</button></span><small id="or-tm" role="status">O sistema calcula o desconto e divide por igual entre os produtos.</small></div></div><div class="acoes" style="justify-content:flex-end"><button type="button" class="btn sec" id="or-x">Cancelar</button><button class="btn" type="submit">${ic('check', 18)} ${S._orAp ? 'Salvar orçamento' : 'Mandar para aprovação'}</button></div></form>`);
   const g = (i) => document.getElementById(i), f = g('or-f'), bt = f.querySelector('[type=submit]');
   const soma = () => {
     const c = orConta(o);
     $app.querySelectorAll('[data-t]').forEach((e) => { const x = c.it[e.dataset.t]; e.innerHTML = `${x.d ? `<s>${brl(x.b)}</s> ` : ''}<b>${brl(x.t)}</b>`; });
     g('or-tot').innerHTML = orResumo(c); bt.disabled = !o.itens.length;
   };
-  const pintaItens = () => {
-    g('or-it').innerHTML = o.itens.map((i, k) => `<div class="or-i"><div class="or-ic"><div><b>${esc(i.nome)}</b><small>Cód. ${esc(i.codigo)}${i.un ? ' · ' + esc(i.un) : ''}</small></div><button type="button" class="or-rm" data-rm="${k}" aria-label="Tirar ${esc(i.nome)}">×</button></div>
+  // valor fechado: guarda os descontos de antes, para poder trocar o valor ou desfazer
+  const AJ = 'O sistema calcula o desconto e divide por igual entre os produtos.', diz = (t, ruim) => { const m = g('or-tm'); m.textContent = t; m.classList.toggle('or-er', !!ruim); };
+  const mostraDesc = () => { const poe = (e, v) => { if (e && e.value !== String(v)) e.value = v; }; $app.querySelectorAll('#or-it [data-c=desc],#or-it [data-c=dt]').forEach((e) => poe(e, o.itens[e.dataset.k][e.dataset.c])); poe(g('or-d'), o.desc); };
+  const desfaz = () => { if (!o._b) return false; o.itens.forEach((i) => { const b = o._b.it.get(i); if (b) Object.assign(i, b); }); o.desc = o._b.desc; o._b = null; return true; };
+  const fecha = () => {
+    const v = g('or-tf').value.trim(); desfaz(); o._alvo = v; let r = null;
+    if (v) { const b = { it: new Map(o.itens.map((i) => [i, { desc: i.desc, dt: i.dt }])), desc: o.desc }; r = orFecha(o, orNum(v)); if (!r.erro) o._b = b; }
+    mostraDesc(); soma(); const n = o.itens.length;
+    if (!r) diz(AJ); else if (r.erro) diz(r.erro, true); else if (!r.tira) diz('O total já é este valor, sem desconto a mais.');
+    else diz(`Desconto de ${brl(r.tira)} (${nq(r.pc, 2)}%): ${n === 1 ? 'todo no único produto.' : r.maior - r.menor > 0.011 ? `dividido entre os ${n} produtos. Os mais baratos chegaram a zero e o resto foi para os outros.` : `${r.maior > r.menor ? 'cerca de ' : ''}${brl(r.maior)} em cada um dos ${n} produtos.`}`);
+    return !r || !r.erro;
+  };
+  const mudou = () => { if (desfaz()) { o._alvo = ''; g('or-tf').value = ''; mostraDesc(); diz('O orçamento mudou e tirei o desconto do valor fechado. Coloque o valor total de novo.', true); } };
+  const pintaItens = () => {    g('or-it').innerHTML = o.itens.map((i, k) => `<div class="or-i"><div class="or-ic"><div><b>${esc(i.nome)}</b><small>Cód. ${esc(i.codigo)}${i.un ? ' · ' + esc(i.un) : ''}</small></div><button type="button" class="or-rm" data-rm="${k}" aria-label="Tirar ${esc(i.nome)}">×</button></div>
 <div class="or-cs"><label>Qtd.<input class="inp" inputmode="decimal" data-k="${k}" data-c="qtd" value="${esc(i.qtd)}"></label><label>Preço${i.fixo ? `<span class="or-fx">${brl(i.preco)}</span>` : `<input class="inp" inputmode="decimal" data-k="${k}" data-c="preco" value="${esc(i.preco || '')}" placeholder="0,00">`}</label><label>Desconto<span class="or-par"><input class="inp" inputmode="decimal" data-k="${k}" data-c="desc" value="${esc(i.desc)}" placeholder="0">${sel(`data-k="${k}" data-c="dt"`, i.dt)}</span></label></div><div class="or-st" data-t="${k}"></div></div>`).join('') || '<div class="vazio">Nenhum produto ainda. Procure acima.</div>';
-    g('or-it').querySelectorAll('[data-c]').forEach((e) => (e.oninput = () => { o.itens[e.dataset.k][e.dataset.c] = e.value; soma(); }));
-    g('or-it').querySelectorAll('[data-rm]').forEach((e) => (e.onclick = () => { o.itens.splice(Number(e.dataset.rm), 1); pintaItens(); })); soma();
+    g('or-it').querySelectorAll('[data-c]').forEach((e) => (e.oninput = () => { if (['desc', 'dt'].includes(e.dataset.c)) { if (o._b) { o._b = null; o._alvo = ''; g('or-tf').value = ''; diz(AJ); } } else mudou(); o.itens[e.dataset.k][e.dataset.c] = e.value; soma(); }));
+    g('or-it').querySelectorAll('[data-rm]').forEach((e) => (e.onclick = () => { mudou(); o.itens.splice(Number(e.dataset.rm), 1); pintaItens(); })); soma();
   };
   const pintaCli = () => {
     const c = g('or-cli'), limpa = (novo, nome) => { Object.assign(o, { cod: null, novo, cliente: nome || '', cidade: '', celular: '', endereco: '' }); g('or-cel').value = ''; g('or-en').value = ''; pintaCli(); };
@@ -796,12 +820,13 @@ ${o.recado ? `<div class="aviso laranja" style="margin-bottom:14px">${ic('info')
       const l = (await pcProdutos()).filter((x) => t.every((k) => x._k.includes(' ' + k))).slice(0, 8); if (!rp.isConnected) return;
       rp.innerHTML = l.map((x, i) => `<button type="button" data-i="${i}" class="or-pb"><span><b>${esc(x.nome)}</b><small>Cód. ${esc(x.codigo)} · ${S.unidades.map((u) => `${esc(curtoUnid(u.id))}: ${{ tem: 'tem', pouco: 'pouco', falta: 'em falta' }[x[u.id]] || 'não trabalha'}`).join(' · ')}</small></span><b>${Number(x.preco) > 0 ? brl(x.preco) : 'sem preço'}</b></button>`).join('') || '<small class="pc-nada">Não achei este produto.</small>';
       rp.querySelectorAll('[data-i]').forEach((b) => (b.onclick = () => {
-        const x = l[b.dataset.i], ja = o.itens.find((i) => i.codigo === x.codigo), tem = Number(x.preco) > 0;
+        const x = l[b.dataset.i], ja = o.itens.find((i) => i.codigo === x.codigo), tem = Number(x.preco) > 0; mudou();
         if (ja) { ja.qtd = orTx(orNum(ja.qtd) + 1); toast('Já estava no orçamento. Somei mais 1.'); } else o.itens.push({ codigo: x.codigo, nome: x.nome, un: x.un, qtd: '1', preco: tem ? Number(x.preco) : '', fixo: tem, desc: '', dt: 'p' });
         bp.value = ''; rp.innerHTML = ''; pintaItens();
       }));
     } catch (e) { erro(e); } }, 250); };
-  [['or-cel', 'celular'], ['or-en', 'endereco'], ['or-u', 'unidade'], ['or-d', 'desc'], ['or-dt', 'dt'], ['or-fr', 'frete'], ['or-pg', 'pagamento'], ['or-v', 'validade'], ['or-o', 'obs']].forEach(([i, k]) => (g(i).oninput = () => { o[k] = g(i).value; soma(); }));
+  [['or-cel', 'celular'], ['or-en', 'endereco'], ['or-u', 'unidade'], ['or-d', 'desc'], ['or-dt', 'dt'], ['or-fr', 'frete'], ['or-pg', 'pagamento'], ['or-v', 'validade'], ['or-o', 'obs']].forEach(([i, k]) => (g(i).oninput = () => { const v = g(i).value; if (['desc', 'dt', 'frete'].includes(k)) mudou(); o[k] = v; if (g(i).value !== v) g(i).value = v; soma(); }));
+  g('or-tf').onchange = fecha; g('or-ta').onclick = fecha; g('or-tf').onkeydown = (e) => { if (e.key === 'Enter') { e.preventDefault(); fecha(); } };
   g('or-x').onclick = () => { if (!o.itens.length || confirm('Sair sem salvar o orçamento?')) { F.ed = null; render(); } };
   f.onsubmit = async (e) => {
     e.preventDefault(); if (bt.disabled) return;
@@ -809,6 +834,7 @@ ${o.recado ? `<div class="aviso laranja" style="margin-bottom:14px">${ic('info')
     if (o.celular && !orCel(o.celular)) { toast('Confira o WhatsApp: precisa do DDD e do número.', 3500); g('or-cel').focus(); return; }
     if (!o.validade || o.validade < hojeISO()) { toast('Confira a data de validade.'); g('or-v').focus(); return; }
     const ruim = o.itens.find((i) => !orNum(i.qtd) || !orNum(i.preco)); if (ruim) { toast(`Confira a quantidade e o preço de ${ruim.nome}.`, 3500); return; }
+    if (g('or-tf').value.trim() && !fecha()) { toast('Confira o valor total.'); g('or-tf').focus(); return; }
     bt.disabled = true;
     try {
       const r = await q(sb.rpc('orcamento_salvar', { p_id: o.id, p_dados: { cod: o.cod, cliente: o.cliente.trim(), endereco: String(o.endereco || '').trim() || null, celular: orCel(o.celular) || null, unidade: o.unidade, desc: orNum(o.desc), dt: o.dt, frete: orNum(o.frete), pagamento: o.pagamento, validade: o.validade, obs: o.obs.trim() || null, itens: o.itens.map((i) => ({ codigo: i.codigo, qtd: orNum(i.qtd), preco: orNum(i.preco), desc: orNum(i.desc), dt: i.dt })) } }));
@@ -849,7 +875,7 @@ async function orImagem(o) {
 }
 /* só para quem aprova: desconto, custo, margem e comissão de cada produto */
 function orQuadro(o) {
-  const a = orAnalise(o), pc = (v) => nq(v, 1) + '%', cel = (l, v, c = '') => `<div class="${c}"><small>${l}</small><b>${v}</b></div>`;
+  const a = orAnalise(o), pc = (v) => nq(v, v > 0 && v < 1 ? 2 : 1) + '%', cel = (l, v, c = '') => `<div class="${c}"><small>${l}</small><b>${v}</b></div>`;
   return `<div class="card pad or-ap"><h2>Análise para aprovação</h2>${o.itens.map((i, k) => { const r = a.it[k], abaixo = r.cu != null && r.un < r.cu; return `<div class="or-ai"><b>${esc(i.nome)}</b><small>${esc(orQt(i))}${abaixo ? ' · <span class="chip al">Abaixo do custo</span>' : ''}${i.preco_hoje != null && Number(i.preco_hoje) !== Number(i.preco) ? ` · <span class="chip sol">Preço mudou: hoje ${brl(i.preco_hoje)}</span>` : ''}</small>
 <div class="or-gr">${cel('Preço normal', brl(i.preco))}${cel('Preço orçado', brl(r.un))}${cel('Desconto', r.pc > 0.004 ? pc(r.pc) : 'sem', r.pc > 0.004 ? 'or-am' : '')}${cel('Custo', r.cu != null ? brl(r.cu) : 'sem custo')}${cel('Margem', r.mg != null ? pc(r.mg) : '—', r.mg != null && r.mg < 10 ? 'or-rm2' : '')}${cel(`Comissão${Number(i.com_pct) ? ` (${nq(i.com_pct, 2)}%)` : ''}`, brl(r.com))}</div></div>`; }).join('')}
 <div class="or-gr or-gt">${cel('Desconto total', pc(orConta(o).pc))}${cel('Custo total', brl(a.custo))}${cel('Lucro bruto', brl(a.lucro), a.lucro < 0 ? 'or-rm2' : '')}${cel('Margem', a.mg != null ? pc(a.mg) : '—', a.mg != null && a.mg < 10 ? 'or-rm2' : '')}${cel('Comissão de ' + esc(o.autor_nome.split(' ')[0]), o.sem_comissao ? 'não recebe' : brl(a.com))}${cel('Sobra depois da comissão', brl(a.lucro - (o.sem_comissao ? 0 : a.com)))}</div>

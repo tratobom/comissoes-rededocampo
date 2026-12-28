@@ -1005,3 +1005,4 @@ label.tr-it{cursor:pointer}
 .or-bts{display:flex;gap:10px;margin-top:14px;flex-wrap:wrap}.or-bts .btn{flex:1 1 180px;justify-content:center;min-height:50px;font-size:17px}
 .or-env{text-align:center}.or-env .lnk{padding:8px 0;color:var(--g700);font-weight:600}
 .or-f .or-tr{margin-top:10px}
+.or-fe{border-top:1px solid var(--linha);margin-top:12px;padding-top:12px}.or-fe .campo{margin:0 0 4px}.or-fe .or-par .btn{flex:none}.or-fe small{display:block;margin-top:8px;color:var(--suave);font-size:14px}.or-fe small.or-er{color:#9A2B12;font-weight:600}
