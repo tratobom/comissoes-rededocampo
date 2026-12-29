@@ -1012,3 +1012,7 @@ label.tr-it{cursor:pointer}
 .onl small{font-size:12px}
 .onl span{display:inline-flex;align-items:center;gap:5px;color:var(--madeira);font-weight:600;white-space:nowrap}
 .onl i{width:8px;height:8px;border-radius:50%;background:var(--g500);flex:none}
+
+/* transferência: imagem da carga */
+.tr-img{max-height:52vh;overflow:auto;border:1px solid var(--linha);border-radius:12px;background:#FBFAF6;min-height:90px;display:grid;place-items:center;color:var(--suave)}
+.tr-img img{display:block;width:100%}

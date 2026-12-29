@@ -467,6 +467,7 @@ ${its.length ? `<div class="acoes" style="justify-content:flex-end;margin-top:14
 ${!F.carga && semOrix.length ? `<div class="aviso laranja" style="margin-top:16px">${ic('info')}<div><b>${semOrix.length === 1 ? '1 carga falta' : semOrix.length + ' cargas faltam'} lançar no Órix.</b> Sem isso, o estoque de lá fica com diferença.</div></div>` : ''}
 ${!F.carga && cargas.length ? `<h2 style="font-size:22px;margin:20px 0 10px">Cargas enviadas</h2>${cargas.map((c) => `<details class="card pad tr-carga" data-tr-c="${c.id}"><summary><div class="tr-n"><b>${trHora(c.saiu_em)}</b><small>${c.itens.length} produto${c.itens.length > 1 ? 's' : ''} · motorista ${esc(c.motorista)}</small></div><span class="chip ${falt(c) ? 'al' : c.recebido_por ? 'ok' : 'sol'}">${falt(c) ? `Faltou ${falt(c)}` : c.recebido_por ? 'Recebida ✓' : 'A caminho'}</span>${c.lancado_por ? '' : '<span class="chip al">Falta lançar no Órix</span>'}</summary>
 ${trQuem(c)}<div class="pc-lst">${c.itens.map((x) => `<div><span>${esc(x.nome)}<small class="tr-cod">${x.codigo ? 'Cód. ' + esc(x.codigo) : 'fora do cadastro'}</small></span>${c.recebido_por && !x.chegou ? '<span class="chip al">Não chegou</span>' : ''}<b>${esc(x.qtd || '')}</b></div>`).join('')}</div>${c.recebido_por ? '' : `<button class="btn tr-larg" data-tr-rec>${ic('check', 18)} Conferir chegada</button>`}
+<button type="button" class="btn sec tr-larg" data-tr-img>${ic('chat', 18)} Enviar lista no WhatsApp</button>
 ${c.lancado_por ? `<div class="tr-orix"><span>✓ Lançada no Órix por <b>${esc(c.lancado_por)}</b>, ${trHora(c.lancado_em)}</span><button type="button" class="lnk" data-tr-ox>ver lista</button></div>` : '<button class="btn sec tr-larg" data-tr-ox>Lançar no Órix</button>'}</details>`).join('')}` : ''}`);
   const cada = (s, f) => $app.querySelectorAll(s).forEach(f), idDe = (e) => Number(e.closest('[data-tr-id]').dataset.trId);
   const faz = (s, f) => cada(s, (b) => (b.onclick = async () => { b.disabled = true; try { if ((await f(b)) !== false) return render(); } catch (e) { erro(e); } b.disabled = false; }));
@@ -476,7 +477,9 @@ ${c.lancado_por ? `<div class="tr-orix"><span>✓ Lançada no Órix por <b>${esc
   faz('[data-tr-x]', (b) => { const x = its.find((y) => y.id === idDe(b)); return confirm(`Tirar ${x.nome} da lista?`) ? q(sb.rpc('transf_tirar', { p_id: x.id })) : false; });
   faz('[data-tr-carga]', () => { F.carga = true; }); faz('[data-tr-volta]', () => { F.carga = false; }); faz('[data-tr-todos]', () => q(sb.rpc('transf_marcar', { p_ids: its.map((x) => x.id), p_ok: true })));
   cada('[data-tr-fim]', (b) => (b.onclick = () => abreFimTransf(F.o, marc.length, its.length - marc.length, P.equipe, async (m, c) => {
-    await q(sb.rpc('transf_finalizar', { p_origem: F.o, p_ids: marc.map((x) => x.id), p_motorista: m, p_carregou: c })); F.carga = false; toast('Carga finalizada. Boa viagem! 🚚', 3500); })));
+    await q(sb.rpc('transf_finalizar', { p_origem: F.o, p_ids: marc.map((x) => x.id), p_motorista: m, p_carregou: c })); F.carga = false; F.nova = 1; toast('Carga finalizada. Boa viagem! 🚚', 3500); })));
+  cada('[data-tr-img]', (b) => (b.onclick = () => abreImgTransf(cargas.find((c) => c.id === Number(b.closest('[data-tr-c]').dataset.trC)))));
+  if (F.nova) { F.nova = 0; const u = cargas.reduce((m, c) => (!m || c.id > m.id ? c : m), null); if (u) abreImgTransf(u); } // acabou de finalizar: já mostra a lista para enviar
   faz('[data-tr-rec]', (b) => { F.rec = Number(b.closest('[data-tr-c]').dataset.trC); window.scrollTo(0, 0); });
   cada('[data-tr-ox]', (b) => (b.onclick = () => abreOrix(cargas.find((c) => c.id === Number(b.closest('[data-tr-c]').dataset.trC)))));
   const f = document.getElementById('tr-f'); if (!f) return; const bu = document.getElementById('tr-b'), res = document.getElementById('tr-r'), qt = document.getElementById('tr-qt'); let tm;
@@ -500,6 +503,52 @@ function abreFimTransf(o, n, fica, eq, envia) { // motorista e quem carregou, an
 <div class="acoes" style="justify-content:flex-end"><button type="button" class="btn sec" data-x>Cancelar</button><button class="btn" type="submit">${ic('check', 18)} Finalizar carga</button></div></form>`;
   document.body.appendChild(w); const f = w.querySelector('form'); w.onclick = (e) => { if (e.target === w || e.target.closest('[data-x]')) w.remove(); }; f.mot.focus();
   f.onsubmit = async (e) => { e.preventDefault(); const m = f.mot.value.trim(), c = f.car.value.trim(); if (m.length < 2 || c.length < 2) { toast('Preencha o motorista e quem carregou.'); return; } const bt = f.querySelector('[type=submit]'); bt.disabled = true; try { await envia(m, c); w.remove(); render(); } catch (er) { erro(er); bt.disabled = false; } };
+}
+/* imagem da carga finalizada, no mesmo modelo do orçamento (desenhada no aparelho; nada sai até a pessoa enviar) */
+async function trImagem(c) {
+  const L = 1080, M = 64, CP = 150, CQ = 250, cv = document.createElement('canvas'), x = cv.getContext('2d'), BC = '"Barlow Condensed"';
+  try { await Promise.all([`700 40px ${BC}`, '400 28px Barlow', '600 28px Barlow'].map((f) => document.fonts.load(f))); } catch (e) {}
+  const logo = await new Promise((ok) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => ok(null); i.src = 'logo.png'; });
+  const FN = '600 30px Barlow', FT = '400 26px Barlow', FQ = '600 32px Barlow', FL = `700 62px ${BC}`;
+  const quebra = (t, f, w) => { x.font = f; const out = []; let l = ''; String(t).trim().split(/\s+/).forEach((s) => { if (l && x.measureText(l + ' ' + s).width > w) { out.push(l); l = s; } else l = l ? l + ' ' + s : s; }); out.push(l); return out; };
+  const its = c.itens.map((i) => ({ cod: i.codigo || '—', nome: quebra(i.nome, FN, L - 2 * M - CP - CQ - 20), obs: i.obs ? quebra('Obs.: ' + i.obs, FT, L - 2 * M - CP - CQ - 20) : [], qtd: quebra(i.qtd || 'sem qtd.', FQ, CQ), sem: !i.qtd }));
+  const T = (t, px, py, f, cor, al) => { x.font = f; x.fillStyle = cor; x.textAlign = al || 'left'; x.fillText(t, px, py); }, risco = (py) => { x.fillStyle = '#E7E2D6'; x.fillRect(M, py, L - 2 * M, 2); };
+  const de = curtoUnid(c.origem), para = curtoUnid(c.origem === 'ita' ? 'pa' : 'ita');
+  const desenha = (alt) => { // a primeira vez só mede a altura
+    x.fillStyle = '#fff'; x.fillRect(0, 0, L, alt); if (logo) x.drawImage(logo, M, 40, 380, (380 * logo.height) / logo.width);
+    T('TRANSFERÊNCIA', L - M, 96, `700 58px ${BC}`, '#0B3D22', 'right'); T('entre lojas', L - M, 134, FT, '#6B6358', 'right'); T(`Carga nº ${c.id} · ${trHora(c.saiu_em)}`, L - M, 176, '600 26px Barlow', '#0E6B34', 'right');
+    x.fillStyle = '#0B3D22'; x.fillRect(0, 240, L, 150); const meio = L / 2;
+    T('SAI DE', M, 288, '600 24px Barlow', '#CFE3CF'); T(de, M, 354, FL, '#fff'); T('VAI PARA', L - M, 288, '600 24px Barlow', '#CFE3CF', 'right'); T(para, L - M, 354, FL, '#F1D016', 'right');
+    x.fillStyle = '#F1D016'; x.fillRect(meio - 70, 322, 100, 10); x.beginPath(); x.moveTo(meio + 24, 299); x.lineTo(meio + 70, 327); x.lineTo(meio + 24, 355); x.fill();
+    let y = 442; T('Código', M, y, '600 24px Barlow', '#6B6358'); T('Produto', M + CP, y, '600 24px Barlow', '#6B6358'); T('Quantidade', L - M, y, '600 24px Barlow', '#6B6358', 'right'); y += 18; risco(y); y += 46;
+    its.forEach((i) => { T(i.cod, M, y, FN, '#0E6B34'); i.qtd.forEach((l, k) => T(l, L - M, y + k * 36, FQ, i.sem ? '#B3401F' : '#0B3D22', 'right'));
+      let z = y; i.nome.forEach((l) => { T(l, M + CP, z, FN, '#3B2A12'); z += 36; }); i.obs.forEach((l) => { T(l, M + CP, z, FT, '#6B6358'); z += 32; }); y = Math.max(z, y + i.qtd.length * 36) - 14; risco(y); y += 46; });
+    y += 4; T(`${its.length} produto${its.length > 1 ? 's' : ''} nesta carga`, M, y, '600 30px Barlow', '#0B3D22'); y += 46;
+    [['Motorista', c.motorista], ['Quem carregou', c.carregou]].forEach(([l, v]) => { if (v) { quebra(`${l}: ${v}`, FT, L - 2 * M).forEach((t) => { T(t, M, y, FT, '#3B2A12'); y += 36; }); } }); return y + 24;
+  };
+  const alt = desenha(10), k = Math.min(1, 14000 / alt); // lista enorme: reduz, porque o iPhone não aceita imagem alta demais
+  cv.width = Math.round(L * k); cv.height = Math.round(alt * k); x.scale(k, k); desenha(alt);
+  return new Promise((ok, no) => cv.toBlob((b) => (b ? ok(b) : no(new Error('Não consegui montar a imagem.'))), 'image/png'));
+}
+function abreImgTransf(c) { // mostra a imagem e envia: no celular abre o WhatsApp; no computador copia para colar
+  const w = document.createElement('div'); w.className = 'modal-fundo'; let url = '';
+  w.innerHTML = `<div class="modal pc-form" role="dialog" aria-modal="true" aria-labelledby="tri-t"><div><h2 id="tri-t" style="font-size:24px">Lista da carga</h2><p style="color:var(--suave)">${trRota(c.origem)} · saiu ${trHora(c.saiu_em)}</p></div>
+<div class="tr-img"><span>Preparando a imagem…</span></div><button type="button" class="btn or-zap" data-env disabled>${ic('chat', 20)} <span>Preparando a imagem…</span></button><small data-dica style="color:var(--suave);text-align:center"></small>
+<div class="acoes" style="justify-content:flex-end"><button type="button" class="btn sec" data-bx disabled>Baixar</button><button type="button" class="btn sec" data-x>Fechar</button></div></div>`;
+  const fecha = () => { w.remove(); window.removeEventListener('hashchange', fecha); if (url) setTimeout(() => URL.revokeObjectURL(url), 5000); };
+  document.body.appendChild(w); window.addEventListener('hashchange', fecha); w.onclick = (e) => { if (e.target === w || e.target.closest('[data-x]')) fecha(); };
+  const g = (s) => w.querySelector(s), bt = g('[data-env]'), bx = g('[data-bx]'), quadro = g('.tr-img');
+  trImagem(c).then((blob) => {
+    if (!w.isConnected) return; const arq = new File([blob], `transferencia-${c.id}.png`, { type: 'image/png' }), fone = matchMedia('(pointer: coarse)').matches; url = URL.createObjectURL(blob);
+    quadro.innerHTML = `<img src="${url}" alt="Lista da carga ${c.id}">`;
+    const envia = fone && !!(navigator.canShare && navigator.canShare({ files: [arq] })), copia = !fone && !!(navigator.clipboard && window.ClipboardItem);
+    const baixa = () => { const l = document.createElement('a'); l.href = url; l.download = arq.name; l.click(); }; bx.disabled = bt.disabled = false; bx.onclick = baixa; if (!envia && !copia) bx.hidden = true;
+    bt.querySelector('span').textContent = envia || copia ? 'Enviar imagem no WhatsApp' : 'Baixar a imagem'; g('[data-dica]').textContent = envia ? 'Toque, escolha o WhatsApp e depois a pessoa ou o grupo.' : copia ? 'A imagem é copiada e o WhatsApp abre. Lá, é só colar (Ctrl + V) e enviar.' : 'Baixe e anexe na conversa.';
+    bt.onclick = async () => {
+      if (envia) { try { await navigator.share({ files: [arq] }); } catch (e) { if (e.name !== 'AbortError') { baixa(); toast('Não consegui abrir o WhatsApp. Baixei a imagem para você anexar.', 4500); } } return; }
+      if (copia) { try { await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]); toast('Imagem copiada. Cole na conversa com Ctrl + V.', 5000); window.open('https://web.whatsapp.com/', '_blank', 'noopener'); return; } catch (e) {} }
+      baixa(); };
+  }).catch((e) => { console.error(e); if (!w.isConnected) return; quadro.textContent = 'Não consegui montar a imagem. Feche e tente de novo.'; bt.hidden = true; });
 }
 const trNum = (t) => { const m = String(t || '').match(/\d+(?:[.,]\d+)?/); return m ? m[0].replace('.', ',') : ''; };
 function abreOrix(c) { // código e quantidade na ordem, para digitar a transferência no Órix
