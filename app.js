@@ -447,6 +447,38 @@ const trRota = (o) => `${curtoUnid(o)} → ${curtoUnid(o === 'ita' ? 'pa' : 'ita
 const trHora = (em) => new Date(em).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }).replace(',', ' às');
 const TR_ND = 'Não definido', trND = (c) => c.motorista === TR_ND; // carga pronta, esperando quem leve
 const trSaiu = (c) => `${trND(c) ? 'pronta desde' : 'saiu'} ${trHora(c.saiu_em)}`;
+/* NFs para precificar: o preço é feito no Órix; aqui fica o que falta e o que já foi. */
+async function vNfs() {
+  const F = S._nf || (S._nf = { aba: 'falta', u: '', busca: '', ab: new Set() });
+  const N = await q(sb.rpc('nfs_precificar'));
+  const nn = (n) => String(n).replace(/^0+(?=.)/, ''), qt = (v) => Number(v || 0).toLocaleString('pt-BR', { maximumFractionDigits: 3 });
+  const mudou = (i) => i.atual != null && i.antes != null && Number(i.atual) !== Number(i.antes);
+  const falta = N.filter((x) => !x.precificada_em), feitas = N.filter((x) => x.precificada_em).sort((a, b) => (a.precificada_em < b.precificada_em ? 1 : -1));
+  const desenha = () => {
+    const t = semAcento(F.busca).trim(), base = F.aba === 'falta' ? falta : feitas;
+    const l = base.filter((x) => (!F.u || x.unidade === F.u) && (!t || semAcento([nn(x.nota), x.fornecedor, ...x.itens.map((i) => i.codigo + ' ' + i.nome)].join(' ')).includes(t)));
+    return l.map((x) => { const m = x.itens.filter(mudou).length, k = x.itens.length;
+      return `<details class="card pad tr-carga" data-nf="${x.id}" ${F.ab.has(x.id) ? 'open' : ''}><summary><div class="tr-n"><b>${esc(x.fornecedor || 'Fornecedor não informado')}</b><small>Nota ${esc(nn(x.nota))} · ${esc(curtoUnid(x.unidade))} · entrada ${dataBR(x.entrada).slice(0, 5)} · ${k} produto${k > 1 ? 's' : ''}</small></div><span class="chip ${x.precificada_em ? 'ok' : 'sol'}">${x.precificada_em ? 'Precificada ✓' : 'Falta precificar'}</span>${m ? `<span class="chip cinza">${m} de ${k} ${m > 1 ? 'mudaram' : 'mudou'} de preço</span>` : ''}</summary>
+<div class="nf-its">${x.itens.map((i) => `<div><span class="nf-n"><b>${esc(i.nome)}</b><small>Cód. ${esc(i.codigo)} · ${qt(i.qtd)} ${esc(i.un || '')}</small></span><span><small>Custo</small>${i.custo == null ? '—' : brl(i.custo)}</span><span class="${mudou(i) ? 'nf-m' : ''}"><small>Preço no Órix</small>${i.atual == null ? '—' : brl(i.atual)}${mudou(i) ? `<small>antes ${brl(i.antes)}</small>` : ''}</span></div>`).join('')}</div>
+${x.precificada_em ? `<div class="tr-orix"><span>✓ Marcada em ${trHora(x.precificada_em)}</span><button type="button" class="lnk" data-nf-v>desfazer</button></div>` : `<button type="button" class="btn tr-larg" data-nf-ok>${ic('check', 18)} Precificada</button>`}</details>`; }).join('')
+      || `<div class="card pad vazio">${t || F.u ? 'Nenhuma nota encontrada.' : F.aba === 'falta' ? 'Tudo precificado. Quando entrar nota nova no Órix, ela aparece aqui.' : 'Nenhuma nota marcada ainda.'}</div>`; };
+  const aba = (k, l, n) => `<button role="tab" data-nf-aba="${k}" class="${F.aba === k ? 'on' : ''}">${l} (${n})</button>`;
+  shell('nfs', `${topo('NFs para precificar', 'Precifique no Órix. Quando terminar a nota, marque aqui.', '', false)}
+<div class="abas tr-abas" role="tablist">${aba('falta', 'Falta precificar', falta.length)}${aba('feitas', 'Precificadas', feitas.length)}</div>
+<div class="nf-f"><select class="inp" id="nf-u" aria-label="Loja"><option value="">As duas lojas</option>${['ita', 'pa'].map((u) => `<option value="${u}" ${F.u === u ? 'selected' : ''}>${esc(curtoUnid(u))}</option>`).join('')}</select><input class="inp" type="search" id="nf-b" value="${esc(F.busca)}" placeholder="Nota, fornecedor ou produto" aria-label="Buscar nota"></div>
+<div id="nf-l">${desenha()}</div>
+<p class="nf-p">As notas e os preços são atualizados a cada 15 minutos. ${F.aba === 'falta' ? 'Ao marcar, os responsáveis recebem o aviso no sininho, no horário de trabalho.' : 'Aqui ficam as dos últimos 60 dias.'}</p>`);
+  const liga = () => {
+    $app.querySelectorAll('[data-nf]').forEach((d) => { const id = Number(d.dataset.nf), x = N.find((y) => y.id === id);
+      d.ontoggle = () => (d.open ? F.ab.add(id) : F.ab.delete(id));
+      const marca = async (b, ok) => { b.disabled = true; try { await q(sb.rpc('nf_marcar', { p_nf: id, p_ok: ok })); F.ab.delete(id); toast(ok ? `Nota ${nn(x.nota)} precificada. Os responsáveis serão avisados.` : `Nota ${nn(x.nota)} voltou para "Falta precificar".`, 3500); render(); } catch (e) { erro(e); b.disabled = false; } };
+      const s = d.querySelector('[data-nf-ok]'), v = d.querySelector('[data-nf-v]'); if (s) s.onclick = () => marca(s, true); if (v) v.onclick = () => marca(v, false); }); };
+  const refaz = () => { document.getElementById('nf-l').innerHTML = desenha(); liga(); };
+  $app.querySelectorAll('[data-nf-aba]').forEach((b) => (b.onclick = () => { F.aba = b.dataset.nfAba; render(); }));
+  document.getElementById('nf-u').onchange = (e) => { F.u = e.target.value; refaz(); };
+  document.getElementById('nf-b').oninput = (e) => { F.busca = e.target.value; refaz(); };
+  liga();
+}
 async function vTransf() {
   const me = S.me; const F = S._tr || (S._tr = { o: me.unidade === 'ita' ? 'pa' : 'ita', carga: false, rec: 0, prod: null });
   const [P, , prods] = await Promise.all([q(sb.rpc('transf_painel')), D.unidades(), pcProdutos().catch(() => [])]);
@@ -1483,12 +1515,13 @@ function menu() {
   if (!me.is_admin && (me.is_vendedor || Number(me.pct_geral) > 0)) it.push(['meu', 'coin', 'Meu painel', 'Meu painel']);
   if (!me.is_admin && me.is_vendedor) it.push(['minhasvendas', 'trend', 'Minhas vendas', 'Vendas']);
   if (me.ativo) it.push(['orcamentos', 'edit', 'Orçamentos', 'Orçamentos'], ['precos', 'tag', 'Consulta de preços', 'Preços'], ['pedidos', 'plus', 'Pedidos de compra', 'Pedir'], ['transf', 'shop', 'Transferência entre lojas', 'Transferir'], ['tarefas', 'check', 'Tarefas do dia', 'Tarefas'], ['uso', 'target', 'Ranking de uso', 'Ranking'], ['sugestoes', 'bulb', NOME_SUG, 'Espantalho'], ['chat', 'chat', 'Mensagens', 'Mensagens']); // todo mundo
+  if (me._nf && !me._sim) it.push(['nfs', 'tag', 'NFs para precificar', 'NFs']);
   if (me.ativo && !me.is_admin) it.push(['recados', 'bell', 'Avisos', 'Avisos']);
   return me.soLeitura ? it.filter((x) => x[0] !== 'importar') : it; // somente leitura não importa
 }
 /* Áreas do sistema: cada tela pertence a uma. Área nova = uma linha em GRUPOS + as telas em GRUPO_DA. */
 const GRUPOS = [['ini', 'home', 'Início'], ['com', 'coin', 'Comissões'], ['ven', 'trend', 'Vendas'], ['fin', 'cal', 'Financeiro'], ['est', 'box', 'Estoque'], ['eqp', 'target', 'Equipe'], ['msg', 'chat', 'Mensagens'], ['adm', 'users', 'Administração']];
-const GRUPO_DA = { inicio: 'ini', painel: 'com', lancar: 'com', fechamento: 'com', metas: 'com', tabela: 'com', geral: 'com', pagar: 'com', meu: 'com', minhasvendas: 'ven', orcamentos: 'ven', vendas: 'ven', importar: 'ven', faturamento: 'ven', liquidado: 'ven', formas: 'ven', receber: 'fin', contas: 'fin', estoque: 'est', projecao: 'est', pedidos: 'est', transf: 'est', precos: 'est', tarefas: 'eqp', uso: 'eqp', sugestoes: 'eqp', recados: 'eqp', chat: 'msg', pessoas: 'adm', avisos: 'adm', historico: 'adm', backup: 'adm' };
+const GRUPO_DA = { inicio: 'ini', painel: 'com', lancar: 'com', fechamento: 'com', metas: 'com', tabela: 'com', geral: 'com', pagar: 'com', meu: 'com', minhasvendas: 'ven', orcamentos: 'ven', vendas: 'ven', importar: 'ven', faturamento: 'ven', liquidado: 'ven', formas: 'ven', receber: 'fin', contas: 'fin', estoque: 'est', projecao: 'est', pedidos: 'est', transf: 'est', nfs: 'est', precos: 'est', tarefas: 'eqp', uso: 'eqp', sugestoes: 'eqp', recados: 'eqp', chat: 'msg', pessoas: 'adm', avisos: 'adm', historico: 'adm', backup: 'adm' };
 const gruposMenu = (it) => GRUPOS.map(([id, i, l]) => ({ id, i, l, itens: it.filter((x) => (GRUPO_DA[x[0]] || 'com') === id) })).filter((g) => g.itens.length);
 function gruposAbertos() { try { return new Set(JSON.parse(localStorage.getItem('menu-aberto') || '[]')); } catch (e) { return new Set(); } }
 function salvaAbertos(s) { try { localStorage.setItem('menu-aberto', JSON.stringify([...s])); } catch (e) {} }
@@ -4098,7 +4131,7 @@ ${muito ? `<br><b>Atenção: muitos títulos sumiram (${sim.recebidos} de ${sim.
   document.getElementById('rci-u').onchange = go;
   document.getElementById('rci-arq').onchange = () => { const f = document.getElementById('rci-arq').files[0], l = f && lojaPeloNome(f.name); if (l) document.getElementById('rci-u').value = l; go(); };
 }
-const ROTAS = { historico: vHistorico, recados: vRecados, orcamentos: vOrcamentos, receber: vReceber, contas: vContasPagar, estoque: () => vEstoque(false), precos: vPrecos, uso: vUso, tarefas: vTarefas, sugestoes: vSugestoes, projecao: () => vEstoque(true), pedidos: vPedidos, transf: vTransf, painel: vPainel, lancar: vLancar, fechamento: vFechamento, metas: vMetas, avisos: vAvisos, vendas: () => { location.hash = '#/faturamento'; }, faturamento: () => { S._vt = 'faturado'; return vVendas(); }, liquidado: () => { S._vt = 'liquidado'; return vVendas(); }, formas: () => vFormas(), semfin: vSemFin, chat: vChat, inicio: vInicio, importar: vImportar, tabela: vTabela, geral: vGeral, pagar: vPagar, pessoas: vPessoas, backup: vBackup, minhasvendas: vMinhasVendas, meu: () => vMeu(S.me._sim ? S.me : undefined), ver: vVer };
+const ROTAS = { historico: vHistorico, recados: vRecados, orcamentos: vOrcamentos, receber: vReceber, contas: vContasPagar, estoque: () => vEstoque(false), precos: vPrecos, uso: vUso, tarefas: vTarefas, sugestoes: vSugestoes, projecao: () => vEstoque(true), pedidos: vPedidos, transf: vTransf, nfs: vNfs, painel: vPainel, lancar: vLancar, fechamento: vFechamento, metas: vMetas, avisos: vAvisos, vendas: () => { location.hash = '#/faturamento'; }, faturamento: () => { S._vt = 'faturado'; return vVendas(); }, liquidado: () => { S._vt = 'liquidado'; return vVendas(); }, formas: () => vFormas(), semfin: vSemFin, chat: vChat, inicio: vInicio, importar: vImportar, tabela: vTabela, geral: vGeral, pagar: vPagar, pessoas: vPessoas, backup: vBackup, minhasvendas: vMinhasVendas, meu: () => vMeu(S.me._sim ? S.me : undefined), ver: vVer };
 /* Uso para o ranking: uma vez por tela por dia, e cada busca de preço diferente. Só a quantidade; o texto pesquisado não sai daqui.
    Administrador e "ver como" não contam. Nunca atrapalha a tela se falhar. */
 const USO = { feito: new Set(), tm: 0 };
@@ -4127,6 +4160,7 @@ async function carregarMe() {
   if (error) { erro(error); return; }
   if (!data || !data.ativo) { S.me = { id: S.session.user.id, nome: '', ativo: false }; } else S.me = data;
   if (S.me.is_leitura && !S.me.is_admin) { S.me.is_admin = true; S.me.soLeitura = true; }
+  if (S.me.ativo && S.me.is_admin && !S.me.soLeitura) S.me._nf = await q(sb.rpc('nf_acesso')).catch(() => false); // NFs para precificar
   if (S.me.ativo) sb.rpc('registrar_acesso').then(() => {}, () => {}); // histórico: entrou no sistema
   S.aniv = S.me.ativo ? await q(sb.rpc('aniversariantes', { p_dias: 7 })).catch(() => []) : [];
 }
