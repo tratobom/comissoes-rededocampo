@@ -445,6 +445,8 @@ ${trocada ? '<br><b>Atenção: pelo nome, o arquivo parece ser da outra loja. Co
    cada carga fica com "Falta lançar no Órix" até alguém marcar que lançou. */
 const trRota = (o) => `${curtoUnid(o)} → ${curtoUnid(o === 'ita' ? 'pa' : 'ita')}`;
 const trHora = (em) => new Date(em).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }).replace(',', ' às');
+const TR_ND = 'Não definido', trND = (c) => c.motorista === TR_ND; // carga pronta, esperando quem leve
+const trSaiu = (c) => `${trND(c) ? 'pronta desde' : 'saiu'} ${trHora(c.saiu_em)}`;
 async function vTransf() {
   const me = S.me; const F = S._tr || (S._tr = { o: me.unidade === 'ita' ? 'pa' : 'ita', carga: false, rec: 0, prod: null });
   const [P, , prods] = await Promise.all([q(sb.rpc('transf_painel')), D.unidades(), pcProdutos().catch(() => [])]);
@@ -465,8 +467,8 @@ ${F.carga ? `<div class="aviso" style="margin-bottom:14px">${ic('info')}<div><b>
 ${its.map(linha).join('') || '<div class="vazio">Nenhum produto na lista ainda.</div>'}
 ${its.length ? `<div class="acoes" style="justify-content:flex-end;margin-top:14px">${F.carga ? `<button class="btn sec" data-tr-volta>Voltar</button><button class="btn" data-tr-fim ${marc.length ? '' : 'disabled'}>${ic('check', 18)} Finalizar carga (${marc.length})</button>` : `<button class="btn sec" data-tr-lista>${ic('chat', 18)} Lista para carregar</button><button class="btn sol" data-tr-carga>Carregar o carro</button>`}</div>` : ''}</div>
 ${!F.carga && semOrix.length ? `<div class="aviso laranja" style="margin-top:16px">${ic('info')}<div><b>${semOrix.length === 1 ? '1 carga falta' : semOrix.length + ' cargas faltam'} lançar no Órix.</b> Sem isso, o estoque de lá fica com diferença.</div></div>` : ''}
-${!F.carga && cargas.length ? `<h2 style="font-size:22px;margin:20px 0 10px">Cargas enviadas</h2>${cargas.map((c) => `<details class="card pad tr-carga" data-tr-c="${c.id}"><summary><div class="tr-n"><b>${trHora(c.saiu_em)}</b><small>${c.itens.length} produto${c.itens.length > 1 ? 's' : ''} · motorista ${esc(c.motorista)}</small></div><span class="chip ${falt(c) ? 'al' : c.recebido_por ? 'ok' : 'sol'}">${falt(c) ? `Faltou ${falt(c)}` : c.recebido_por ? 'Recebida ✓' : 'A caminho'}</span>${c.lancado_por ? '' : '<span class="chip al">Falta lançar no Órix</span>'}</summary>
-${trQuem(c)}<div class="pc-lst">${c.itens.map((x) => `<div><span>${esc(x.nome)}<small class="tr-cod">${x.codigo ? 'Cód. ' + esc(x.codigo) : 'fora do cadastro'}</small></span>${c.recebido_por && !x.chegou ? '<span class="chip al">Não chegou</span>' : ''}<b>${esc(x.qtd || '')}</b></div>`).join('')}</div>${c.recebido_por ? '' : `<button class="btn tr-larg" data-tr-rec>${ic('check', 18)} Conferir chegada</button>`}
+${!F.carga && cargas.length ? `<h2 style="font-size:22px;margin:20px 0 10px">Cargas enviadas</h2>${cargas.map((c) => `<details class="card pad tr-carga" data-tr-c="${c.id}"><summary><div class="tr-n"><b>${trHora(c.saiu_em)}</b><small>${c.itens.length} produto${c.itens.length > 1 ? 's' : ''} · ${trND(c) ? 'sem motorista ainda' : `motorista ${esc(c.motorista)}`}</small></div><span class="chip ${falt(c) ? 'al' : c.recebido_por ? 'ok' : 'sol'}">${falt(c) ? `Faltou ${falt(c)}` : c.recebido_por ? 'Recebida ✓' : trND(c) ? 'Esperando motorista' : 'A caminho'}</span>${c.lancado_por ? '' : '<span class="chip al">Falta lançar no Órix</span>'}</summary>
+${trQuem(c)}<div class="pc-lst">${c.itens.map((x) => `<div><span>${esc(x.nome)}<small class="tr-cod">${x.codigo ? 'Cód. ' + esc(x.codigo) : 'fora do cadastro'}</small></span>${c.recebido_por && !x.chegou ? '<span class="chip al">Não chegou</span>' : ''}<b>${esc(x.qtd || '')}</b></div>`).join('')}</div>${trND(c) && !c.recebido_por ? `<button type="button" class="btn sol tr-larg" data-tr-mot>🚚 Definir quem vai levar</button>` : ''}${c.recebido_por ? '' : `<button class="btn${trND(c) ? ' sec' : ''} tr-larg" data-tr-rec>${ic('check', 18)} Conferir chegada</button>`}
 <button type="button" class="btn sec tr-larg" data-tr-img>${ic('chat', 18)} Enviar lista no WhatsApp</button>
 ${c.lancado_por ? `<div class="tr-orix"><span>✓ Lançada no Órix por <b>${esc(c.lancado_por)}</b>, ${trHora(c.lancado_em)}</span><button type="button" class="lnk" data-tr-ox>ver lista</button></div>` : '<button class="btn sec tr-larg" data-tr-ox>Lançar no Órix</button>'}</details>`).join('')}` : ''}`);
   const cada = (s, f) => $app.querySelectorAll(s).forEach(f), idDe = (e) => Number(e.closest('[data-tr-id]').dataset.trId);
@@ -477,7 +479,8 @@ ${c.lancado_por ? `<div class="tr-orix"><span>✓ Lançada no Órix por <b>${esc
   faz('[data-tr-x]', (b) => { const x = its.find((y) => y.id === idDe(b)); return confirm(`Tirar ${x.nome} da lista?`) ? q(sb.rpc('transf_tirar', { p_id: x.id })) : false; });
   faz('[data-tr-carga]', () => { F.carga = true; }); faz('[data-tr-volta]', () => { F.carga = false; }); faz('[data-tr-todos]', () => q(sb.rpc('transf_marcar', { p_ids: its.map((x) => x.id), p_ok: true })));
   cada('[data-tr-fim]', (b) => (b.onclick = () => abreFimTransf(F.o, marc.length, its.length - marc.length, P.equipe, async (m, c) => {
-    await q(sb.rpc('transf_finalizar', { p_origem: F.o, p_ids: marc.map((x) => x.id), p_motorista: m, p_carregou: c })); F.carga = false; F.nova = 1; toast('Carga finalizada. Boa viagem! 🚚', 3500); })));
+    await q(sb.rpc('transf_finalizar', { p_origem: F.o, p_ids: marc.map((x) => x.id), p_motorista: m, p_carregou: c })); F.carga = false; F.nova = 1; toast(m === TR_ND ? 'Carga pronta, esperando motorista.' : 'Carga finalizada. Boa viagem! 🚚', 3500); })));
+  cada('[data-tr-mot]', (b) => (b.onclick = () => abreMotorista(cargas.find((c) => c.id === Number(b.closest('[data-tr-c]').dataset.trC)), P.equipe)));
   cada('[data-tr-lista]', (b) => (b.onclick = () => abreImgTransf({ lista: true, id: F.o, origem: F.o, saiu_em: new Date().toISOString(), itens: its })));
   cada('[data-tr-img]', (b) => (b.onclick = () => abreImgTransf(cargas.find((c) => c.id === Number(b.closest('[data-tr-c]').dataset.trC)))));
   if (F.nova) { F.nova = 0; const u = cargas.reduce((m, c) => (!m || c.id > m.id ? c : m), null); if (u) abreImgTransf(u); } // acabou de finalizar: já mostra a lista para enviar
@@ -496,14 +499,25 @@ ${c.lancado_por ? `<div class="tr-orix"><span>✓ Lançada no Órix por <b>${esc
 }
 const trNomes = (eq) => `<datalist id="tr-eq">${(eq || []).map((n) => `<option value="${esc(n)}"></option>`).join('')}</datalist>`;
 const trQuem = (c) => `<div class="tr-quem">${[['Motorista', c.motorista], ['Quem carregou', c.carregou], ['Quem recebeu', c.recebeu]].map(([l, v]) => `<div><small>${l}</small><b>${v ? esc(v) : '—'}</b></div>`).join('')}</div>`;
+function abreMotorista(c, eq) { // carga pronta: anota quem está levando; a hora da saída passa a ser agora
+  const w = document.createElement('div'); w.className = 'modal-fundo';
+  w.innerHTML = `<form class="modal pc-form" role="dialog" aria-modal="true" aria-labelledby="trm-t"><h2 id="trm-t" style="font-size:24px">Quem vai levar?</h2><p style="color:var(--suave)">${trRota(c.origem)} · ${c.itens.length} produto${c.itens.length > 1 ? 's' : ''}. A saída fica marcada com a hora de agora.</p>
+<label class="campo">Motorista<input class="inp" name="mot" list="tr-eq" required minlength="2" maxlength="60" autocomplete="off" placeholder="Quem vai dirigir"></label>${trNomes(eq)}
+<div class="acoes" style="justify-content:flex-end"><button type="button" class="btn sec" data-x>Cancelar</button><button class="btn" type="submit">${ic('check', 18)} Saiu com a carga</button></div></form>`;
+  document.body.appendChild(w); const f = w.querySelector('form'); w.onclick = (e) => { if (e.target === w || e.target.closest('[data-x]')) w.remove(); }; f.mot.focus();
+  f.onsubmit = async (e) => { e.preventDefault(); const m = f.mot.value.trim(); if (m.length < 2) { toast('Escreva quem vai levar.'); return; } const bt = f.querySelector('[type=submit]'); bt.disabled = true;
+    try { await q(sb.rpc('transf_motorista', { p_carga: c.id, p_motorista: m })); w.remove(); toast('Motorista anotado. Boa viagem! 🚚', 3500); render(); } catch (er) { erro(er); bt.disabled = false; } };
+}
 function abreFimTransf(o, n, fica, eq, envia) { // motorista e quem carregou, antes de fechar a carga
   const w = document.createElement('div'); w.className = 'modal-fundo';
   w.innerHTML = `<form class="modal pc-form" role="dialog" aria-modal="true" aria-labelledby="trf-t"><h2 id="trf-t" style="font-size:24px">Finalizar carga</h2><p style="color:var(--suave)">${trRota(o)} · ${n} produto${n > 1 ? 's' : ''} no carro.${fica ? ` ${fica} sem marcar continua${fica > 1 ? 'm' : ''} na lista para a próxima viagem.` : ''}</p>
 <label class="campo">Motorista<input class="inp" name="mot" list="tr-eq" required minlength="2" maxlength="60" autocomplete="off" placeholder="Quem vai dirigir"></label>
+<label class="tr-nd"><input type="checkbox" name="nd"><span>Motorista ainda não definido<small>A carga fica pronta. Quem passar e levar, anota o nome depois.</small></span></label>
 <label class="campo">Quem carregou o carro<input class="inp" name="car" list="tr-eq" required minlength="2" maxlength="80" autocomplete="off" value="${esc(S.me.nome)}"></label>${trNomes(eq)}
 <div class="acoes" style="justify-content:flex-end"><button type="button" class="btn sec" data-x>Cancelar</button><button class="btn" type="submit">${ic('check', 18)} Finalizar carga</button></div></form>`;
   document.body.appendChild(w); const f = w.querySelector('form'); w.onclick = (e) => { if (e.target === w || e.target.closest('[data-x]')) w.remove(); }; f.mot.focus();
-  f.onsubmit = async (e) => { e.preventDefault(); const m = f.mot.value.trim(), c = f.car.value.trim(); if (m.length < 2 || c.length < 2) { toast('Preencha o motorista e quem carregou.'); return; } const bt = f.querySelector('[type=submit]'); bt.disabled = true; try { await envia(m, c); w.remove(); render(); } catch (er) { erro(er); bt.disabled = false; } };
+  f.nd.onchange = () => { f.mot.disabled = f.nd.checked; f.mot.placeholder = f.nd.checked ? 'Não definido' : 'Quem vai dirigir'; if (f.nd.checked) f.mot.value = ''; else f.mot.focus(); };
+  f.onsubmit = async (e) => { e.preventDefault(); const m = f.nd.checked ? TR_ND : f.mot.value.trim(), c = f.car.value.trim(); if (m.length < 2 || c.length < 2) { toast('Preencha o motorista e quem carregou.'); return; } const bt = f.querySelector('[type=submit]'); bt.disabled = true; try { await envia(m, c); w.remove(); render(); } catch (er) { erro(er); bt.disabled = false; } };
 }
 /* imagem da carga finalizada, no mesmo modelo do orçamento (desenhada no aparelho; nada sai até a pessoa enviar) */
 async function trImagem(c, obs) {
@@ -525,7 +539,8 @@ async function trImagem(c, obs) {
     its.forEach((i) => { if (c.lista) { x.strokeStyle = '#3B2A12'; x.lineWidth = 3; x.strokeRect(M + 2, y - 27, 32, 32); } T(i.cod, X, y, FN, '#0E6B34'); i.qtd.forEach((l, k) => T(l, L - M, y + k * 36, FQ, i.sem ? '#B3401F' : '#0B3D22', 'right'));
       let z = y; i.nome.forEach((l) => { T(l, M + CP, z, FN, '#3B2A12'); z += 36; }); i.obs.forEach((l) => { T(l, M + CP, z, FT, '#6B6358'); z += 32; }); y = Math.max(z, y + i.qtd.length * 36) - 14; risco(y); y += 46; });
     y += 4; T(`${its.length} produto${its.length > 1 ? 's' : ''} ${c.lista ? 'para carregar' : 'nesta carga'}`, M, y, '600 30px Barlow', '#0B3D22'); y += 46;
-    [['Motorista', c.motorista], ['Quem carregou', c.carregou]].forEach(([l, v]) => { if (v) { quebra(`${l}: ${v}`, FT, L - 2 * M).forEach((t) => { T(t, M, y, FT, '#3B2A12'); y += 36; }); } });
+    if (!c.lista && trND(c)) { y += 6; T('Motorista:', M, y, FT, '#3B2A12'); x.fillStyle = '#8A8172'; x.fillRect(M + 140, y + 4, 580, 2); y += 44; }
+    [['Motorista', trND(c) ? '' : c.motorista], ['Quem carregou', c.carregou]].forEach(([l, v]) => { if (v) { quebra(`${l}: ${v}`, FT, L - 2 * M).forEach((t) => { T(t, M, y, FT, '#3B2A12'); y += 36; }); } });
     if (c.lista) ['Motorista', 'Quem carregou'].forEach((l) => { y += 14; T(l + ':', M, y, FT, '#3B2A12'); x.fillStyle = '#8A8172'; x.fillRect(M + 200, y + 4, 520, 2); y += 40; });
     // quadro da observação: com o texto, ou em branco para anotar à mão
     y += 6; const hq = 66 + Math.max(ob.length * 38, 120) + 14; x.strokeStyle = '#CFC8B8'; x.lineWidth = 2; x.beginPath(); if (x.roundRect) x.roundRect(M, y, L - 2 * M, hq, 16); else x.rect(M, y, L - 2 * M, hq); x.stroke();
@@ -537,7 +552,7 @@ async function trImagem(c, obs) {
 }
 function abreImgTransf(c) { // mostra a imagem e envia: no celular abre o WhatsApp; no computador copia para colar
   const w = document.createElement('div'); w.className = 'modal-fundo'; let url = '';
-  w.innerHTML = `<div class="modal pc-form" role="dialog" aria-modal="true" aria-labelledby="tri-t"><div><h2 id="tri-t" style="font-size:24px">${c.lista ? 'Lista para carregar' : 'Lista da carga'}</h2><p style="color:var(--suave)">${trRota(c.origem)} · ${c.lista ? `${c.itens.length} produto${c.itens.length > 1 ? 's' : ''}` : `saiu ${trHora(c.saiu_em)}`}</p></div>
+  w.innerHTML = `<div class="modal pc-form" role="dialog" aria-modal="true" aria-labelledby="tri-t"><div><h2 id="tri-t" style="font-size:24px">${c.lista ? 'Lista para carregar' : 'Lista da carga'}</h2><p style="color:var(--suave)">${trRota(c.origem)} · ${c.lista ? `${c.itens.length} produto${c.itens.length > 1 ? 's' : ''}` : `${trSaiu(c)}`}</p></div>
 <label class="campo">Observação (sai na imagem)<textarea class="inp" data-tr-obs rows="2" maxlength="400" placeholder="Se quiser, escreva aqui. Vazio, sai um quadro em branco."></textarea></label>
 <div class="tr-img"><span>Preparando a imagem…</span></div><button type="button" class="btn or-zap" data-env disabled>${ic('chat', 20)} <span>Preparando a imagem…</span></button><small data-dica style="color:var(--suave);text-align:center"></small>
 <div class="acoes" style="justify-content:flex-end">${c.lista ? '<button type="button" class="btn sec" data-imp>🖨️ Imprimir</button>' : ''}<button type="button" class="btn sec" data-bx disabled>Baixar</button><button type="button" class="btn sec" data-x>Fechar</button></div></div>`;
@@ -573,7 +588,7 @@ function imprimeLista(c, obs) { // folha própria para o papel: a tabela continu
 const trNum = (t) => { const m = String(t || '').match(/\d+(?:[.,]\d+)?/); return m ? m[0].replace('.', ',') : ''; };
 function abreOrix(c) { // código e quantidade na ordem, para digitar a transferência no Órix
   const com = c.itens.filter((x) => x.codigo), sem = c.itens.filter((x) => !x.codigo), semQ = com.filter((x) => !trNum(x.qtd)).length, w = document.createElement('div'); w.className = 'modal-fundo';
-  w.innerHTML = `<div class="modal pc-form" role="dialog" aria-modal="true" aria-labelledby="trx-t"><div><h2 id="trx-t" style="font-size:24px">Lançar no Órix</h2><p style="color:var(--suave)">${trRota(c.origem)} · saiu ${trHora(c.saiu_em)} · ${com.length} produto${com.length === 1 ? '' : 's'}</p></div>
+  w.innerHTML = `<div class="modal pc-form" role="dialog" aria-modal="true" aria-labelledby="trx-t"><div><h2 id="trx-t" style="font-size:24px">Lançar no Órix</h2><p style="color:var(--suave)">${trRota(c.origem)} · ${trSaiu(c)} · ${com.length} produto${com.length === 1 ? '' : 's'}</p></div>
 ${semQ ? `<div class="aviso laranja" style="margin:0">${ic('info')}<div>${semQ} produto${semQ > 1 ? 's estão' : ' está'} sem quantidade. Confira antes de lançar.</div></div>` : ''}
 <div class="tr-ox">${com.map((x) => `<label><input type="checkbox"><b class="tr-oc">${esc(x.codigo)}</b><span>${esc(x.nome)}${c.recebido_por && !x.chegou ? ' <span class="chip al">Não chegou</span>' : ''}</span><b class="tr-oq${trNum(x.qtd) ? '' : ' es-al'}">${esc(x.qtd || 'sem qtd.')}</b></label>`).join('') || '<div class="vazio">Nenhum produto com código.</div>'}</div>
 ${sem.length ? `<small style="color:var(--suave)"><b>Fora do cadastro, sem código:</b> ${sem.map((x) => esc(x.nome)).join(', ')}</small>` : ''}
@@ -585,7 +600,7 @@ ${sem.length ? `<small style="color:var(--suave)"><b>Fora do cadastro, sem códi
 }
 function telaRecebe(c, F, eq) { // quem recebe marca o que desceu do carro
   const ok = c.itens.filter((x) => x.chegou), falta = c.itens.length - ok.length;
-  shell('transf', `${topo('Conferir chegada', `${trRota(c.origem)} · saiu ${trHora(c.saiu_em)} · motorista ${esc(c.motorista)}`, '', false)}
+  shell('transf', `${topo('Conferir chegada', `${trRota(c.origem)} · ${trSaiu(c)} · motorista ${esc(c.motorista)}`, '', false)}
 <div class="card pad"><div class="tr-cab"><h2 style="font-size:22px">Chegou: ${ok.length} de ${c.itens.length}</h2>${falta ? '<button class="btn sec sg-b" data-rc-todos>Marcar todos</button>' : ''}</div>
 ${c.itens.map((x) => `<label class="tr-it${x.chegou ? ' tr-ok' : ''}"><input type="checkbox" data-rc="${x.id}" ${x.chegou ? 'checked' : ''}><div class="tr-n"><b>${esc(x.nome)}</b>${x.obs ? `<small>${esc(x.obs)}</small>` : ''}</div><b>${esc(x.qtd || '')}</b></label>`).join('')}
 <label class="campo" style="margin-top:14px">Quem recebeu a carga<input class="inp" id="rc-quem" list="tr-eq" maxlength="80" autocomplete="off" value="${esc(F.recebeu || S.me.nome)}"></label>${trNomes(eq)}

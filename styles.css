@@ -1035,3 +1035,4 @@ label.tr-it{cursor:pointer}
   .tf-fim{margin-top:12px}.tf-ass{display:flex;gap:24px;margin:22px 0 16px!important}.tf-ass span{flex:1;border-bottom:1px solid #000;padding-bottom:3px}
   .tf-obs{border:1px solid #999;border-radius:8px;min-height:90px;padding:8px}.tf-obs small{display:block;font-weight:700;margin-bottom:4px}
 }
+.tr-nd{display:flex;gap:12px;align-items:flex-start;cursor:pointer;font-weight:600}.tr-nd input{width:24px;height:24px;flex:none;accent-color:var(--g700)}.tr-nd small{display:block;font-weight:400;color:var(--suave)}
