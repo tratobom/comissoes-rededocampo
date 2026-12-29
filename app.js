@@ -494,21 +494,36 @@ async function vCorrecoes() {
 ${x.tipo === 'outro' || x.tipo === 'barras' || !aberto ? '' : `<div class="cor-v">${x.tipo === 'estoque' ? `<span><small>Itanhandu</small>${est(x.ita)}</span><span><small>Pouso Alto</small>${est(x.pa)}</span>` : custo ? `<span><small>Custo</small>${val(x.custo)}</span><span><small>Preço</small>${val(x.ita == null ? x.pa : x.ita)}</span>` : `<span><small>Itanhandu</small>${val(x.ita)}</span><span><small>Pouso Alto</small>${val(x.pa)}</span>`}</div>`}
 ${aberto && x.certo ? `<div class="cor-c">Preço certo: <b>${brl(x.certo)}</b></div>` : ''}${aberto && x.parado && preco(x) ? '<p class="cor-p">Sem estoque e sem venda no último ano. Se não trabalham mais com ele, inative no Órix.</p>' : ''}
 <div class="cor-a">${aberto && g && preco(x) ? '<button type="button" class="btn sec sg-b" data-cor-c>' + (x.certo ? 'Mudar preço certo' : 'Informar preço certo') + '</button>' : ''}${aberto && x.tipo === 'outro' ? '<button type="button" class="btn sg-b" data-cor-f>Resolvido</button>' : ''}${aberto && g ? '<button type="button" class="lnk" data-cor-x>não é erro</button>' : ''}${x.ignorada_em && !x.resolvida_em ? '<button type="button" class="lnk" data-cor-v>voltar para a lista</button>' : ''}</div></div>`; };
-  const lista = () => { const t = semAcento(F.busca).trim(), b = F.t === 'feitas' ? feitas : F.t === 'ign' ? ign : ab.filter((x) => x.tipo === F.t);
-    const l = b.filter((x) => !t || semAcento(x.codigo + ' ' + (x.nome || '') + ' ' + (x.obs || '')).includes(t));
+  const filtra = () => { const t = semAcento(F.busca).trim(), b = F.t === 'feitas' ? feitas : F.t === 'ign' ? ign : ab.filter((x) => x.tipo === F.t);
+    return b.filter((x) => !t || semAcento(x.codigo + ' ' + (x.nome || '') + ' ' + (x.obs || '')).includes(t)); };
+  const lista = () => { const l = filtra(), t = F.busca.trim();
     return l.slice(0, F.mais).map(linha).join('') + (l.length > F.mais ? `<button type="button" class="btn sec tr-larg" data-cor-mais>Mostrar mais (faltam ${l.length - F.mais})</button>` : '') || `<div class="card pad vazio">${t ? 'Nenhum produto encontrado.' : 'Nada por aqui.'}</div>`; };
   shell('correcoes', `${topo('Correções', 'Possíveis erros para acertar no Órix.', '', false)}
 <div class="cor-abas" role="tablist">${abas.map(([k, l, q2]) => `<button role="tab" data-cor-t="${k}" class="${F.t === k ? 'on' : ''}">${l} (${q2})</button>`).join('')}</div>
 ${COR_T[F.t] ? `<div class="aviso" style="margin-bottom:14px">${ic('info')}<div>${COR_T[F.t][1]}${['outro', 'estoque', 'barras'].includes(F.t) ? '' : ' Depois de corrigido, o produto sai da lista sozinho em até 15 minutos, das 7h às 19h.'}</div></div>` : ''}
-<input class="inp cor-b" type="search" id="cor-b" value="${esc(F.busca)}" placeholder="Nome ou código" aria-label="Buscar produto"><div id="cor-l">${lista()}</div>`);
+<div class="cor-f"><input class="inp" type="search" id="cor-b" value="${esc(F.busca)}" placeholder="Nome ou código" aria-label="Buscar produto">${COR_T[F.t] ? `<button type="button" class="btn sec" id="cor-imp">${ic('print', 18)} Imprimir</button>` : ''}</div><div id="cor-l">${lista()}</div>`);
   const redes = () => { document.getElementById('cor-l').innerHTML = lista(); liga(); };
   const liga = () => { const mais = $app.querySelector('[data-cor-mais]'); if (mais) mais.onclick = () => { F.mais += 100; redes(); }; $app.querySelectorAll('[data-cor]').forEach((d) => { const id = Number(d.dataset.cor), x = P.itens.find((y) => y.id === id);
     const faz = async (b, acao, msg) => { b.disabled = true; try { await q(sb.rpc('correcao_editar', { p_id: id, p_acao: acao })); toast(msg); render(); } catch (e) { erro(e); b.disabled = false; } };
     const em = (s, f) => { const b = d.querySelector(s); if (b) b.onclick = () => f(b); };
     em('[data-cor-x]', (b) => faz(b, 'ignorar', 'Tirado da lista.')); em('[data-cor-v]', (b) => faz(b, 'voltar', 'Voltou para a lista.')); em('[data-cor-f]', (b) => faz(b, 'feita', 'Marcado como resolvido.')); em('[data-cor-c]', () => abrePrecoCerto(x)); }); };
   $app.querySelectorAll('[data-cor-t]').forEach((b) => (b.onclick = () => { F.t = b.dataset.corT; F.mais = 60; render(); }));
+  const imp = document.getElementById('cor-imp'); if (imp) imp.onclick = () => { const l = filtra(); if (l.length) imprimeCorrecoes(F.t, l, F.busca.trim()); else toast('Nada para imprimir.'); };
   document.getElementById('cor-b').oninput = (e) => { F.busca = e.target.value; F.mais = 60; redes(); };
   liga();
+}
+function imprimeCorrecoes(t, l, busca) { // imprime a lista inteira da aba (ou só o que foi buscado), com espaço para anotar
+  document.querySelectorAll('.tr-folha').forEach((e) => e.remove()); const f = document.createElement('div'); f.className = 'tr-folha tf-cor';
+  const v = (n) => (n == null ? '—' : Number(n) > 0.05 ? brl(n) : 'sem preço'), e = (n) => (n == null ? '—' : Number(n).toLocaleString('pt-BR', { maximumFractionDigits: 3 }));
+  const nome = (x, p) => `<b>${esc(x.nome || 'Produto ' + x.codigo)}</b>${p && x.parado ? '<small>Sem estoque e sem venda no último ano</small>' : ''}`;
+  const precos = [['Código', 'Produto', 'Itanhandu', 'Pouso Alto', 'Preço certo'], (x) => [esc(x.codigo), nome(x, true), v(x.ita), v(x.pa), x.certo ? `<b>${brl(x.certo)}</b>` : '']];
+  const [cab, lin] = { preco: precos, sem_preco: precos, custo: [['Código', 'Produto', 'Custo', 'Preço', 'Anotação'], (x) => [esc(x.codigo), nome(x), v(x.custo), v(x.ita == null ? x.pa : x.ita), '']],
+    estoque: [['Código', 'Produto', 'Itanhandu', 'Pouso Alto', 'Contagem'], (x) => [esc(x.codigo), nome(x), e(x.ita), e(x.pa), '']],
+    barras: [['Código de barras', 'Produtos com o mesmo código', 'Anotação'], (x) => [esc(x.codigo), esc(x.obs || '').replace(/\n/g, '<br>'), '']], outro: [['O que conferir', 'Anotação'], (x) => [nome(x) + (x.obs ? `<small>${esc(x.obs)}</small>` : ''), '']] }[t];
+  f.innerHTML = `<header><img src="logo.png" alt=""><div><h1>${COR_T[t][0]}</h1><p>Correções para fazer no Órix · ${dataBR(hojeISO())}</p></div></header>
+<p class="tf-qt">${l.length} ${l.length > 1 ? 'itens' : 'item'}${busca ? ` com "${esc(busca)}"` : ''}. Marque o quadradinho depois de corrigir.</p>
+<table class="tf-${t}"><thead><tr><th></th>${cab.map((c) => `<th>${c}</th>`).join('')}</tr></thead><tbody>${l.map((x) => `<tr><td><i></i></td>${lin(x).map((c) => `<td>${c}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
+  soltaFolha(f);
 }
 function abrePrecoCerto(x) { // só anota para quem vai corrigir; o preço muda no Órix
   const w = document.createElement('div'); w.className = 'modal-fundo';
@@ -653,6 +668,9 @@ function imprimeLista(c, obs) { // folha própria para o papel: a tabela continu
 <p class="tf-rota">Sai de <b>${esc(curtoUnid(c.origem))}</b> &nbsp;➜&nbsp; vai para <b>${esc(curtoUnid(c.origem === 'ita' ? 'pa' : 'ita'))}</b></p>
 <table><thead><tr><th></th><th>Código</th><th>Produto</th><th>Quantidade</th></tr></thead><tbody>${c.itens.map((i) => `<tr><td><i></i></td><td>${esc(i.codigo || '—')}</td><td><b>${esc(i.nome)}</b>${i.obs ? `<small>Obs.: ${esc(i.obs)}</small>` : ''}</td><td><b>${esc(i.qtd || '________')}</b></td></tr>`).join('')}</tbody></table>
 <div class="tf-fim"><p>${c.itens.length} produto${c.itens.length > 1 ? 's' : ''} para carregar</p><p class="tf-ass"><span>Motorista:</span><span>Quem carregou:</span></p><div class="tf-obs"><small>Observação</small>${esc(obs || '').replace(/\n/g, '<br>')}</div></div>`;
+  soltaFolha(f);
+}
+function soltaFolha(f) {
   document.body.appendChild(f); document.body.classList.add('imp-folha');
   const fim = () => { document.body.classList.remove('imp-folha'); f.remove(); window.removeEventListener('afterprint', fim); }; window.addEventListener('afterprint', fim);
   const im = f.querySelector('img'), vai = () => window.print(); if (im.complete) vai(); else { im.onload = vai; im.onerror = () => { im.remove(); vai(); }; }
