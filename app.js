@@ -480,32 +480,34 @@ ${x.precificada_em ? `<div class="tr-orix"><span>✓ Marcada em ${trHora(x.preci
   liga();
 }
 /* Correções: o sistema acha, a equipe acerta no Órix e o item sai sozinho da lista. */
-const COR_T = { preco: ['Preço diferente', 'As duas lojas precisam ter o mesmo preço no Órix.'], sem_preco: ['Sem preço', 'Produto ativo, com estoque ou venda, e sem preço no Órix.'], custo: ['Abaixo do custo', 'O preço está menor que o custo. Confira também se o custo está certo. Só a gestão vê esta lista.'], outro: ['Outros', 'Outros pontos para conferir.'] };
+const COR_T = { preco: ['Preço diferente', 'As duas lojas precisam ter o mesmo preço no Órix.'], sem_preco: ['Sem preço', 'Produto ativo, com estoque ou venda, e sem preço no Órix.'], custo: ['Abaixo do custo', 'O preço está menor que o custo. Confira também se o custo está certo. Só a gestão vê esta lista.'], estoque: ['Estoque negativo', 'Confira se falta lançar no Órix uma entrada, transferência ou ajuste. Esta lista é conferida toda noite: o que for acertado sai na manhã seguinte.'], barras: ['Código de barras repetido', 'O mesmo código de barras está em mais de um produto. Ao passar no leitor, pode sair o produto errado. A lista é conferida às 6:30 e às 12:30.'], outro: ['Outros', 'Outros pontos para conferir.'] };
 async function vCorrecoes() {
-  const F = S._cor || (S._cor = { t: 'preco', busca: '' }), P = await q(sb.rpc('correcoes_painel')), g = P.gestor;
+  const F = S._cor || (S._cor = { t: 'preco', busca: '', mais: 60 }), P = await q(sb.rpc('correcoes_painel')), g = P.gestor;
   const ab = P.itens.filter((x) => !x.resolvida_em && !x.ignorada_em), n = (t) => ab.filter((x) => x.tipo === t).length;
   const feitas = P.itens.filter((x) => x.resolvida_em).sort((a, b) => (a.resolvida_em < b.resolvida_em ? 1 : -1)), ign = P.itens.filter((x) => x.ignorada_em && !x.resolvida_em);
   const tipos = Object.keys(COR_T).filter((t) => n(t)), abas = [...tipos.map((t) => [t, COR_T[t][0], n(t)]), ['feitas', 'Corrigidas', feitas.length], ...(ign.length ? [['ign', 'Não é erro', ign.length]] : [])];
   if (!abas.some((x) => x[0] === F.t)) F.t = abas[0][0];
+  const est = (v) => (v == null ? '—' : `<span class="${v < 0 ? 'cor-neg' : ''}">${Number(v).toLocaleString('pt-BR', { maximumFractionDigits: 3 })}</span>`), preco = (x) => x.tipo === 'preco' || x.tipo === 'sem_preco';
   const val = (v) => (v == null ? '—' : Number(v) > 0.05 ? brl(v) : 'sem preço');
   const linha = (x) => { const custo = x.tipo === 'custo', aberto = !x.resolvida_em && !x.ignorada_em;
-    return `<div class="card pad cor-i" data-cor="${x.id}"><div class="cor-n"><b>${esc(x.nome || 'Produto ' + x.codigo)}</b><small>${x.tipo === 'outro' ? '' : 'Cód. ' + esc(x.codigo)}${aberto ? '' : ' · ' + COR_T[x.tipo][0]}${x.resolvida_em ? ' · corrigido em ' + trHora(x.resolvida_em) : ''}</small>${x.obs ? `<p>${esc(x.obs)}</p>` : ''}</div>
-${x.tipo === 'outro' || !aberto ? '' : `<div class="cor-v">${custo ? `<span><small>Custo</small>${val(x.custo)}</span><span><small>Preço</small>${val(x.ita == null ? x.pa : x.ita)}</span>` : `<span><small>Itanhandu</small>${val(x.ita)}</span><span><small>Pouso Alto</small>${val(x.pa)}</span>`}</div>`}
-${aberto && x.certo ? `<div class="cor-c">Preço certo: <b>${brl(x.certo)}</b></div>` : ''}${aberto && x.parado ? '<p class="cor-p">Sem estoque e sem venda no último ano. Se não trabalham mais com ele, inative no Órix.</p>' : ''}
-<div class="cor-a">${aberto && g && !custo && x.tipo !== 'outro' ? '<button type="button" class="btn sec sg-b" data-cor-c>' + (x.certo ? 'Mudar preço certo' : 'Informar preço certo') + '</button>' : ''}${aberto && x.tipo === 'outro' ? '<button type="button" class="btn sg-b" data-cor-f>Resolvido</button>' : ''}${aberto && g ? '<button type="button" class="lnk" data-cor-x>não é erro</button>' : ''}${x.ignorada_em && !x.resolvida_em ? '<button type="button" class="lnk" data-cor-v>voltar para a lista</button>' : ''}</div></div>`; };
+    return `<div class="card pad cor-i" data-cor="${x.id}"><div class="cor-n"><b>${esc(x.nome || 'Produto ' + x.codigo)}</b><small>${x.tipo === 'outro' || x.tipo === 'barras' ? '' : 'Cód. ' + esc(x.codigo)}${aberto ? '' : ' · ' + COR_T[x.tipo][0]}${x.resolvida_em ? ' · corrigido em ' + trHora(x.resolvida_em) : ''}</small>${x.obs ? `<p class="cor-o">${esc(x.obs)}</p>` : ''}</div>
+${x.tipo === 'outro' || x.tipo === 'barras' || !aberto ? '' : `<div class="cor-v">${x.tipo === 'estoque' ? `<span><small>Itanhandu</small>${est(x.ita)}</span><span><small>Pouso Alto</small>${est(x.pa)}</span>` : custo ? `<span><small>Custo</small>${val(x.custo)}</span><span><small>Preço</small>${val(x.ita == null ? x.pa : x.ita)}</span>` : `<span><small>Itanhandu</small>${val(x.ita)}</span><span><small>Pouso Alto</small>${val(x.pa)}</span>`}</div>`}
+${aberto && x.certo ? `<div class="cor-c">Preço certo: <b>${brl(x.certo)}</b></div>` : ''}${aberto && x.parado && preco(x) ? '<p class="cor-p">Sem estoque e sem venda no último ano. Se não trabalham mais com ele, inative no Órix.</p>' : ''}
+<div class="cor-a">${aberto && g && preco(x) ? '<button type="button" class="btn sec sg-b" data-cor-c>' + (x.certo ? 'Mudar preço certo' : 'Informar preço certo') + '</button>' : ''}${aberto && x.tipo === 'outro' ? '<button type="button" class="btn sg-b" data-cor-f>Resolvido</button>' : ''}${aberto && g ? '<button type="button" class="lnk" data-cor-x>não é erro</button>' : ''}${x.ignorada_em && !x.resolvida_em ? '<button type="button" class="lnk" data-cor-v>voltar para a lista</button>' : ''}</div></div>`; };
   const lista = () => { const t = semAcento(F.busca).trim(), b = F.t === 'feitas' ? feitas : F.t === 'ign' ? ign : ab.filter((x) => x.tipo === F.t);
-    const l = b.filter((x) => !t || semAcento(x.codigo + ' ' + (x.nome || '')).includes(t));
-    return l.map(linha).join('') || `<div class="card pad vazio">${t ? 'Nenhum produto encontrado.' : 'Nada por aqui.'}</div>`; };
+    const l = b.filter((x) => !t || semAcento(x.codigo + ' ' + (x.nome || '') + ' ' + (x.obs || '')).includes(t));
+    return l.slice(0, F.mais).map(linha).join('') + (l.length > F.mais ? `<button type="button" class="btn sec tr-larg" data-cor-mais>Mostrar mais (faltam ${l.length - F.mais})</button>` : '') || `<div class="card pad vazio">${t ? 'Nenhum produto encontrado.' : 'Nada por aqui.'}</div>`; };
   shell('correcoes', `${topo('Correções', 'Possíveis erros para acertar no Órix.', '', false)}
 <div class="cor-abas" role="tablist">${abas.map(([k, l, q2]) => `<button role="tab" data-cor-t="${k}" class="${F.t === k ? 'on' : ''}">${l} (${q2})</button>`).join('')}</div>
-${COR_T[F.t] ? `<div class="aviso" style="margin-bottom:14px">${ic('info')}<div>${COR_T[F.t][1]}${F.t === 'outro' ? '' : ' Depois de corrigido, o produto sai da lista sozinho em até 15 minutos, das 7h às 19h.'}</div></div>` : ''}
+${COR_T[F.t] ? `<div class="aviso" style="margin-bottom:14px">${ic('info')}<div>${COR_T[F.t][1]}${['outro', 'estoque', 'barras'].includes(F.t) ? '' : ' Depois de corrigido, o produto sai da lista sozinho em até 15 minutos, das 7h às 19h.'}</div></div>` : ''}
 <input class="inp cor-b" type="search" id="cor-b" value="${esc(F.busca)}" placeholder="Nome ou código" aria-label="Buscar produto"><div id="cor-l">${lista()}</div>`);
-  const liga = () => $app.querySelectorAll('[data-cor]').forEach((d) => { const id = Number(d.dataset.cor), x = P.itens.find((y) => y.id === id);
+  const redes = () => { document.getElementById('cor-l').innerHTML = lista(); liga(); };
+  const liga = () => { const mais = $app.querySelector('[data-cor-mais]'); if (mais) mais.onclick = () => { F.mais += 100; redes(); }; $app.querySelectorAll('[data-cor]').forEach((d) => { const id = Number(d.dataset.cor), x = P.itens.find((y) => y.id === id);
     const faz = async (b, acao, msg) => { b.disabled = true; try { await q(sb.rpc('correcao_editar', { p_id: id, p_acao: acao })); toast(msg); render(); } catch (e) { erro(e); b.disabled = false; } };
     const em = (s, f) => { const b = d.querySelector(s); if (b) b.onclick = () => f(b); };
-    em('[data-cor-x]', (b) => faz(b, 'ignorar', 'Tirado da lista.')); em('[data-cor-v]', (b) => faz(b, 'voltar', 'Voltou para a lista.')); em('[data-cor-f]', (b) => faz(b, 'feita', 'Marcado como resolvido.')); em('[data-cor-c]', () => abrePrecoCerto(x)); });
-  $app.querySelectorAll('[data-cor-t]').forEach((b) => (b.onclick = () => { F.t = b.dataset.corT; render(); }));
-  document.getElementById('cor-b').oninput = (e) => { F.busca = e.target.value; document.getElementById('cor-l').innerHTML = lista(); liga(); };
+    em('[data-cor-x]', (b) => faz(b, 'ignorar', 'Tirado da lista.')); em('[data-cor-v]', (b) => faz(b, 'voltar', 'Voltou para a lista.')); em('[data-cor-f]', (b) => faz(b, 'feita', 'Marcado como resolvido.')); em('[data-cor-c]', () => abrePrecoCerto(x)); }); };
+  $app.querySelectorAll('[data-cor-t]').forEach((b) => (b.onclick = () => { F.t = b.dataset.corT; F.mais = 60; render(); }));
+  document.getElementById('cor-b').oninput = (e) => { F.busca = e.target.value; F.mais = 60; redes(); };
   liga();
 }
 function abrePrecoCerto(x) { // só anota para quem vai corrigir; o preço muda no Órix
