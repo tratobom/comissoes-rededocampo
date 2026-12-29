@@ -463,7 +463,7 @@ ${F.carga ? `<div class="aviso" style="margin-bottom:14px">${ic('info')}<div><b>
     : `<form class="card pad tr-add" id="tr-f"><div class="tr-busca"><input class="inp" id="tr-b" type="search" autocomplete="off" placeholder="Produto para ${esc(curtoUnid(F.o === 'ita' ? 'pa' : 'ita'))}: nome ou código" aria-label="Produto"><div id="tr-r" class="pc-res"></div></div><input class="inp tr-q" id="tr-qt" maxlength="30" placeholder="Qtd." aria-label="Quantidade"><button class="btn" type="submit">${ic('plus', 18)} Colocar</button><input class="inp tr-obs" id="tr-ob" maxlength="120" placeholder="Observação (se precisar)" aria-label="Observação"></form>`}
 <div class="card pad"><div class="tr-cab"><h2 style="font-size:22px">${F.carga ? `No carro: ${marc.length} de ${its.length}` : 'Próxima viagem'}</h2>${its.length && F.carga ? '<button class="btn sec sg-b" data-tr-todos>Marcar todos</button>' : ''}</div>
 ${its.map(linha).join('') || '<div class="vazio">Nenhum produto na lista ainda.</div>'}
-${its.length ? `<div class="acoes" style="justify-content:flex-end;margin-top:14px">${F.carga ? `<button class="btn sec" data-tr-volta>Voltar</button><button class="btn" data-tr-fim ${marc.length ? '' : 'disabled'}>${ic('check', 18)} Finalizar carga (${marc.length})</button>` : '<button class="btn sol" data-tr-carga>Carregar o carro</button>'}</div>` : ''}</div>
+${its.length ? `<div class="acoes" style="justify-content:flex-end;margin-top:14px">${F.carga ? `<button class="btn sec" data-tr-volta>Voltar</button><button class="btn" data-tr-fim ${marc.length ? '' : 'disabled'}>${ic('check', 18)} Finalizar carga (${marc.length})</button>` : `<button class="btn sec" data-tr-lista>${ic('chat', 18)} Lista para carregar</button><button class="btn sol" data-tr-carga>Carregar o carro</button>`}</div>` : ''}</div>
 ${!F.carga && semOrix.length ? `<div class="aviso laranja" style="margin-top:16px">${ic('info')}<div><b>${semOrix.length === 1 ? '1 carga falta' : semOrix.length + ' cargas faltam'} lançar no Órix.</b> Sem isso, o estoque de lá fica com diferença.</div></div>` : ''}
 ${!F.carga && cargas.length ? `<h2 style="font-size:22px;margin:20px 0 10px">Cargas enviadas</h2>${cargas.map((c) => `<details class="card pad tr-carga" data-tr-c="${c.id}"><summary><div class="tr-n"><b>${trHora(c.saiu_em)}</b><small>${c.itens.length} produto${c.itens.length > 1 ? 's' : ''} · motorista ${esc(c.motorista)}</small></div><span class="chip ${falt(c) ? 'al' : c.recebido_por ? 'ok' : 'sol'}">${falt(c) ? `Faltou ${falt(c)}` : c.recebido_por ? 'Recebida ✓' : 'A caminho'}</span>${c.lancado_por ? '' : '<span class="chip al">Falta lançar no Órix</span>'}</summary>
 ${trQuem(c)}<div class="pc-lst">${c.itens.map((x) => `<div><span>${esc(x.nome)}<small class="tr-cod">${x.codigo ? 'Cód. ' + esc(x.codigo) : 'fora do cadastro'}</small></span>${c.recebido_por && !x.chegou ? '<span class="chip al">Não chegou</span>' : ''}<b>${esc(x.qtd || '')}</b></div>`).join('')}</div>${c.recebido_por ? '' : `<button class="btn tr-larg" data-tr-rec>${ic('check', 18)} Conferir chegada</button>`}
@@ -478,6 +478,7 @@ ${c.lancado_por ? `<div class="tr-orix"><span>✓ Lançada no Órix por <b>${esc
   faz('[data-tr-carga]', () => { F.carga = true; }); faz('[data-tr-volta]', () => { F.carga = false; }); faz('[data-tr-todos]', () => q(sb.rpc('transf_marcar', { p_ids: its.map((x) => x.id), p_ok: true })));
   cada('[data-tr-fim]', (b) => (b.onclick = () => abreFimTransf(F.o, marc.length, its.length - marc.length, P.equipe, async (m, c) => {
     await q(sb.rpc('transf_finalizar', { p_origem: F.o, p_ids: marc.map((x) => x.id), p_motorista: m, p_carregou: c })); F.carga = false; F.nova = 1; toast('Carga finalizada. Boa viagem! 🚚', 3500); })));
+  cada('[data-tr-lista]', (b) => (b.onclick = () => abreImgTransf({ lista: true, id: F.o, origem: F.o, saiu_em: new Date().toISOString(), itens: its })));
   cada('[data-tr-img]', (b) => (b.onclick = () => abreImgTransf(cargas.find((c) => c.id === Number(b.closest('[data-tr-c]').dataset.trC)))));
   if (F.nova) { F.nova = 0; const u = cargas.reduce((m, c) => (!m || c.id > m.id ? c : m), null); if (u) abreImgTransf(u); } // acabou de finalizar: já mostra a lista para enviar
   faz('[data-tr-rec]', (b) => { F.rec = Number(b.closest('[data-tr-c]').dataset.trC); window.scrollTo(0, 0); });
@@ -506,7 +507,7 @@ function abreFimTransf(o, n, fica, eq, envia) { // motorista e quem carregou, an
 }
 /* imagem da carga finalizada, no mesmo modelo do orçamento (desenhada no aparelho; nada sai até a pessoa enviar) */
 async function trImagem(c, obs) {
-  const L = 1080, M = 64, CP = 150, CQ = 250, cv = document.createElement('canvas'), x = cv.getContext('2d'), BC = '"Barlow Condensed"';
+  const L = 1080, M = 64, X = M + (c.lista ? 58 : 0), CP = 150 + X - M, CQ = 250, cv = document.createElement('canvas'), x = cv.getContext('2d'), BC = '"Barlow Condensed"';
   try { await Promise.all([`700 40px ${BC}`, '400 28px Barlow', '600 28px Barlow'].map((f) => document.fonts.load(f))); } catch (e) {}
   const logo = await new Promise((ok) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => ok(null); i.src = 'logo.png'; });
   const FN = '600 30px Barlow', FT = '400 26px Barlow', FQ = '600 32px Barlow', FL = `700 62px ${BC}`;
@@ -516,15 +517,16 @@ async function trImagem(c, obs) {
   const de = curtoUnid(c.origem), para = curtoUnid(c.origem === 'ita' ? 'pa' : 'ita'), ob = obs ? obs.split('\n').flatMap((p) => quebra(p, '400 28px Barlow', L - 2 * M - 56)) : [];
   const desenha = (alt) => { // a primeira vez só mede a altura
     x.fillStyle = '#fff'; x.fillRect(0, 0, L, alt); if (logo) x.drawImage(logo, M, 40, 380, (380 * logo.height) / logo.width);
-    T('TRANSFERÊNCIA', L - M, 96, `700 58px ${BC}`, '#0B3D22', 'right'); T('entre lojas', L - M, 134, FT, '#6B6358', 'right'); T(`Carga nº ${c.id} · ${trHora(c.saiu_em)}`, L - M, 176, '600 26px Barlow', '#0E6B34', 'right');
+    T(c.lista ? 'LISTA PARA CARREGAR' : 'TRANSFERÊNCIA', L - M, 96, `700 58px ${BC}`, '#0B3D22', 'right'); T(c.lista ? 'transferência entre lojas' : 'entre lojas', L - M, 134, FT, '#6B6358', 'right'); T(c.lista ? `Feita em ${trHora(c.saiu_em)}` : `Carga nº ${c.id} · ${trHora(c.saiu_em)}`, L - M, 176, '600 26px Barlow', '#0E6B34', 'right');
     x.fillStyle = '#0B3D22'; x.fillRect(0, 240, L, 150); const meio = L / 2;
     T('SAI DE', M, 288, '600 24px Barlow', '#CFE3CF'); T(de, M, 354, FL, '#fff'); T('VAI PARA', L - M, 288, '600 24px Barlow', '#CFE3CF', 'right'); T(para, L - M, 354, FL, '#F1D016', 'right');
     x.fillStyle = '#F1D016'; x.fillRect(meio - 70, 322, 100, 10); x.beginPath(); x.moveTo(meio + 24, 299); x.lineTo(meio + 70, 327); x.lineTo(meio + 24, 355); x.fill();
-    let y = 442; T('Código', M, y, '600 24px Barlow', '#6B6358'); T('Produto', M + CP, y, '600 24px Barlow', '#6B6358'); T('Quantidade', L - M, y, '600 24px Barlow', '#6B6358', 'right'); y += 18; risco(y); y += 46;
-    its.forEach((i) => { T(i.cod, M, y, FN, '#0E6B34'); i.qtd.forEach((l, k) => T(l, L - M, y + k * 36, FQ, i.sem ? '#B3401F' : '#0B3D22', 'right'));
+    let y = 442; T('Código', X, y, '600 24px Barlow', '#6B6358'); T('Produto', M + CP, y, '600 24px Barlow', '#6B6358'); T('Quantidade', L - M, y, '600 24px Barlow', '#6B6358', 'right'); y += 18; risco(y); y += 46;
+    its.forEach((i) => { if (c.lista) { x.strokeStyle = '#3B2A12'; x.lineWidth = 3; x.strokeRect(M + 2, y - 27, 32, 32); } T(i.cod, X, y, FN, '#0E6B34'); i.qtd.forEach((l, k) => T(l, L - M, y + k * 36, FQ, i.sem ? '#B3401F' : '#0B3D22', 'right'));
       let z = y; i.nome.forEach((l) => { T(l, M + CP, z, FN, '#3B2A12'); z += 36; }); i.obs.forEach((l) => { T(l, M + CP, z, FT, '#6B6358'); z += 32; }); y = Math.max(z, y + i.qtd.length * 36) - 14; risco(y); y += 46; });
-    y += 4; T(`${its.length} produto${its.length > 1 ? 's' : ''} nesta carga`, M, y, '600 30px Barlow', '#0B3D22'); y += 46;
+    y += 4; T(`${its.length} produto${its.length > 1 ? 's' : ''} ${c.lista ? 'para carregar' : 'nesta carga'}`, M, y, '600 30px Barlow', '#0B3D22'); y += 46;
     [['Motorista', c.motorista], ['Quem carregou', c.carregou]].forEach(([l, v]) => { if (v) { quebra(`${l}: ${v}`, FT, L - 2 * M).forEach((t) => { T(t, M, y, FT, '#3B2A12'); y += 36; }); } });
+    if (c.lista) ['Motorista', 'Quem carregou'].forEach((l) => { y += 14; T(l + ':', M, y, FT, '#3B2A12'); x.fillStyle = '#8A8172'; x.fillRect(M + 200, y + 4, 520, 2); y += 40; });
     // quadro da observação: com o texto, ou em branco para anotar à mão
     y += 6; const hq = 66 + Math.max(ob.length * 38, 120) + 14; x.strokeStyle = '#CFC8B8'; x.lineWidth = 2; x.beginPath(); if (x.roundRect) x.roundRect(M, y, L - 2 * M, hq, 16); else x.rect(M, y, L - 2 * M, hq); x.stroke();
     T('Observação', M + 28, y + 42, '600 24px Barlow', '#6B6358'); ob.forEach((t, k) => T(t, M + 28, y + 88 + k * 38, '400 28px Barlow', '#3B2A12')); return y + hq + 44;
@@ -535,17 +537,18 @@ async function trImagem(c, obs) {
 }
 function abreImgTransf(c) { // mostra a imagem e envia: no celular abre o WhatsApp; no computador copia para colar
   const w = document.createElement('div'); w.className = 'modal-fundo'; let url = '';
-  w.innerHTML = `<div class="modal pc-form" role="dialog" aria-modal="true" aria-labelledby="tri-t"><div><h2 id="tri-t" style="font-size:24px">Lista da carga</h2><p style="color:var(--suave)">${trRota(c.origem)} · saiu ${trHora(c.saiu_em)}</p></div>
+  w.innerHTML = `<div class="modal pc-form" role="dialog" aria-modal="true" aria-labelledby="tri-t"><div><h2 id="tri-t" style="font-size:24px">${c.lista ? 'Lista para carregar' : 'Lista da carga'}</h2><p style="color:var(--suave)">${trRota(c.origem)} · ${c.lista ? `${c.itens.length} produto${c.itens.length > 1 ? 's' : ''}` : `saiu ${trHora(c.saiu_em)}`}</p></div>
 <label class="campo">Observação (sai na imagem)<textarea class="inp" data-tr-obs rows="2" maxlength="400" placeholder="Se quiser, escreva aqui. Vazio, sai um quadro em branco."></textarea></label>
 <div class="tr-img"><span>Preparando a imagem…</span></div><button type="button" class="btn or-zap" data-env disabled>${ic('chat', 20)} <span>Preparando a imagem…</span></button><small data-dica style="color:var(--suave);text-align:center"></small>
-<div class="acoes" style="justify-content:flex-end"><button type="button" class="btn sec" data-bx disabled>Baixar</button><button type="button" class="btn sec" data-x>Fechar</button></div></div>`;
+<div class="acoes" style="justify-content:flex-end">${c.lista ? '<button type="button" class="btn sec" data-imp>🖨️ Imprimir</button>' : ''}<button type="button" class="btn sec" data-bx disabled>Baixar</button><button type="button" class="btn sec" data-x>Fechar</button></div></div>`;
   const fecha = () => { w.remove(); window.removeEventListener('hashchange', fecha); if (url) setTimeout(() => URL.revokeObjectURL(url), 5000); };
   document.body.appendChild(w); window.addEventListener('hashchange', fecha); w.onclick = (e) => { if (e.target === w || e.target.closest('[data-x]')) fecha(); };
   const g = (s) => w.querySelector(s), bt = g('[data-env]'), bx = g('[data-bx]'), quadro = g('.tr-img'), ob = g('[data-tr-obs]'), chave = 'tr-obs-' + c.id; let vez = 0, tm;
-  try { ob.value = localStorage.getItem(chave) || ''; } catch (e) {}
-  ob.oninput = () => { vez++; bt.disabled = bx.disabled = true; bt.querySelector('span').textContent = 'Preparando a imagem…'; clearTimeout(tm); tm = setTimeout(() => { try { localStorage.setItem(chave, ob.value.trim()); } catch (e) {} monta(); }, 500); };
+  if (!c.lista) try { ob.value = localStorage.getItem(chave) || ''; } catch (e) {}
+  if (c.lista) g('[data-imp]').onclick = () => imprimeLista(c, ob.value.trim());
+  ob.oninput = () => { vez++; bt.disabled = bx.disabled = true; bt.querySelector('span').textContent = 'Preparando a imagem…'; clearTimeout(tm); tm = setTimeout(() => { if (!c.lista) try { localStorage.setItem(chave, ob.value.trim()); } catch (e) {} monta(); }, 500); };
   const monta = () => { const minha = ++vez; trImagem(c, ob.value.trim()).then((blob) => {
-    if (!w.isConnected || minha !== vez) return; if (url) URL.revokeObjectURL(url); const arq = new File([blob], `transferencia-${c.id}.png`, { type: 'image/png' }), fone = matchMedia('(pointer: coarse)').matches; url = URL.createObjectURL(blob);
+    if (!w.isConnected || minha !== vez) return; if (url) URL.revokeObjectURL(url); const arq = new File([blob], `${c.lista ? 'para-carregar' : 'transferencia'}-${c.id}.png`, { type: 'image/png' }), fone = matchMedia('(pointer: coarse)').matches; url = URL.createObjectURL(blob);
     quadro.innerHTML = `<img src="${url}" alt="Lista da carga ${c.id}">`;
     const envia = fone && !!(navigator.canShare && navigator.canShare({ files: [arq] })), copia = !fone && !!(navigator.clipboard && window.ClipboardItem);
     const baixa = () => { const l = document.createElement('a'); l.href = url; l.download = arq.name; l.click(); }; bx.disabled = bt.disabled = false; bx.onclick = baixa; if (!envia && !copia) bx.hidden = true;
@@ -556,6 +559,16 @@ function abreImgTransf(c) { // mostra a imagem e envia: no celular abre o WhatsA
       baixa(); };
   }).catch((e) => { console.error(e); if (!w.isConnected || minha !== vez) return; quadro.textContent = 'Não consegui montar a imagem. Feche e tente de novo.'; bt.hidden = true; }); };
   monta();
+}
+function imprimeLista(c, obs) { // folha própria para o papel: a tabela continua certinha em mais de uma página
+  document.querySelectorAll('.tr-folha').forEach((e) => e.remove()); const f = document.createElement('div'); f.className = 'tr-folha';
+  f.innerHTML = `<header><img src="logo.png" alt=""><div><h1>Lista para carregar</h1><p>Transferência entre lojas · ${trHora(c.saiu_em)}</p></div></header>
+<p class="tf-rota">Sai de <b>${esc(curtoUnid(c.origem))}</b> &nbsp;➜&nbsp; vai para <b>${esc(curtoUnid(c.origem === 'ita' ? 'pa' : 'ita'))}</b></p>
+<table><thead><tr><th></th><th>Código</th><th>Produto</th><th>Quantidade</th></tr></thead><tbody>${c.itens.map((i) => `<tr><td><i></i></td><td>${esc(i.codigo || '—')}</td><td><b>${esc(i.nome)}</b>${i.obs ? `<small>Obs.: ${esc(i.obs)}</small>` : ''}</td><td><b>${esc(i.qtd || '________')}</b></td></tr>`).join('')}</tbody></table>
+<div class="tf-fim"><p>${c.itens.length} produto${c.itens.length > 1 ? 's' : ''} para carregar</p><p class="tf-ass"><span>Motorista:</span><span>Quem carregou:</span></p><div class="tf-obs"><small>Observação</small>${esc(obs || '').replace(/\n/g, '<br>')}</div></div>`;
+  document.body.appendChild(f); document.body.classList.add('imp-folha');
+  const fim = () => { document.body.classList.remove('imp-folha'); f.remove(); window.removeEventListener('afterprint', fim); }; window.addEventListener('afterprint', fim);
+  const im = f.querySelector('img'), vai = () => window.print(); if (im.complete) vai(); else { im.onload = vai; im.onerror = () => { im.remove(); vai(); }; }
 }
 const trNum = (t) => { const m = String(t || '').match(/\d+(?:[.,]\d+)?/); return m ? m[0].replace('.', ',') : ''; };
 function abreOrix(c) { // código e quantidade na ordem, para digitar a transferência no Órix
