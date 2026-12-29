@@ -505,7 +505,7 @@ function abreFimTransf(o, n, fica, eq, envia) { // motorista e quem carregou, an
   f.onsubmit = async (e) => { e.preventDefault(); const m = f.mot.value.trim(), c = f.car.value.trim(); if (m.length < 2 || c.length < 2) { toast('Preencha o motorista e quem carregou.'); return; } const bt = f.querySelector('[type=submit]'); bt.disabled = true; try { await envia(m, c); w.remove(); render(); } catch (er) { erro(er); bt.disabled = false; } };
 }
 /* imagem da carga finalizada, no mesmo modelo do orçamento (desenhada no aparelho; nada sai até a pessoa enviar) */
-async function trImagem(c) {
+async function trImagem(c, obs) {
   const L = 1080, M = 64, CP = 150, CQ = 250, cv = document.createElement('canvas'), x = cv.getContext('2d'), BC = '"Barlow Condensed"';
   try { await Promise.all([`700 40px ${BC}`, '400 28px Barlow', '600 28px Barlow'].map((f) => document.fonts.load(f))); } catch (e) {}
   const logo = await new Promise((ok) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => ok(null); i.src = 'logo.png'; });
@@ -513,7 +513,7 @@ async function trImagem(c) {
   const quebra = (t, f, w) => { x.font = f; const out = []; let l = ''; String(t).trim().split(/\s+/).forEach((s) => { if (l && x.measureText(l + ' ' + s).width > w) { out.push(l); l = s; } else l = l ? l + ' ' + s : s; }); out.push(l); return out; };
   const its = c.itens.map((i) => ({ cod: i.codigo || '—', nome: quebra(i.nome, FN, L - 2 * M - CP - CQ - 20), obs: i.obs ? quebra('Obs.: ' + i.obs, FT, L - 2 * M - CP - CQ - 20) : [], qtd: quebra(i.qtd || 'sem qtd.', FQ, CQ), sem: !i.qtd }));
   const T = (t, px, py, f, cor, al) => { x.font = f; x.fillStyle = cor; x.textAlign = al || 'left'; x.fillText(t, px, py); }, risco = (py) => { x.fillStyle = '#E7E2D6'; x.fillRect(M, py, L - 2 * M, 2); };
-  const de = curtoUnid(c.origem), para = curtoUnid(c.origem === 'ita' ? 'pa' : 'ita');
+  const de = curtoUnid(c.origem), para = curtoUnid(c.origem === 'ita' ? 'pa' : 'ita'), ob = obs ? obs.split('\n').flatMap((p) => quebra(p, '400 28px Barlow', L - 2 * M - 56)) : [];
   const desenha = (alt) => { // a primeira vez só mede a altura
     x.fillStyle = '#fff'; x.fillRect(0, 0, L, alt); if (logo) x.drawImage(logo, M, 40, 380, (380 * logo.height) / logo.width);
     T('TRANSFERÊNCIA', L - M, 96, `700 58px ${BC}`, '#0B3D22', 'right'); T('entre lojas', L - M, 134, FT, '#6B6358', 'right'); T(`Carga nº ${c.id} · ${trHora(c.saiu_em)}`, L - M, 176, '600 26px Barlow', '#0E6B34', 'right');
@@ -524,7 +524,10 @@ async function trImagem(c) {
     its.forEach((i) => { T(i.cod, M, y, FN, '#0E6B34'); i.qtd.forEach((l, k) => T(l, L - M, y + k * 36, FQ, i.sem ? '#B3401F' : '#0B3D22', 'right'));
       let z = y; i.nome.forEach((l) => { T(l, M + CP, z, FN, '#3B2A12'); z += 36; }); i.obs.forEach((l) => { T(l, M + CP, z, FT, '#6B6358'); z += 32; }); y = Math.max(z, y + i.qtd.length * 36) - 14; risco(y); y += 46; });
     y += 4; T(`${its.length} produto${its.length > 1 ? 's' : ''} nesta carga`, M, y, '600 30px Barlow', '#0B3D22'); y += 46;
-    [['Motorista', c.motorista], ['Quem carregou', c.carregou]].forEach(([l, v]) => { if (v) { quebra(`${l}: ${v}`, FT, L - 2 * M).forEach((t) => { T(t, M, y, FT, '#3B2A12'); y += 36; }); } }); return y + 24;
+    [['Motorista', c.motorista], ['Quem carregou', c.carregou]].forEach(([l, v]) => { if (v) { quebra(`${l}: ${v}`, FT, L - 2 * M).forEach((t) => { T(t, M, y, FT, '#3B2A12'); y += 36; }); } });
+    // quadro da observação: com o texto, ou em branco para anotar à mão
+    y += 6; const hq = 66 + Math.max(ob.length * 38, 120) + 14; x.strokeStyle = '#CFC8B8'; x.lineWidth = 2; x.beginPath(); if (x.roundRect) x.roundRect(M, y, L - 2 * M, hq, 16); else x.rect(M, y, L - 2 * M, hq); x.stroke();
+    T('Observação', M + 28, y + 42, '600 24px Barlow', '#6B6358'); ob.forEach((t, k) => T(t, M + 28, y + 88 + k * 38, '400 28px Barlow', '#3B2A12')); return y + hq + 44;
   };
   const alt = desenha(10), k = Math.min(1, 14000 / alt); // lista enorme: reduz, porque o iPhone não aceita imagem alta demais
   cv.width = Math.round(L * k); cv.height = Math.round(alt * k); x.scale(k, k); desenha(alt);
@@ -533,13 +536,16 @@ async function trImagem(c) {
 function abreImgTransf(c) { // mostra a imagem e envia: no celular abre o WhatsApp; no computador copia para colar
   const w = document.createElement('div'); w.className = 'modal-fundo'; let url = '';
   w.innerHTML = `<div class="modal pc-form" role="dialog" aria-modal="true" aria-labelledby="tri-t"><div><h2 id="tri-t" style="font-size:24px">Lista da carga</h2><p style="color:var(--suave)">${trRota(c.origem)} · saiu ${trHora(c.saiu_em)}</p></div>
+<label class="campo">Observação (sai na imagem)<textarea class="inp" data-tr-obs rows="2" maxlength="400" placeholder="Se quiser, escreva aqui. Vazio, sai um quadro em branco."></textarea></label>
 <div class="tr-img"><span>Preparando a imagem…</span></div><button type="button" class="btn or-zap" data-env disabled>${ic('chat', 20)} <span>Preparando a imagem…</span></button><small data-dica style="color:var(--suave);text-align:center"></small>
 <div class="acoes" style="justify-content:flex-end"><button type="button" class="btn sec" data-bx disabled>Baixar</button><button type="button" class="btn sec" data-x>Fechar</button></div></div>`;
   const fecha = () => { w.remove(); window.removeEventListener('hashchange', fecha); if (url) setTimeout(() => URL.revokeObjectURL(url), 5000); };
   document.body.appendChild(w); window.addEventListener('hashchange', fecha); w.onclick = (e) => { if (e.target === w || e.target.closest('[data-x]')) fecha(); };
-  const g = (s) => w.querySelector(s), bt = g('[data-env]'), bx = g('[data-bx]'), quadro = g('.tr-img');
-  trImagem(c).then((blob) => {
-    if (!w.isConnected) return; const arq = new File([blob], `transferencia-${c.id}.png`, { type: 'image/png' }), fone = matchMedia('(pointer: coarse)').matches; url = URL.createObjectURL(blob);
+  const g = (s) => w.querySelector(s), bt = g('[data-env]'), bx = g('[data-bx]'), quadro = g('.tr-img'), ob = g('[data-tr-obs]'), chave = 'tr-obs-' + c.id; let vez = 0, tm;
+  try { ob.value = localStorage.getItem(chave) || ''; } catch (e) {}
+  ob.oninput = () => { vez++; bt.disabled = bx.disabled = true; bt.querySelector('span').textContent = 'Preparando a imagem…'; clearTimeout(tm); tm = setTimeout(() => { try { localStorage.setItem(chave, ob.value.trim()); } catch (e) {} monta(); }, 500); };
+  const monta = () => { const minha = ++vez; trImagem(c, ob.value.trim()).then((blob) => {
+    if (!w.isConnected || minha !== vez) return; if (url) URL.revokeObjectURL(url); const arq = new File([blob], `transferencia-${c.id}.png`, { type: 'image/png' }), fone = matchMedia('(pointer: coarse)').matches; url = URL.createObjectURL(blob);
     quadro.innerHTML = `<img src="${url}" alt="Lista da carga ${c.id}">`;
     const envia = fone && !!(navigator.canShare && navigator.canShare({ files: [arq] })), copia = !fone && !!(navigator.clipboard && window.ClipboardItem);
     const baixa = () => { const l = document.createElement('a'); l.href = url; l.download = arq.name; l.click(); }; bx.disabled = bt.disabled = false; bx.onclick = baixa; if (!envia && !copia) bx.hidden = true;
@@ -548,7 +554,8 @@ function abreImgTransf(c) { // mostra a imagem e envia: no celular abre o WhatsA
       if (envia) { try { await navigator.share({ files: [arq] }); } catch (e) { if (e.name !== 'AbortError') { baixa(); toast('Não consegui abrir o WhatsApp. Baixei a imagem para você anexar.', 4500); } } return; }
       if (copia) { try { await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]); toast('Imagem copiada. Cole na conversa com Ctrl + V.', 5000); window.open('https://web.whatsapp.com/', '_blank', 'noopener'); return; } catch (e) {} }
       baixa(); };
-  }).catch((e) => { console.error(e); if (!w.isConnected) return; quadro.textContent = 'Não consegui montar a imagem. Feche e tente de novo.'; bt.hidden = true; });
+  }).catch((e) => { console.error(e); if (!w.isConnected || minha !== vez) return; quadro.textContent = 'Não consegui montar a imagem. Feche e tente de novo.'; bt.hidden = true; }); };
+  monta();
 }
 const trNum = (t) => { const m = String(t || '').match(/\d+(?:[.,]\d+)?/); return m ? m[0].replace('.', ',') : ''; };
 function abreOrix(c) { // código e quantidade na ordem, para digitar a transferência no Órix
