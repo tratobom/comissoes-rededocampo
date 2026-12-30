@@ -4056,6 +4056,86 @@ function msgCobranca(g) {
     .filter((l, i, a) => !(l === '' && (a[i - 1] === '' || i === 0))).join('\n');
 }
 
+/* ---- conta do cliente com os produtos de cada nota (receber_itens, buscado no Órix pela sincronização) ---- */
+const ccNota = (t) => String(t.nota || t.numero || '').replace(/^0+/, ''), ccQt = (i) => orQt({ qtd: i.q, un: i.u });
+function ccMonta(ts, IT) { // junta as parcelas da mesma nota
+  const hoje = hojeISO(), M = new Map();
+  ts.slice().sort((a, b) => a.vencimento.localeCompare(b.vencimento)).forEach((t) => { const k = ccNota(t) + '|' + t.emissao;
+    if (!M.has(k)) M.set(k, { nota: t.nota || t.numero, nf: /^(TM|NF)$/.test(t.especie || '') || !!IT[k], emissao: t.emissao, itens: IT[k] || [], ps: [] });
+    M.get(k).ps.push({ v: t.v, venc: t.vencimento, atraso: t.vencimento < hoje, hoje: t.vencimento === hoje, parc: t.parcela && !/^0*1$/.test(t.parcela) ? semZeros(t.parcela) : '', juros: t.v > Number(t.saldo) + 0.005 }); });
+  const ns = [...M.values()].map((n) => ({ ...n, total: n.itens.reduce((a, i) => a + Number(i.v), 0), aberto: n.ps.reduce((a, p) => a + p.v, 0) }));
+  return { ns, rot: ns.every((n) => n.ps.every((p) => p.atraso)) ? 'Total vencido' : 'Total em aberto', total:ns.reduce((a, n) => a + n.aberto, 0), vencido: ns.reduce((a, n) => a + n.ps.reduce((b, p) => b + (p.atraso ? p.v : 0), 0), 0), juros: ns.some((n) => n.ps.some((p) => p.juros)), sem: ns.filter((n) => !n.itens.length).length };
+}
+const ccVenc = (p) => `${p.parc ? `Parcela ${p.parc} · ` : ''}${p.atraso ? 'venceu em' : p.hoje ? 'vence hoje,' : 'vence em'} ${dataBR(p.venc)}`;
+const ccTit = (n) => `${n.nf ? 'Nota' : 'Título'} ${n.nota}${n.emissao && n.emissao > '2015' ? ` · compra em ${dataBR(n.emissao)}` : ''}`;
+function ccTexto(cliente, unidade, c) {
+  return [`Olá, *${nomeSaudacao(cliente)}*! Tudo bem?`, `Segue a sua conta na *Rede do Campo - Trato Bom* (${curtoUnid(unidade)}):`, '',
+    ...c.ns.flatMap((n) => [`🧾 *${ccTit(n)}*`, ...n.itens.map((i) => `▪️ ${ccQt(i)} ${i.n} · ${brl(i.v)}`), n.itens.length > 1 ? `Total da nota: ${brl(n.total)}` : null, ...n.ps.map((p) => `➡️ ${ccVenc(p)}: *${brl(p.v)}*`), '']),
+    c.vencido > 0.004 && c.vencido < c.total - 0.004 ? `Vencido: ${brl(c.vencido)}\nA vencer: ${brl(c.total - c.vencido)}` : null, `*${c.rot.toUpperCase()}: ${brl(c.total)}*`, c.juros ? '_Valores vencidos já com juros._' : null, '', 'Se já fez o pagamento, por favor desconsidere. Qualquer dúvida, estamos à disposição. 🙏', '🌱 Rede do Campo - Trato Bom'].filter((x) => x !== null).join('\n');
+}
+/* desenhada aqui mesmo, nada sai do aparelho até a pessoa enviar. Conta comprida vira mais de uma imagem. */
+async function ccImagens(cliente, unidade, c) {
+  const L = 1080, M = 64, BC = '"Barlow Condensed"', FN = '600 28px Barlow', FT = '400 26px Barlow', FC = `700 44px ${BC}`;
+  try { await Promise.all([`700 40px ${BC}`, '400 28px Barlow', '600 28px Barlow'].map((f) => document.fonts.load(f))); } catch (e) {}
+  const logo = await new Promise((ok) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => ok(null); i.src = 'logo.png'; }), med = document.createElement('canvas').getContext('2d');
+  const quebra = (t, f, w) => { med.font = f; const out = []; let l = ''; String(t).split(' ').forEach((s) => { if (l && med.measureText(l + ' ' + s).width > w) { out.push(l); l = s; } else l = l ? l + ' ' + s : s; }); out.push(l); return out; };
+  // cada linha sabe a própria altura; as imagens são cortadas entre as linhas
+  const B = []; c.ns.forEach((n) => {
+    B.push({ h: 66, nota: 1, f: (x, y, T) => { x.fillStyle = '#EAF3E6'; x.fillRect(M, y, L - 2 * M, 50); T(ccTit(n), M + 16, y + 34, FN, '#0B3D22'); } });
+    n.itens.forEach((i) => { const nm = quebra(i.n, FN, L - 2 * M - 220); B.push({ h: nm.length * 34 + 48, f: (x, y, T) => { T(brl(i.v), L - M, y + 26, FN, '#3B2A12', 'right'); nm.forEach((l, k) => T(l, M, y + 26 + k * 34, FN, '#3B2A12')); T(`${ccQt(i)}${Number(i.q) !== 1 && Number(i.q) > 0 ? ` x ${brl(i.v / i.q)}` : ''}`, M, y + 24 + nm.length * 34, FT, '#6B6358'); } }); });
+    if (n.itens.length > 1) B.push({ h: 44, f: (x, y, T) => { T('Total da nota', M, y + 26, FT, '#6B6358'); T(brl(n.total), L - M, y + 26, FT, '#6B6358', 'right'); } });
+    n.ps.forEach((p, k) => B.push({ h: k === n.ps.length - 1 ? 74 : 44, f: (x, y, T) => { const cor = p.atraso ? '#B3261E' : '#0E6B34', t = ccVenc(p); T(t[0].toUpperCase() + t.slice(1), M, y + 26, FN, cor); T(brl(p.v), L - M, y + 26, '600 32px Barlow', cor, 'right'); } })); });
+  const cl = quebra(cliente, FC, L - 2 * M), CAB = 330 + cl.length * 50, PE = 300, MAX = 5200, pgs = [[]]; let h = CAB + PE;
+  const inteira = (k) => { let s = B[k].h, j = k + 1; while (B[j] && !B[j].nota) s += B[j++].h; return s <= MAX - CAB - PE ? s : B[k].h + (B[k + 1] ? B[k + 1].h : 0); }; // a nota só é partida se não couber sozinha
+  B.forEach((b, k) => { const junto = b.nota ? inteira(k) : b.h; if (h + junto > MAX && pgs[pgs.length - 1].length) { pgs.push([]); h = CAB + PE; } pgs[pgs.length - 1].push(b); h += b.h; });
+  const out = []; for (let pg = 0; pg < pgs.length; pg++) {
+    const cv = document.createElement('canvas'), x = cv.getContext('2d'), fim = pg === pgs.length - 1, parcial = c.vencido > 0.004 && c.vencido < c.total - 0.004;
+    cv.width = L; cv.height = CAB + pgs[pg].reduce((a, b) => a + b.h, 0) + (fim ? 220 + (parcial ? 90 : 0) + (c.juros ? 40 : 0) : 70);
+    const T = (t, px, py, f, cor, al) => { x.font = f; x.fillStyle = cor; x.textAlign = al || 'left'; x.fillText(t, px, py); };
+    x.fillStyle = '#fff'; x.fillRect(0, 0, L, cv.height); if (logo) x.drawImage(logo, M, 40, 380, (380 * logo.height) / logo.width);
+    T('SUA CONTA', L - M, 96, `700 58px ${BC}`, '#0B3D22', 'right'); T(`Loja ${curtoUnid(unidade)} · ${dataBR(hojeISO())}`, L - M, 138, FT, '#6B6358', 'right'); if (pgs.length > 1) T(`Página ${pg + 1} de ${pgs.length}`, L - M, 176, FN, '#0E6B34', 'right');
+    x.fillStyle = '#0E6B34'; x.fillRect(0, 240, L, 8); T('Cliente', M, 296, FT, '#6B6358'); cl.forEach((l, k) => T(l, M, 344 + k * 50, FC, '#3B2A12'));
+    let y = CAB; pgs[pg].forEach((b) => { b.f(x, y, T); y += b.h; });
+    if (fim) { y += 10; const lt = (a, v, cor) => { T(a, M, y + 26, FN, cor); T(brl(v), L - M, y + 26, FN, cor, 'right'); y += 42; }; if (parcial) { lt('Vencido', c.vencido, '#B3261E'); lt('A vencer', c.total - c.vencido, '#0E6B34'); y += 6; }
+      x.fillStyle = '#0B3D22'; x.beginPath(); if (x.roundRect) x.roundRect(M, y, L - 2 * M, 96, 18); else x.rect(M, y, L - 2 * M, 96); x.fill(); T(c.rot.toUpperCase(), M + 30, y + 62, `700 42px ${BC}`, '#fff'); T(brl(c.total), L - M - 30, y + 66, `700 54px ${BC}`, '#F1D016', 'right'); y += 136;
+      if (c.juros) { T('Valores vencidos já com juros.', M, y, FT, '#6B6358'); y += 40; } T('Qualquer dúvida, estamos à disposição.', M, y, FT, '#6B6358'); } else T('Continua na próxima imagem', M, y + 26, FN, '#6B6358');
+    out.push(await new Promise((ok, no) => cv.toBlob((b) => (b ? ok(b) : no(new Error('Não consegui montar a imagem.'))), 'image/png')));
+  } return out;
+}
+async function abreContaCliente(g, ts, cel, soVenc, marca) {
+  const hoje = hojeISO(), vencidos = ts.filter((t) => t.vencimento < hoje), temOs2 = vencidos.length && vencidos.length < ts.length; let qual = temOs2 && soVenc ? 'v' : 't', IT = {}, vez = 0;
+  const w = document.createElement('div'); w.className = 'modal-fundo'; w.innerHTML = `<div class="modal pc-form" role="dialog" aria-modal="true" aria-labelledby="cc-t"><div><h2 id="cc-t" style="font-size:24px">Conta com produtos</h2><p style="color:var(--suave)">${esc(tituloCase(g.cliente))} · ${esc(curtoUnid(g.unidade))}</p></div><div id="cc-c"><p>Carregando…</p></div><button type="button" class="btn sec" id="cc-x">Fechar</button></div>`;
+  document.body.appendChild(w); const cx = w.querySelector('#cc-c'), tecla = (e) => { if (e.key === 'Escape') fecha(); }, fecha = () => { w.remove(); document.removeEventListener('keydown', tecla); window.removeEventListener('hashchange', fecha); };
+  w.querySelector('#cc-x').onclick = fecha; w.onclick = (e) => { if (e.target === w) fecha(); }; document.addEventListener('keydown', tecla); window.addEventListener('hashchange', fecha); w.querySelector('#cc-x').focus();
+  try { (await lerTudo(() => sb.from('receber_itens').select('nota,emissao,itens').eq('unidade', g.unidade).eq('cliente_cod', String(g.cod).replace(/^0+/, '')).order('emissao').order('nota'))).forEach((r) => { if (r.itens.length) IT[r.nota + '|' + r.emissao] = r.itens; }); }
+  catch (e) { erro(e); fecha(); return; }
+  const pinta = () => {
+    const c = ccMonta(qual === 'v' ? vencidos : ts, IT), nome = tituloCase(g.cliente), texto = ccTexto(g.cliente, g.unidade, c), eu = ++vez, longo = encodeURIComponent(texto).length > 6000;
+    cx.innerHTML = `${temOs2 ? `<div class="pc-chips" style="margin-bottom:10px"><button type="button" class="chip-btn ${qual === 'v' ? 'on' : ''}" data-q="v">Só o vencido</button><button type="button" class="chip-btn ${qual === 't' ? 'on' : ''}" data-q="t">Tudo em aberto</button></div>` : ''}
+${c.sem ? `<div class="aviso laranja" style="margin:0 0 10px">${ic('info')}<div>${c.sem > 1 ? `${c.sem} notas vão` : '1 nota vai'} sem os produtos, porque o Órix não informou.</div></div>` : ''}
+<div class="cc-lista">${c.ns.map((n) => `<div class="cc-n"><b>${esc(ccTit(n))}</b>${n.itens.map((i) => `<div><span>${esc(ccQt(i))} · ${esc(i.n)}</span><span>${brl(i.v)}</span></div>`).join('')}${n.ps.map((p) => `<div class="${p.atraso ? 'cc-at' : 'cc-ok'}"><span>${esc(ccVenc(p))}</span><b>${brl(p.v)}</b></div>`).join('')}</div>`).join('')}</div>
+<div class="cc-tot"><span>${c.rot}</span><b>${brl(c.total)}</b></div>
+<div class="or-env" style="display:flex;flex-direction:column;gap:8px"><button type="button" class="btn or-zap" id="cc-img" disabled>${ic('chat', 20)} <span>Preparando a imagem…</span></button><small id="cc-dica"></small><button type="button" class="btn sec" id="cc-tx">${ic('chat', 20)} Enviar em texto no WhatsApp</button><button type="button" class="btn sec" id="cc-cp">Copiar texto</button><small>${cel ? 'O texto abre direto na conversa do cliente.' : 'Cliente sem celular salvo: você escolhe o contato.'}</small></div>`;
+    cx.querySelectorAll('[data-q]').forEach((b) => (b.onclick = () => { qual = b.dataset.q; pinta(); }));
+    const zap = cel ? 'https://wa.me/55' + cel : 'https://web.whatsapp.com/', copiaT = async () => { try { await navigator.clipboard.writeText(texto); return true; } catch (e) { window.prompt('Copie o texto:', texto); return false; } };
+    cx.querySelector('#cc-cp').onclick = async () => { if (await copiaT()) toast('Texto copiado. Cole no WhatsApp.'); marca(); };
+    // texto comprido demais não cabe no link: copia e abre a conversa
+    cx.querySelector('#cc-tx').onclick = async () => { if (longo) { const ok = await copiaT(); if (cel) window.open(zap, '_blank', 'noopener'); if (ok) toast(`A conta é comprida, então copiei o texto. ${cel ? 'Cole na conversa.' : 'Abra o WhatsApp do cliente e cole.'}`, 5000); } else window.open(`https://wa.me/${cel ? '55' + cel : ''}?text=${encodeURIComponent(texto)}`, '_blank', 'noopener'); marca(); };
+    const im = cx.querySelector('#cc-img'); ccImagens(nome, g.unidade, c).then((bl) => {
+      if (eu !== vez || !im.isConnected) return; const arqs = bl.map((b, k) => new File([b], `conta-${semAcento(nome).replace(/[^a-z0-9]+/gi, '-').toLowerCase()}${bl.length > 1 ? '-' + (k + 1) : ''}.png`, { type: 'image/png' })), fone = matchMedia('(pointer: coarse)').matches, varias = arqs.length > 1;
+      const envia = fone && !!(navigator.canShare && navigator.canShare({ files: arqs })), copia = !varias && !fone && !!(navigator.clipboard && window.ClipboardItem);
+      im.disabled = false; im.querySelector('span').textContent = envia || copia ? `Enviar ${varias ? arqs.length + ' imagens' : 'imagem'} no WhatsApp` : varias ? `Baixar as ${arqs.length} imagens` : 'Baixar a imagem';
+      cx.querySelector('#cc-dica').textContent = envia ? 'Toque, escolha o WhatsApp e depois o cliente.' : copia ? 'A imagem é copiada e a conversa abre. Lá, é só colar (Ctrl + V) e enviar.' : 'Baixe e anexe na conversa do cliente.';
+      const baixa = () => arqs.forEach((f, k) => setTimeout(() => { const l = document.createElement('a'); l.href = URL.createObjectURL(f); l.download = f.name; l.click(); setTimeout(() => URL.revokeObjectURL(l.href), 5000); }, k * 400));
+      im.onclick = async () => {
+        if (envia) { try { await navigator.share({ files: arqs }); marca(); } catch (e) { if (e.name !== 'AbortError') { baixa(); toast('Não consegui abrir o WhatsApp. Baixei a imagem para você anexar.', 4500); } } return; }
+        if (copia) { try { await navigator.clipboard.write([new ClipboardItem({ 'image/png': arqs[0] })]); toast('Imagem copiada. Cole na conversa com Ctrl + V.', 5000); window.open(zap, '_blank', 'noopener'); marca(); return; } catch (e) {} }
+        baixa(); marca(); };
+    }).catch(() => { if (eu === vez && im.isConnected) { im.hidden = true; cx.querySelector('#cc-dica').textContent = 'Não consegui montar a imagem. Envie em texto.'; } });
+  };
+  pinta();
+}
+
 const RC_PER = [['vencidos', 'Vencidos'], ['ontem', 'Ontem'], ['hoje', 'Hoje'], ['amanha', 'Amanhã'], ['semana', 'Próx. 7 dias'], ['mes', 'Até o fim do mês'], ['proximo', 'Próximo mês'], ['todos', 'Todos em aberto']];
 function rcFaixa(per) {
   const h = hojeISO(); const pm = addMes(h.slice(0, 8) + '01', 1);
@@ -4100,7 +4180,7 @@ async function vReceber() {
     return `${cab}<div class="rc-cli${ENV[g.k] ? ' env' : ''}"><div class="rc-cab"><div class="rc-nome"><b>${esc(tituloCase(g.cliente))}</b><span class="rc-info">${F.u ? '' : curtoUnid(g.unidade) + ' · '}${cel ? `<a href="tel:${cel}">${celFmtRc(cel)}</a>` : 'sem celular'}${podeEditarRc() ? ` · <button class="lnk" data-cel="${i}">${cel ? 'trocar' : '+ celular'}</button>` : ''}</span></div>
 <div class="rc-tot"><b>${brl(g.total)}</b><small>${g.ts.length} título${g.ts.length > 1 ? 's' : ''}</small></div></div>
 ${g.ts.slice(0, 4).map(linhaT).join('')}${g.ts.length > 4 ? `<details class="rc-mais"><summary>ver os outros ${g.ts.length - 4} títulos</summary>${g.ts.slice(4).map(linhaT).join('')}</details>` : ''}
-<div class="rc-acoes">${ENV[g.k] ? `<span class="chip ok">${ic('check', 12)} mensagem enviada hoje</span>` : ''}<button class="btn" data-cp="${i}" style="min-height:36px">Copiar mensagem</button>${cel ? `<button class="btn sec" data-zap="${i}" style="min-height:36px">WhatsApp</button>` : ''}</div></div>`; }).join('');
+<div class="rc-acoes">${ENV[g.k] ? `<span class="chip ok">${ic('check', 12)} mensagem enviada hoje</span>` : ''}<button class="btn" data-cp="${i}" style="min-height:36px">Copiar mensagem</button>${cel ? `<button class="btn sec" data-zap="${i}" style="min-height:36px">WhatsApp</button>` : ''}<button class="btn sec" data-conta="${i}" style="min-height:36px">${ic('box', 16)} Conta com produtos</button></div></div>`; }).join('');
   const K = { vencidos: kpi('vencidos'), ontem: kpi('ontem'), hoje: kpi('hoje'), amanha: kpi('amanha'), semana: kpi('semana'), mes: kpi('mes') };
   const cardK = (per, rot, cls) => `<button class="rc-k ${cls}${F.per === per ? ' on' : ''}" data-per="${per}"><small>${rot}</small><b>${brl(K[per].v)}</b><span>${K[per].cli} cliente${K[per].cli === 1 ? '' : 's'} · ${K[per].n} título${K[per].n === 1 ? '' : 's'}</span></button>`;
   const infoImp = S.unidades.map((u) => { const i = ultImp[u.id]; return `<span><b>${curtoUnid(u.id)}:</b> ${i ? `atualizado em ${new Date(i.em).toLocaleDateString('pt-BR')} às ${new Date(i.em).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}` : 'ainda não importado'}</span>`; }).join(' · ');
@@ -4147,6 +4227,7 @@ ${creditos.length ? `<details class="card pad" style="margin-top:14px"><summary 
     marca(g); const c = b.closest('.rc-cli'); c.classList.add('env'); if (!c.querySelector('.chip.ok')) b.insertAdjacentHTML('beforebegin', `<span class="chip ok">${ic('check', 12)} mensagem enviada hoje</span>`); }));
   $app.querySelectorAll('[data-zap]').forEach((b) => (b.onclick = () => { const g = vis[+b.dataset.zap];
     window.open(`https://wa.me/55${CEL[g.ck]}?text=${encodeURIComponent(msgCobranca(g))}`, '_blank', 'noopener'); marca(g); b.closest('.rc-cli').classList.add('env'); }));
+  $app.querySelectorAll('[data-conta]').forEach((b) => (b.onclick = () => { const g = vis[+b.dataset.conta]; abreContaCliente(g, pos.filter((t) => t.unidade === g.unidade && t.cliente_cod === g.cod), CEL[g.ck], ['vencidos', 'ontem'].includes(F.per), () => { marca(g); b.closest('.rc-cli').classList.add('env'); }); }));
   $app.querySelectorAll('[data-cel]').forEach((b) => (b.onclick = async () => { const g = vis[+b.dataset.cel];
     const v = window.prompt(`Celular de ${tituloCase(g.cliente)} (com DDD). Deixe vazio para apagar.`, CEL[g.ck] ? celFmtRc(CEL[g.ck]) : ''); if (v === null) return;
     try { await q(sb.rpc('salvar_celular_cliente', { p_unidade: g.unidade, p_codigo: g.cod, p_nome: g.cliente, p_celular: v })); toast(v.trim() ? 'Celular salvo.' : 'Celular apagado.'); render(); }
