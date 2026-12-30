@@ -1573,6 +1573,7 @@ function menu() {
   if (!me.is_admin && (me.is_vendedor || Number(me.pct_geral) > 0)) it.push(['meu', 'coin', 'Meu painel', 'Meu painel']);
   if (!me.is_admin && me.is_vendedor) it.push(['minhasvendas', 'trend', 'Minhas vendas', 'Vendas']);
   if (me.ativo) it.push(['orcamentos', 'edit', 'Orçamentos', 'Orçamentos'], ['precos', 'tag', 'Consulta de preços', 'Preços'], ['pedidos', 'plus', 'Pedidos de compra', 'Pedir'], ['transf', 'shop', 'Transferência entre lojas', 'Transferir'], ['tarefas', 'check', 'Tarefas do dia', 'Tarefas'], ['uso', 'target', 'Ranking de uso', 'Ranking'], ['sugestoes', 'bulb', NOME_SUG, 'Espantalho'], ['chat', 'chat', 'Mensagens', 'Mensagens']); // todo mundo
+  if (me._cta && !me._sim) it.push(['conta', 'coin', 'Conta do cliente', 'Conta']);
   if (me._cor && !me._sim) it.push(['correcoes', 'edit', 'Correções', 'Correções']);
   if (me._nf && !me._sim) it.push(['nfs', 'tag', 'NFs para precificar', 'NFs']);
   if (me.ativo && !me.is_admin) it.push(['recados', 'bell', 'Avisos', 'Avisos']);
@@ -1580,7 +1581,7 @@ function menu() {
 }
 /* Áreas do sistema: cada tela pertence a uma. Área nova = uma linha em GRUPOS + as telas em GRUPO_DA. */
 const GRUPOS = [['ini', 'home', 'Início'], ['com', 'coin', 'Comissões'], ['ven', 'trend', 'Vendas'], ['fin', 'cal', 'Financeiro'], ['est', 'box', 'Estoque'], ['eqp', 'target', 'Equipe'], ['msg', 'chat', 'Mensagens'], ['adm', 'users', 'Administração']];
-const GRUPO_DA = { inicio: 'ini', painel: 'com', lancar: 'com', fechamento: 'com', metas: 'com', tabela: 'com', geral: 'com', pagar: 'com', meu: 'com', minhasvendas: 'ven', orcamentos: 'ven', vendas: 'ven', importar: 'ven', faturamento: 'ven', liquidado: 'ven', formas: 'ven', receber: 'fin', contas: 'fin', estoque: 'est', projecao: 'est', pedidos: 'est', transf: 'est', nfs: 'est', correcoes: 'est', precos: 'est', tarefas: 'eqp', uso: 'eqp', sugestoes: 'eqp', recados: 'eqp', chat: 'msg', pessoas: 'adm', avisos: 'adm', historico: 'adm', backup: 'adm' };
+const GRUPO_DA = { inicio: 'ini', painel: 'com', lancar: 'com', fechamento: 'com', metas: 'com', tabela: 'com', geral: 'com', pagar: 'com', meu: 'com', minhasvendas: 'ven', orcamentos: 'ven', conta: 'ven', vendas: 'ven', importar: 'ven', faturamento: 'ven', liquidado: 'ven', formas: 'ven', receber: 'fin', contas: 'fin', estoque: 'est', projecao: 'est', pedidos: 'est', transf: 'est', nfs: 'est', correcoes: 'est', precos: 'est', tarefas: 'eqp', uso: 'eqp', sugestoes: 'eqp', recados: 'eqp', chat: 'msg', pessoas: 'adm', avisos: 'adm', historico: 'adm', backup: 'adm' };
 const gruposMenu = (it) => GRUPOS.map(([id, i, l]) => ({ id, i, l, itens: it.filter((x) => (GRUPO_DA[x[0]] || 'com') === id) })).filter((g) => g.itens.length);
 function gruposAbertos() { try { return new Set(JSON.parse(localStorage.getItem('menu-aberto') || '[]')); } catch (e) { return new Set(); } }
 function salvaAbertos(s) { try { localStorage.setItem('menu-aberto', JSON.stringify([...s])); } catch (e) {} }
@@ -1619,14 +1620,14 @@ function shell(rota, html) {
 <header class="mtop"><a href="#/" class="mlogo"><img src="logo.png" alt="Rede do Campo · Trato Bom"></a>${marcaSilo()}<div style="display:flex;align-items:center;gap:6px">${sim ? '' : `<button class="icon-btn sino" data-sino aria-label="Notificações">${ic('bell', 22)}<i class="sino-n" hidden></i></button>`}<span class="avatar" title="${esc(me.nome)}">${ini}</span><button class="icon-btn" data-sair aria-label="Sair">${ic('logout')}</button></div></header>
 <aside class="side"><div class="logo"><img src="logo.png" alt="Rede do Campo · Trato Bom"></div>${marcaSilo()}${sim ? '' : `<button type="button" class="sino sino-d" data-sino>${ic('bell')}<span>Notificações</span><i class="sino-n" hidden></i></button>`}<nav${agrupar ? ' class="agrupado"' : ''}>${side}</nav>
 <div class="eu"><span class="avatar">${ini}</span><div class="nm">${esc(me.nome)}<small>${papel}</small></div><button class="icon-btn" data-sair aria-label="Sair" style="color:#B8D4B9">${ic('logout', 18)}</button></div></aside>
-<main class="main">${sim ? `<div class="sim-faixa nao-print">${ic('eye', 18)}<span>Você está vendo o sistema como <b>${esc(me.nome)}</b> (${esc(papel)}). Nada pode ser alterado aqui.</span><button type="button" id="sim-sair">Voltar para mim</button></div>` : ''}<div class="wrap">${me.soLeitura && !sim && !['tarefas', 'semfin', 'chat', 'pedidos', 'transf', 'orcamentos'].includes(rota) ? `<div class="aviso nao-print" style="margin-bottom:14px">${ic('eye')}<div><b>Modo somente leitura.</b> Você vê tudo, mas não consegue alterar nada.</div></div>` : ''}${faixaAniversario()}<div id="tf-aviso"></div>${!sim && !['meu', 'painel', 'inicio', 'ver', 'chat'].includes(rota) && localStorage.getItem('esp-ola-' + me.id) !== hojeISO() ? saudacaoEsp(me, { fechar: true }) : ''}${html}</div></main>
+<main class="main">${sim ? `<div class="sim-faixa nao-print">${ic('eye', 18)}<span>Você está vendo o sistema como <b>${esc(me.nome)}</b> (${esc(papel)}). Nada pode ser alterado aqui.</span><button type="button" id="sim-sair">Voltar para mim</button></div>` : ''}<div class="wrap">${me.soLeitura && !sim && !['tarefas', 'semfin', 'chat', 'pedidos', 'transf', 'orcamentos', 'conta'].includes(rota) ? `<div class="aviso nao-print" style="margin-bottom:14px">${ic('eye')}<div><b>Modo somente leitura.</b> Você vê tudo, mas não consegue alterar nada.</div></div>` : ''}${faixaAniversario()}<div id="tf-aviso"></div>${!sim && !['meu', 'painel', 'inicio', 'ver', 'chat'].includes(rota) && localStorage.getItem('esp-ola-' + me.id) !== hojeISO() ? saudacaoEsp(me, { fechar: true }) : ''}${html}</div></main>
 ${it.length > 1 ? `<nav class="mnav" aria-label="Menu">${mob}</nav>` : ''}${sim || rota === 'chat' || !me.ativo ? '' : `<a href="#/chat" class="ch-fab nao-print" aria-label="Mensagens" title="Mensagens">${ic('chat', 28)}</a>`}</div>`;
   $app.querySelectorAll('[data-sair]').forEach((b) => (b.onclick = async () => { if (S.eu) return sairVerComo(); try { await Promise.race([sb.rpc('presenca_online', { p_sair: true }), new Promise((r) => setTimeout(r, 1500))]); } catch (e) {} await sb.auth.signOut(); }));
   const ss = document.getElementById('sim-sair'); if (ss) ss.onclick = sairVerComo;
   if (!sim) ligaSino(); sinalOnline();
   avisoTarefas(rota); avisoChat();
   const ex = $app.querySelector('[data-esp-x]'); if (ex) ex.onclick = () => { localStorage.setItem('esp-ola-' + me.id, hojeISO()); ex.closest('.esp-ola').remove(); };
-  if (me.soLeitura && (sim || !['tarefas', 'semfin', 'chat', 'pedidos', 'transf', 'orcamentos'].includes(rota))) travaLeitura();
+  if (me.soLeitura && (sim || !['tarefas', 'semfin', 'chat', 'pedidos', 'transf', 'orcamentos', 'conta'].includes(rota))) travaLeitura();
   const fx = $app.querySelector('[data-aniv-x]'); if (fx) fx.onclick = () => { const f = fx.closest('[data-aniv]'); try { localStorage.setItem('aniv-visto', f.dataset.aniv); } catch (e) {} f.remove(); };
   $app.querySelectorAll('[data-grp]').forEach((b) => (b.onclick = () => {
     const box = b.parentElement; if (box.classList.contains('ativo')) return; // a área da tela atual não fecha
@@ -4102,12 +4103,12 @@ async function ccImagens(cliente, unidade, c) {
     out.push(await new Promise((ok, no) => cv.toBlob((b) => (b ? ok(b) : no(new Error('Não consegui montar a imagem.'))), 'image/png')));
   } return out;
 }
-async function abreContaCliente(g, ts, cel, soVenc, marca) {
+async function abreContaCliente(g, ts, cel, soVenc, marca, itens) {
   const hoje = hojeISO(), vencidos = ts.filter((t) => t.vencimento < hoje), temOs2 = vencidos.length && vencidos.length < ts.length; let qual = temOs2 && soVenc ? 'v' : 't', IT = {}, vez = 0;
   const w = document.createElement('div'); w.className = 'modal-fundo'; w.innerHTML = `<div class="modal pc-form" role="dialog" aria-modal="true" aria-labelledby="cc-t"><div><h2 id="cc-t" style="font-size:24px">Conta com produtos</h2><p style="color:var(--suave)">${esc(tituloCase(g.cliente))} · ${esc(curtoUnid(g.unidade))}</p></div><div id="cc-c"><p>Carregando…</p></div><button type="button" class="btn sec" id="cc-x">Fechar</button></div>`;
   document.body.appendChild(w); const cx = w.querySelector('#cc-c'), tecla = (e) => { if (e.key === 'Escape') fecha(); }, fecha = () => { w.remove(); document.removeEventListener('keydown', tecla); window.removeEventListener('hashchange', fecha); };
   w.querySelector('#cc-x').onclick = fecha; w.onclick = (e) => { if (e.target === w) fecha(); }; document.addEventListener('keydown', tecla); window.addEventListener('hashchange', fecha); w.querySelector('#cc-x').focus();
-  try { (await lerTudo(() => sb.from('receber_itens').select('nota,emissao,itens').eq('unidade', g.unidade).eq('cliente_cod', String(g.cod).replace(/^0+/, '')).order('emissao').order('nota'))).forEach((r) => { if (r.itens.length) IT[r.nota + '|' + r.emissao] = r.itens; }); }
+  try { (itens || await lerTudo(() => sb.from('receber_itens').select('nota,emissao,itens').eq('unidade', g.unidade).eq('cliente_cod', String(g.cod).replace(/^0+/, '')).order('emissao').order('nota'))).forEach((r) => { if (r.itens.length) IT[r.nota + '|' + r.emissao] = r.itens; }); }
   catch (e) { erro(e); fecha(); return; }
   const pinta = () => {
     const c = ccMonta(qual === 'v' ? vencidos : ts, IT), nome = tituloCase(g.cliente), texto = ccTexto(g.cliente, g.unidade, c), eu = ++vez, longo = encodeURIComponent(texto).length > 6000;
@@ -4134,6 +4135,27 @@ ${c.sem ? `<div class="aviso laranja" style="margin:0 0 10px">${ic('info')}<div>
     }).catch(() => { if (eu === vez && im.isConnected) { im.hidden = true; cx.querySelector('#cc-dica').textContent = 'Não consegui montar a imagem. Envie em texto.'; } });
   };
   pinta();
+}
+
+/* tela de quem foi liberado (conta_pode): a pessoa procura um cliente e vê só a conta dele */
+async function vContaCliente() {
+  await D.unidades();
+  shell('conta', `${topo('Conta do cliente', 'Procure o cliente e mande a conta com os produtos pelo WhatsApp', '', false)}
+<div class="card pad"><label class="campo">Cliente<input class="inp" id="ct-b" type="search" autocomplete="off" maxlength="80" placeholder="Nome, código ou número da nota"></label><div class="pc-res" id="ct-r" aria-live="polite"></div>
+<small style="color:var(--suave)">Aparecem os clientes com conta em aberto. O contas a receber atualiza algumas vezes por dia: se o cliente pagou hoje, confira no Órix antes de mandar.</small></div>`);
+  const bu = document.getElementById('ct-b'), r = document.getElementById('ct-r'); let tm, vez = 0;
+  const abre = async (x, b) => { b.disabled = true; try {
+    const d = await q(sb.rpc('conta_cliente', { p_unidade: x.unidade, p_cod: x.cod })), hoje = hojeISO(); if (!b.isConnected) return;
+    if (!d.titulos.length) { toast('Este cliente não tem mais nada em aberto.', 3500); return; }
+    d.titulos.forEach((t) => (t.v = t.saldo_juros != null && t.vencimento < hoje ? Math.max(Number(t.saldo), Number(t.saldo_juros)) : Number(t.saldo)));
+    abreContaCliente(x, d.titulos, d.celular, true, () => {}, d.itens);
+  } catch (e) { erro(e); } finally { b.disabled = false; } };
+  bu.oninput = () => { clearTimeout(tm); tm = setTimeout(async () => {
+    const t = bu.value.trim(), eu = ++vez; if (t.length < 3) { r.innerHTML = ''; return; }
+    try { const l = await q(sb.rpc('conta_clientes', { p_busca: t })); if (eu !== vez || !r.isConnected) return;
+      r.innerHTML = l.map((x, i) => `<button type="button" data-i="${i}"><b>${esc(tituloCase(x.cliente))}</b><small>${esc(curtoUnid(x.unidade))} · Cód. ${esc(x.cod)}</small></button>`).join('') || '<small class="pc-nada">Nenhum cliente com conta em aberto.</small>';
+      r.querySelectorAll('[data-i]').forEach((b) => (b.onclick = () => abre(l[b.dataset.i], b)));
+    } catch (e) { erro(e); } }, 300); };
 }
 
 const RC_PER = [['vencidos', 'Vencidos'], ['ontem', 'Ontem'], ['hoje', 'Hoje'], ['amanha', 'Amanhã'], ['semana', 'Próx. 7 dias'], ['mes', 'Até o fim do mês'], ['proximo', 'Próximo mês'], ['todos', 'Todos em aberto']];
@@ -4271,7 +4293,7 @@ ${muito ? `<br><b>Atenção: muitos títulos sumiram (${sim.recebidos} de ${sim.
   document.getElementById('rci-u').onchange = go;
   document.getElementById('rci-arq').onchange = () => { const f = document.getElementById('rci-arq').files[0], l = f && lojaPeloNome(f.name); if (l) document.getElementById('rci-u').value = l; go(); };
 }
-const ROTAS = { historico: vHistorico, recados: vRecados, orcamentos: vOrcamentos, receber: vReceber, contas: vContasPagar, estoque: () => vEstoque(false), precos: vPrecos, uso: vUso, tarefas: vTarefas, sugestoes: vSugestoes, projecao: () => vEstoque(true), pedidos: vPedidos, transf: vTransf, nfs: vNfs, correcoes: vCorrecoes, painel: vPainel, lancar: vLancar, fechamento: vFechamento, metas: vMetas, avisos: vAvisos, vendas: () => { location.hash = '#/faturamento'; }, faturamento: () => { S._vt = 'faturado'; return vVendas(); }, liquidado: () => { S._vt = 'liquidado'; return vVendas(); }, formas: () => vFormas(), semfin: vSemFin, chat: vChat, inicio: vInicio, importar: vImportar, tabela: vTabela, geral: vGeral, pagar: vPagar, pessoas: vPessoas, backup: vBackup, minhasvendas: vMinhasVendas, meu: () => vMeu(S.me._sim ? S.me : undefined), ver: vVer };
+const ROTAS = { historico: vHistorico, recados: vRecados, orcamentos: vOrcamentos, conta: vContaCliente, receber: vReceber, contas: vContasPagar, estoque: () => vEstoque(false), precos: vPrecos, uso: vUso, tarefas: vTarefas, sugestoes: vSugestoes, projecao: () => vEstoque(true), pedidos: vPedidos, transf: vTransf, nfs: vNfs, correcoes: vCorrecoes, painel: vPainel, lancar: vLancar, fechamento: vFechamento, metas: vMetas, avisos: vAvisos, vendas: () => { location.hash = '#/faturamento'; }, faturamento: () => { S._vt = 'faturado'; return vVendas(); }, liquidado: () => { S._vt = 'liquidado'; return vVendas(); }, formas: () => vFormas(), semfin: vSemFin, chat: vChat, inicio: vInicio, importar: vImportar, tabela: vTabela, geral: vGeral, pagar: vPagar, pessoas: vPessoas, backup: vBackup, minhasvendas: vMinhasVendas, meu: () => vMeu(S.me._sim ? S.me : undefined), ver: vVer };
 /* Uso para o ranking: uma vez por tela por dia, e cada busca de preço diferente. Só a quantidade; o texto pesquisado não sai daqui.
    Administrador e "ver como" não contam. Nunca atrapalha a tela se falhar. */
 const USO = { feito: new Set(), tm: 0 };
@@ -4300,7 +4322,7 @@ async function carregarMe() {
   if (error) { erro(error); return; }
   if (!data || !data.ativo) { S.me = { id: S.session.user.id, nome: '', ativo: false }; } else S.me = data;
   if (S.me.is_leitura && !S.me.is_admin) { S.me.is_admin = true; S.me.soLeitura = true; }
-  if (S.me.ativo) [S.me._cor, S.me._nf] = await Promise.all([q(sb.rpc('correcoes_pode')).catch(() => false), S.me.soLeitura ? null : q(sb.rpc('nf_papel')).catch(() => null)]); // telas Correções e NFs para precificar
+  if (S.me.ativo) [S.me._cta, S.me._cor, S.me._nf] = await Promise.all([q(sb.rpc('conta_pode')).catch(() => false), q(sb.rpc('correcoes_pode')).catch(() => false), S.me.soLeitura ? null : q(sb.rpc('nf_papel')).catch(() => null)]); // telas Correções e NFs para precificar
   if (S.me.ativo) sb.rpc('registrar_acesso').then(() => {}, () => {}); // histórico: entrou no sistema
   S.aniv = S.me.ativo ? await q(sb.rpc('aniversariantes', { p_dias: 7 })).catch(() => []) : [];
 }
