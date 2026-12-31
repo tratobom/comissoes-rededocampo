@@ -460,7 +460,7 @@ async function vNfs() {
     const l = base.filter((x) => (!F.u || x.unidade === F.u) && (!t || semAcento([nn(x.nota), x.fornecedor, ...x.itens.map((i) => i.codigo + ' ' + i.nome)].join(' ')).includes(t)));
     return l.map((x) => { const m = x.itens.filter(mudou).length, k = x.itens.length;
       return `<details class="card pad tr-carga" data-nf="${x.id}" ${F.ab.has(x.id) ? 'open' : ''}><summary><div class="tr-n"><b>${esc(x.fornecedor || 'Fornecedor não informado')}</b><small>Nota ${esc(nn(x.nota))} · ${esc(curtoUnid(x.unidade))} · entrada ${dataBR(x.entrada).slice(0, 5)} · ${k} produto${k > 1 ? 's' : ''}</small></div><span class="chip ${x.precificada_em ? 'ok' : 'sol'}">${x.precificada_em ? 'Precificada ✓' : 'Falta precificar'}</span>${m ? `<span class="chip cinza">${m} de ${k} ${m > 1 ? 'mudaram' : 'mudou'} de preço</span>` : ''}<span class="nf-ver"><span class="nf-v1">Ver produtos e preços</span><span class="nf-v2">Esconder produtos</span> ${ic('down', 16)}</span></summary>
-<div class="nf-its${pode ? '' : ' nf-2'}">${x.itens.map((i) => `<div><span class="nf-n"><b>${esc(i.nome)}</b><small>Cód. ${esc(i.codigo)} · ${qt(i.qtd)} ${esc(i.un || '')}</small></span>${pode ? `<span><small>Custo</small>${i.custo == null ? '—' : brl(i.custo)}</span>` : ''}<span class="${mudou(i) ? 'nf-m' : ''}"><small>Preço no Órix</small>${i.atual == null ? '—' : brl(i.atual)}${mudou(i) ? `<small>antes ${brl(i.antes)}</small>` : ''}${x.precificada_em && i.hoje != null && Number(i.hoje) !== Number(i.atual) ? `<small><b>hoje ${brl(i.hoje)}</b></small>` : ''}</span></div>`).join('')}</div>
+<div class="nf-its${pode ? '' : ' nf-2'}">${x.itens.map((i) => `<div><span class="nf-n"><b>${esc(i.nome)}</b><small>Cód. ${esc(i.codigo)} · ${qt(i.qtd)} ${esc(i.un || '')}</small></span>${pode ? `<span><small>Custo</small>${i.custo == null ? '—' : brl(i.custo)}</span>` : ''}<span class="${mudou(i) ? 'nf-m' : ''}"><small>Preço no Órix</small>${i.atual == null ? '—' : brl(i.atual)}${mudou(i) ? `<small>antes ${brl(i.antes)}</small>` : ''}${x.precificada_em && i.hoje != null && Number(i.hoje) !== Number(i.atual) ? `<small><b>hoje ${brl(i.hoje)}</b></small>` : ''}</span></div>`).join('')}</div>${pesoLn(x.itens)}
 ${x.precificada_em ? `<button type="button" class="btn tr-larg" data-nf-imp>${ic('print', 18)} Imprimir preços</button>` : ''}${x.precificada_em ? `<div class="tr-orix"><span>✓ Marcada em ${trHora(x.precificada_em)}</span>${pode ? '<button type="button" class="lnk" data-nf-v>desfazer</button>' : ''}</div>` : pode ? `<button type="button" class="btn tr-larg" data-nf-ok>${ic('check', 18)} Precificada</button>` : ''}</details>`; }).join('')
       || `<div class="card pad vazio">${t || F.u ? 'Nenhuma nota encontrada.' : F.aba === 'falta' ? 'Tudo precificado. Quando entrar nota nova no Órix, ela aparece aqui.' : 'Nenhuma nota marcada ainda.'}</div>`; };
   const aba = (k, l, n) => `<button role="tab" data-nf-aba="${k}" class="${F.aba === k ? 'on' : ''}">${l} (${n})</button>`;
@@ -486,7 +486,7 @@ function imprimeNf(x) { // folha para etiquetar: sem custo, com o preço de hoje
   const p = (i) => Number(i.hoje != null ? i.hoje : i.atual) || 0, qt = (v) => Number(v || 0).toLocaleString('pt-BR', { maximumFractionDigits: 3 });
   f.innerHTML = `<header><img src="logo.png" alt=""><div><h1>Preços para etiquetar</h1><p>Loja ${esc(curtoUnid(x.unidade))} · impresso em ${trHora(new Date())}</p></div></header>
 <p class="tf-qt"><b>${esc(x.fornecedor || 'Fornecedor não informado')}</b> · Nota ${esc(String(x.nota).replace(/^0+(?=.)/, ''))} · entrada ${dataBR(x.entrada)} · ${x.itens.length} produto${x.itens.length > 1 ? 's' : ''}</p>
-<table><thead><tr><th></th><th>Código</th><th>Produto</th><th>Qtd.</th><th>Preço</th></tr></thead><tbody>${x.itens.map((i) => `<tr><td><i></i></td><td>${esc(i.codigo)}</td><td><b>${esc(i.nome)}</b></td><td>${qt(i.qtd)} ${esc(i.un || '')}</td><td>${p(i) > 0.05 ? `<b>${brl(p(i))}</b>` : '<small>sem preço</small>'}${i.antes != null && p(i) > 0.05 && Number(i.antes) > 0.05 && Number(i.antes) !== p(i) ? `<small>mudou, era ${brl(i.antes)}</small>` : ''}</td></tr>`).join('')}</tbody></table>`;
+<table><thead><tr><th></th><th>Código</th><th>Produto</th><th>Qtd.</th><th>Preço</th></tr></thead><tbody>${x.itens.map((i) => `<tr><td><i></i></td><td>${esc(i.codigo)}</td><td><b>${esc(i.nome)}</b></td><td>${qt(i.qtd)} ${esc(i.un || '')}</td><td>${p(i) > 0.05 ? `<b>${brl(p(i))}</b>` : '<small>sem preço</small>'}${i.antes != null && p(i) > 0.05 && Number(i.antes) > 0.05 && Number(i.antes) !== p(i) ? `<small>mudou, era ${brl(i.antes)}</small>` : ''}</td></tr>`).join('')}</tbody></table>${pesoTx(x.itens) ? `<div class="tf-fim"><p><b>Peso total: ${pesoTx(x.itens)}</b></p></div>` : ''}`;
   soltaFolha(f);
 }
 /* Entregas: o vendedor monta, o entregador leva com tudo na mão e registra a chegada com foto.
@@ -544,12 +544,12 @@ async function vEntregas() {
     const its = (x.itens || []).map((i) => `<div><span>${esc(i.n)}<small class="tr-cod">Cód. ${esc(i.c)}</small></span><b>${enQt(i.q)}</b></div>`).join('');
     return `<div class="card pad en-c" data-en="${x.id}"><div class="en-cab">${marca ? `<input type="checkbox" data-en-sel ${F.sel.has(x.id) ? 'checked' : ''} aria-label="Levar a entrega de ${esc(x.cliente)}">` : ''}<div class="tr-n"><b>${esc(x.cliente)}</b><small>${enDia(x.dia)}${x.horario ? ' · ' + esc(x.horario) : ''} · ${x.tipo === 'fabrica' ? 'caminhão da fábrica' : 'carro da loja'} · ${esc(curtoUnid(x.unidade))}${x.nota ? ' · nota ' + esc(x.nota) : ''}</small></div><span class="chip ${s[0]}">${s[1]}</span></div>
 <div class="en-end">${ic('pin', 18)}<div>${esc(x.endereco)}${x.referencia ? `<small>Referência: ${esc(x.referencia)}</small>` : ''}</div></div>
-<div class="en-ch">${enPag(x)}${x.troco ? `<span class="chip cinza">Levar troco para ${brl(x.troco)}</span>` : ''}${x.sem_venda && x.status !== 'cancelada' ? '<span class="chip al">Venda cancelada no Órix</span>' : ''}</div>
+<div class="en-ch">${enPag(x)}${x.troco ? `<span class="chip cinza">Levar troco para ${brl(x.troco)}</span>` : ''}${pesoTx(x.itens) ? `<span class="chip cinza">Peso ${pesoTx(x.itens).split(' (')[0]}</span>` : ''}${x.sem_venda && x.status !== 'cancelada' ? '<span class="chip al">Venda cancelada no Órix</span>' : ''}</div>
 ${x.obs ? `<p class="en-obs">${esc(x.obs)}</p>` : ''}
 ${f && f.erro ? `<div class="aviso laranja" style="margin:10px 0 0">${ic('info')}<div>${esc(f.erro)}<br><button type="button" class="lnk" data-en-re>Tentar de novo</button> · <button type="button" class="lnk" data-en-desc>Descartar registro</button></div></div>` : ''}
 ${['aguardando', 'rota', 'voltou'].includes(x.status) ? `<div class="en-lk"><a class="btn sg-b en-ir" target="_blank" rel="noopener" href="${enRota(x.endereco)}">${ic('pin', 16)} Ir</a>${fone.length >= 10 ? `<a class="btn sec sg-b" href="tel:${fone}">Ligar</a><a class="btn sec sg-b" target="_blank" rel="noopener" href="https://wa.me/55${fone.replace(/^55(?=\d{10,11}$)/, '')}">WhatsApp</a>` : ''}</div>` : ''}
 <details data-en-d ${F.ab.has(x.id) ? 'open' : ''}><summary class="lnk">Produtos e histórico</summary>
-${its || x.produtos ? `<div class="pc-lst">${its}${x.produtos ? `<div><span>${esc(x.produtos)}</span></div>` : ''}</div>` : '<p class="en-obs">Os produtos desta nota ainda não chegaram do Órix.</p>'}
+${its || x.produtos ? `<div class="pc-lst">${its}${x.produtos ? `<div><span>${esc(x.produtos)}</span></div>` : ''}</div>${pesoLn(x.itens)}` : '<p class="en-obs">Os produtos desta nota ainda não chegaram do Órix.</p>'}
 <div class="en-h">${x.eventos.map((v) => `<div><span><b>${EN_EV[v.t] || ''}</b> ${trHora(v.feito || v.em)} · ${esc(v.quem || '')}${v.obs ? `<small>${esc(v.obs)}</small>` : ''}</span>${v.foto ? `<button type="button" class="btn sec sg-b" data-en-foto="${esc(v.foto)}">Ver foto</button>` : ''}</div>`).join('')}</div>
 ${x.mexe && !me._ent.so && (x.status === 'aguardando' || x.status === 'voltou') ? `<div class="acoes" style="margin-top:12px">${x.status === 'aguardando' ? '<button type="button" class="btn sec sg-b" data-en-ed>Alterar</button>' : ''}<button type="button" class="lnk" data-en-x>Cancelar entrega</button></div>` : ''}</details>
 ${x.status === 'entregue' ? `<p class="en-obs">Recebeu: <b>${esc(x.recebeu || '—')}</b>${Number(x.recebido) > 0 ? ` · pagou <b>${brl(x.recebido)}</b> (${EN_FORMA[x.recebido_forma] || '—'})${x.caixa_em ? ` · conferido por ${esc(x.caixa_por || '')}` : ' · <b>falta conferir</b>'}` : ''}${x.pag === 'receber' && Number(x.recebido || 0) !== Number(x.receber) ? `<br><span class="chip al">Era para receber ${brl(x.receber)}</span>` : ''}</p>` : ''}
@@ -557,6 +557,7 @@ ${x.status === 'voltou' || x.status === 'cancelada' ? `<p class="en-obs"><b>${es
 ${x.status === 'voltou' && x.mexe ? '<button type="button" class="btn tr-larg" data-en-ed>Remarcar entrega</button>' : ''}
 ${F.aba === 'conferir' ? `<button type="button" class="btn tr-larg" data-en-cx>${ic('check', 18)} Recebi ${brl(x.recebido)}</button>` : ''}
 ${x.minha && x.status === 'rota' && !f ? `<div class="en-ac"><button type="button" class="btn" data-en-f="entregue">${ic('check', 18)} Entregue</button><button type="button" class="btn sol" data-en-f="ninguem">Ninguém em casa</button><button type="button" class="btn sec" data-en-f="problema">Não deu para entregar</button></div><button type="button" class="lnk en-lg" data-en-largar>Não vou levar agora</button>` : ''}</div>`; };
+  const pSel = () => { const t = pesoTx(P.entregas.filter((x) => F.sel.has(x.id)).flatMap((x) => x.itens || [])); return t ? ' · ' + t.split(' (')[0] : ''; };
   const porDia = (l) => { let d = ''; return l.map((x) => { const t = x.dia < hojeISO() ? 'Atrasadas' : enDia(x.dia), c = t !== d ? `<h2 class="en-d">${t}</h2>` : ''; d = t; return c + cartao(x); }).join(''); };
   const lista = () => { const t = semAcento(F.busca).trim(); let l = L[F.aba];
     if (F.aba === 'levar') return `${comigo.length ? `<h2 class="en-d">Comigo agora (${comigo.length})</h2>${comigo.map(cartao).join('')}` : ''}${porDia(paraLevar)}` || '<div class="card pad vazio">Nenhuma entrega para levar agora.</div>';
@@ -566,7 +567,7 @@ ${velho ? `<div class="aviso laranja" style="margin-bottom:14px">${ic('info')}<d
 ${so ? '' : `<button type="button" class="btn sec" id="en-rel" style="margin-bottom:14px">${ic('print', 18)} Relatório</button>`}<div class="cor-abas" role="tablist">${abas.map(([k, l]) => `<button role="tab" data-en-aba="${k}" class="${F.aba === k ? 'on' : ''}">${l} (${L[k].length})</button>`).join('')}</div>
 <form class="nf-f" id="en-bf">${so ? '' : `<select class="inp" id="en-t" aria-label="Quem leva"><option value="">Todas</option>${[['ita', 'Loja Itanhandu'], ['pa', 'Loja Pouso Alto'], ['fabrica', 'Fábrica']].map(([v, l]) => `<option value="${v}" ${F.tipo === v ? 'selected' : ''}>${l}</option>`).join('')}</select>`}<input class="inp" type="search" id="en-b" value="${esc(F.busca)}" placeholder="Cliente, endereço ou nota" aria-label="Buscar entrega"><button class="btn sec" type="submit">Buscar</button></form>
 <div id="en-l">${lista()}</div>
-${F.aba === 'levar' ? `<div class="en-sai" id="en-sai" ${F.sel.size ? '' : 'hidden'}><button type="button" class="btn">Sair com ${F.sel.size}</button></div>` : ''}`);
+${F.aba === 'levar' ? `<div class="en-sai" id="en-sai" ${F.sel.size ? '' : 'hidden'}><button type="button" class="btn">Sair com ${F.sel.size}${pSel()}</button></div>` : ''}`);
   const cada = (s, f) => $app.querySelectorAll(s).forEach(f), de = (b) => P.entregas.find((x) => x.id === Number(b.closest('[data-en]').dataset.en));
   const faz = (s, f) => cada(s, (b) => (b.onclick = async () => { b.disabled = true; try { if ((await f(b)) !== false) return render(); } catch (e) { erro(e); } b.disabled = false; }));
   cada('[data-en-aba]', (b) => (b.onclick = () => { F.aba = b.dataset.enAba; render(); }));
@@ -585,7 +586,7 @@ ${F.aba === 'levar' ? `<div class="en-sai" id="en-sai" ${F.sel.size ? '' : 'hidd
   faz('[data-en-desc]', async (b) => { const f = naFila(de(b).id); if (!confirm('Descartar este registro? A foto que não foi enviada será perdida.')) return false; await enFila('readwrite', (s) => s.delete(f.uid)); });
   if (fila.some((x) => !x.erro) && navigator.onLine) enTenta();
   const bar = document.getElementById('en-sai');
-  cada('[data-en-sel]', (c) => (c.onchange = () => { const id = de(c).id; c.checked ? F.sel.add(id) : F.sel.delete(id); bar.hidden = !F.sel.size; bar.querySelector('button').textContent = `Sair com ${F.sel.size}`; }));
+  cada('[data-en-sel]', (c) => (c.onchange = () => { const id = de(c).id; c.checked ? F.sel.add(id) : F.sel.delete(id); bar.hidden = !F.sel.size; bar.querySelector('button').textContent = `Sair com ${F.sel.size}${pSel()}`; }));
   if (bar) bar.querySelector('button').onclick = async (e) => { const b = e.target; b.disabled = true; try { const n = await q(sb.rpc('entrega_sair', { p_ids: [...F.sel], p_ok: true })); F.sel.clear(); toast(`Boa viagem! ${n} entrega${n > 1 ? 's' : ''} com você. 🚚`, 3500); render(); } catch (er) { erro(er); b.disabled = false; } };
 }
 function enModal(html, cls = '') { const w = document.createElement('div'); w.className = 'modal-fundo'; w.innerHTML = `<div class="modal ${cls}" role="dialog" aria-modal="true">${html}</div>`; document.body.appendChild(w); w.onclick = (e) => { if (e.target.closest('[data-x]')) w.remove(); }; return w; }
@@ -601,12 +602,12 @@ const enLeva = (x) => x.entregador || (x.tipo === 'fabrica' ? 'Fábrica' : 'Carr
 function enRelMonta(l) {
   const c = (f) => l.filter(f).length, rec = l.filter((x) => x.status === 'entregue' && Number(x.recebido) > 0), soma = (a) => a.reduce((s, x) => s + Number(x.recebido), 0), P = {};
   l.filter((x) => x.entregador && ['entregue', 'voltou'].includes(x.status)).forEach((x) => { const p = (P[x.entregador] = P[x.entregador] || { ok: 0, nao: 0, v: 0 }); if (x.status === 'entregue') { p.ok++; p.v += Number(x.recebido || 0); } else p.nao++; });
-  return { l, n: l.length, sit: Object.keys(EN_SIT).map((k) => [EN_SIT[k], c((x) => x.status === k)]).filter((a) => a[1]), formas: Object.keys(EN_FORMA).map((k) => [EN_FORMA[k], soma(rec.filter((x) => x.recebido_forma === k))]).filter((a) => a[1] > 0),
+  return { l, peso: pesoTx(l.flatMap((x) => x.itens || [])), n: l.length, sit: Object.keys(EN_SIT).map((k) => [EN_SIT[k], c((x) => x.status === k)]).filter((a) => a[1]), formas: Object.keys(EN_FORMA).map((k) => [EN_FORMA[k], soma(rec.filter((x) => x.recebido_forma === k))]).filter((a) => a[1] > 0),
     total: soma(rec), falta: soma(rec.filter((x) => !x.conferido)), quem: Object.entries(P).sort((a, b) => b[1].ok - a[1].ok) };
 }
 const enQuem = ([k, p]) => `${k}: ${p.ok} entregue${p.ok === 1 ? '' : 's'}${p.nao ? `, ${p.nao} não entregue${p.nao === 1 ? '' : 's'}` : ''}${p.v ? `, recebeu ${brl(p.v)}` : ''}`;
 function enRelTexto(r, per, filtro) {
-  return ['🚚 *Relatório de entregas*', per, filtro || null, '', `*${r.n} entrega${r.n === 1 ? '' : 's'}*`, ...r.sit.map(([k, n]) => `▪️ ${k}: ${n}`), ...(r.quem.length ? ['', '*Por entregador*', ...r.quem.map((q1) => '▪️ ' + enQuem(q1))] : []),
+  return ['🚚 *Relatório de entregas*', per, filtro || null, '', `*${r.n} entrega${r.n === 1 ? '' : 's'}*`, ...r.sit.map(([k, n]) => `▪️ ${k}: ${n}`), ...(r.peso ? [`⚖️ Peso total: ${r.peso}`] : []), ...(r.quem.length ? ['', '*Por entregador*', ...r.quem.map((q1) => '▪️ ' + enQuem(q1))] : []),
     ...(r.total ? ['', `*Recebido na entrega: ${brl(r.total)}*`, ...r.formas.map(([k, v]) => `▪️ ${k}: ${brl(v)}`), r.falta ? `⚠️ Falta conferir: ${brl(r.falta)}` : '✅ Tudo conferido'] : []), '', '*Entregas*',
     ...r.l.map((x) => `${x.status === 'entregue' ? '✅' : x.status === 'voltou' ? '❌' : '🕒'} ${dataBR(x.data).slice(0, 5)} · ${x.cliente}${x.nota ? ' · nota ' + x.nota : ''} · ${enSit(x)} · ${enLeva(x)}${Number(x.recebido) > 0 ? ' · ' + brl(x.recebido) : ''}`), '', '🌱 Rede do Campo - Trato Bom'].filter((x) => x !== null).join('\n');
 }
@@ -614,15 +615,15 @@ function enRelImprime(r, per, filtro) {
   document.querySelectorAll('.tr-folha').forEach((e) => e.remove()); const f = document.createElement('div'); f.className = 'tr-folha tf-cor tf-ent';
   f.innerHTML = `<header><img src="logo.png" alt=""><div><h1>Relatório de entregas</h1><p>${esc(per)}${filtro ? ' · ' + esc(filtro) : ''}</p><p>Impresso em ${trHora(new Date())}</p></div></header>
 <p class="tf-qt"><b>${r.n} entrega${r.n === 1 ? '' : 's'}</b> · ${r.sit.map(([k, n]) => `${k}: ${n}`).join(' · ')}</p>
-<table><thead><tr><th></th><th>Dia</th><th>Cliente</th><th>Quem leva</th><th>Situação</th><th>Recebido</th></tr></thead><tbody>${r.l.map((x, i) => `<tr><td>${i + 1}</td><td>${dataBR(x.data).slice(0, 5)}</td><td><b>${esc(x.cliente)}</b><small>${esc(x.endereco)}</small><small>${x.nota ? `Nota ${esc(x.nota)} · ` : ''}${esc(curtoUnid(x.unidade))}${x.autor ? ` · lançada por ${esc(x.autor)}` : ''}</small></td><td>${esc(enLeva(x))}</td><td>${esc(enSit(x))}${x.status === 'entregue' && x.recebeu ? `<small>Recebeu: ${esc(x.recebeu)}</small>` : ''}${x.status !== 'voltou' && Number(x.tentativas) ? `<small>${x.tentativas} tentativa${x.tentativas > 1 ? 's' : ''} antes</small>` : ''}</td><td>${Number(x.recebido) > 0 ? `<b>${brl(x.recebido)}</b><small>${EN_FORMA[x.recebido_forma] || ''}${x.conferido ? '' : ' · falta conferir'}</small>` : x.pag === 'pago' ? 'já pago' : x.pag === 'prazo' ? 'a prazo' : `<small>a receber ${brl(x.receber)}</small>`}</td></tr>`).join('')}</tbody></table>
-<div class="tf-fim">${r.quem.map((k) => `<p>${esc(enQuem(k))}</p>`).join('')}${r.total ? `<p><b>Recebido na entrega: ${brl(r.total)}</b> (${r.formas.map(([k, v]) => `${k} ${brl(v)}`).join(' · ')})${r.falta ? ` · falta conferir ${brl(r.falta)}` : ' · tudo conferido'}</p>` : ''}</div>`;
+<table><thead><tr><th></th><th>Dia</th><th>Cliente</th><th>Quem leva</th><th>Situação</th><th>Recebido</th></tr></thead><tbody>${r.l.map((x, i) => `<tr><td>${i + 1}</td><td>${dataBR(x.data).slice(0, 5)}</td><td><b>${esc(x.cliente)}</b><small>${esc(x.endereco)}</small><small>${x.nota ? `Nota ${esc(x.nota)} · ` : ''}${esc(curtoUnid(x.unidade))}${x.autor ? ` · lançada por ${esc(x.autor)}` : ''}${pesoTx(x.itens) ? ` · ${pesoTx(x.itens).split(' (')[0]}` : ''}</small></td><td>${esc(enLeva(x))}</td><td>${esc(enSit(x))}${x.status === 'entregue' && x.recebeu ? `<small>Recebeu: ${esc(x.recebeu)}</small>` : ''}${x.status !== 'voltou' && Number(x.tentativas) ? `<small>${x.tentativas} tentativa${x.tentativas > 1 ? 's' : ''} antes</small>` : ''}</td><td>${Number(x.recebido) > 0 ? `<b>${brl(x.recebido)}</b><small>${EN_FORMA[x.recebido_forma] || ''}${x.conferido ? '' : ' · falta conferir'}</small>` : x.pag === 'pago' ? 'já pago' : x.pag === 'prazo' ? 'a prazo' : `<small>a receber ${brl(x.receber)}</small>`}</td></tr>`).join('')}</tbody></table>
+<div class="tf-fim">${r.peso ? `<p><b>Peso total: ${r.peso}</b></p>` : ''}${r.quem.map((k) => `<p>${esc(enQuem(k))}</p>`).join('')}${r.total ? `<p><b>Recebido na entrega: ${brl(r.total)}</b> (${r.formas.map(([k, v]) => `${k} ${brl(v)}`).join(' · ')})${r.falta ? ` · falta conferir ${brl(r.falta)}` : ' · tudo conferido'}</p>` : ''}</div>`;
   soltaFolha(f);
 }
 async function enRelImagens(r, per, filtro) { // desenhada no aparelho; lista comprida vira mais de uma imagem
   const L = 1080, M = 56, BC = '"Barlow Condensed"', N = '600 28px Barlow', T0 = '400 25px Barlow', CZ = '#6B6358', VD = '#0E6B34', PR = '#3B2A12';
   try { await Promise.all([`700 40px ${BC}`, T0, N].map((f) => document.fonts.load(f))); } catch (e) {}
   const logo = await new Promise((ok) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => ok(null); i.src = 'logo.png'; });
-  const res = [...r.sit.map(([k, n]) => [k, String(n)]), ...r.formas.map(([k, v]) => ['Recebido em ' + k, brl(v)]), ...(r.falta ? [['Falta conferir', brl(r.falta)]] : [])], POR = 22, pgs = []; for (let i = 0; i < r.l.length; i += POR) pgs.push(r.l.slice(i, i + POR));
+  const res = [...r.sit.map(([k, n]) => [k, String(n)]), ...(r.peso ? [['Peso total', r.peso]] : []), ...r.formas.map(([k, v]) => ['Recebido em ' + k, brl(v)]), ...(r.falta ? [['Falta conferir', brl(r.falta)]] : [])], POR = 22, pgs = []; for (let i = 0; i < r.l.length; i += POR) pgs.push(r.l.slice(i, i + POR));
   const out = []; for (let p = 0; p < pgs.length; p++) {
     const cv = document.createElement('canvas'), x = cv.getContext('2d'), rs = p ? [] : res, qm = p ? [] : r.quem; cv.width = L; cv.height = 270 + (p ? 0 : 74 + rs.length * 40 + qm.length * 38 + 20) + pgs[p].length * 104 + 50;
     const T = (t, px, py, f, cor, al, w) => { x.font = f; x.fillStyle = cor; x.textAlign = al || 'left'; let s = String(t); if (w && x.measureText(s).width > w) { while (s.length > 1 && x.measureText(s + '…').width > w) s = s.slice(0, -1); s += '…'; } x.fillText(s, px, py); };
@@ -646,7 +647,7 @@ function enRelatorio() {
     const r = enRelMonta(D0.filter((x) => (!F.un || x.unidade === F.un) && (!F.quem || enLeva(x) === F.quem) && (F.sit === '' ? x.status !== 'cancelada' : F.sit === 'abertas' ? ['aguardando', 'rota'].includes(x.status) : x.status === F.sit))), eu = ++vi;
     const per = F.ini === F.fim ? dataBR(F.ini) : `${dataBR(F.ini)} a ${dataBR(F.fim)}`, filtro = [F.un && curtoUnid(F.un), F.quem, F.sit && C('sit').selectedOptions[0].textContent].filter(Boolean).join(' · ');
     if (!r.n) { cx.innerHTML = '<div class="vazio" style="padding:18px 0">Nenhuma entrega neste período.</div>'; return; }
-    cx.innerHTML = `<div class="cc-tot"><span>${r.n} entrega${r.n === 1 ? '' : 's'}</span>${r.total ? `<b>${brl(r.total)}</b>` : ''}</div><div class="en-ch">${r.sit.map(([k, n]) => `<span class="chip cinza">${k}: ${n}</span>`).join('')}${r.formas.map(([k, v]) => `<span class="chip ok">${k} ${brl(v)}</span>`).join('')}${r.falta ? `<span class="chip al">Falta conferir ${brl(r.falta)}</span>` : ''}</div>
+    cx.innerHTML = `<div class="cc-tot"><span>${r.n} entrega${r.n === 1 ? '' : 's'}</span>${r.total ? `<b>${brl(r.total)}</b>` : ''}</div><div class="en-ch">${r.sit.map(([k, n]) => `<span class="chip cinza">${k}: ${n}</span>`).join('')}${r.formas.map(([k, v]) => `<span class="chip ok">${k} ${brl(v)}</span>`).join('')}${r.falta ? `<span class="chip al">Falta conferir ${brl(r.falta)}</span>` : ''}</div>${pesoLn(r.l.flatMap((x) => x.itens || []))}
 <div class="cc-lista" style="margin:12px 0">${r.l.map((x) => `<div class="cc-n"><b>${esc(x.cliente)}</b><div><span>${dataBR(x.data).slice(0, 5)} · ${esc(enLeva(x))}${x.nota ? ' · nota ' + esc(x.nota) : ''}</span><span>${Number(x.recebido) > 0 ? brl(x.recebido) : ''}</span></div><div class="${x.status === 'voltou' ? 'cc-at' : x.status === 'entregue' ? 'cc-ok' : ''}"><span>${esc(enSit(x))}</span></div></div>`).join('')}</div>
 <div class="er-b"><button type="button" class="btn or-zap" data-img disabled>${ic('chat', 20)} <span>Preparando a imagem…</span></button><button type="button" class="btn sec" data-tx>${ic('chat', 20)} Enviar em texto no WhatsApp</button><button type="button" class="btn sec" data-imp>${ic('print', 18)} Imprimir</button><small data-dica></small></div>`;
     const texto = enRelTexto(r, per, filtro), im = cx.querySelector('[data-img]'), dica = cx.querySelector('[data-dica]');
@@ -682,7 +683,7 @@ function enForm(P, quem, e, v) { // e = entrega que já existe; v = venda escolh
   const dia = x.dia < hojeISO() ? hojeISO() : x.dia, op = (l, s) => l.map(([k, t]) => `<option value="${k}" ${k === (s || '') ? 'selected' : ''}>${t}</option>`).join(''), its = (e ? e.itens : v && v.itens) || [];
   const leg = (t, u) => { const n = quem(t, u); return n.length ? ` (${n.map(esc).join(', ')})` : ''; };
   const w = enModal(`<form class="pc-form" autocomplete="off"><h2 style="font-size:24px">${e ? (e.status === 'voltou' ? 'Remarcar entrega' : 'Alterar entrega') : 'Nova entrega'}</h2>
-${x.nota ? `<p class="en-obs" style="margin:0">Nota <b>${esc(x.nota)}</b>${x.valor ? ' · ' + brl(x.valor) : ''}${its.length ? '<br>' + its.map((i) => `${enQt(i.q)} × ${esc(i.n)}`).join('<br>') : ''}</p>` : ''}
+${x.nota ? `<p class="en-obs" style="margin:0">Nota <b>${esc(x.nota)}</b>${x.valor ? ' · ' + brl(x.valor) : ''}${its.length ? '<br>' + its.map((i) => `${enQt(i.q)} × ${esc(i.n)}`).join('<br>') : ''}</p>${pesoLn(its)}` : ''}
 ${!e && !v && P.lojas.length > 1 ? `<label class="campo">Loja<select class="inp" name="unidade">${op([['ita', 'Itanhandu'], ['pa', 'Pouso Alto']], un)}</select></label>` : ''}
 ${!v && !(e && e.itens) ? `<label class="campo">Número da nota, se já tiver<input class="inp" name="nota" inputmode="numeric" maxlength="15" value="${esc(x.nota || '')}"></label><label class="campo">Produtos<textarea class="inp" name="produtos" maxlength="600" placeholder="Ex.: 40 sacos de soja">${esc(x.produtos || '')}</textarea></label>` : ''}
 <div class="en-cl"><label class="campo">Cliente<input class="inp" name="cliente" required minlength="3" maxlength="120" value="${esc(x.cliente)}" placeholder="Nome de quem vai receber"></label><div class="pc-res"></div></div>
@@ -804,7 +805,7 @@ function abrePrecoCerto(x) { // só anota para quem vai corrigir; o preço muda 
 async function vTransf() {
   const me = S.me; const F = S._tr || (S._tr = { o: me.unidade === 'ita' ? 'pa' : 'ita', carga: false, rec: 0, prod: null });
   const [P, , prods] = await Promise.all([q(sb.rpc('transf_painel')), D.unidades(), pcProdutos().catch(() => [])]);
-  const sit = {}; prods.forEach((p) => (sit[p.codigo] = p[F.o]));
+  const sit = {}; prods.forEach((p) => { sit[p.codigo] = p[F.o]; PESO_UN[p.codigo] = p.un; });
   const its = P.itens.filter((x) => x.origem === F.o), cargas = P.cargas.filter((c) => c.origem === F.o), n = (o) => P.itens.filter((x) => x.origem === o).length;
   const marc = its.filter((x) => x.no_carro);
   const linha = (x) => { const s = x.codigo && PR_SIT[sit[x.codigo]];
@@ -818,17 +819,17 @@ async function vTransf() {
 ${F.carga ? `<div class="aviso" style="margin-bottom:14px">${ic('info')}<div><b>Carregando o carro.</b> Marque o que já foi colocado e acerte a quantidade. O que ficar sem marcar continua na lista para a próxima viagem.</div></div>`
     : `<form class="card pad tr-add" id="tr-f"><div class="tr-busca"><input class="inp" id="tr-b" type="search" autocomplete="off" placeholder="Produto para ${esc(curtoUnid(F.o === 'ita' ? 'pa' : 'ita'))}: nome ou código" aria-label="Produto"><div id="tr-r" class="pc-res"></div></div><input class="inp tr-q" id="tr-qt" maxlength="30" placeholder="Qtd." aria-label="Quantidade"><button class="btn" type="submit">${ic('plus', 18)} Colocar</button><input class="inp tr-obs" id="tr-ob" maxlength="120" placeholder="Observação (se precisar)" aria-label="Observação"></form>`}
 <div class="card pad"><div class="tr-cab"><h2 style="font-size:22px">${F.carga ? `No carro: ${marc.length} de ${its.length}` : 'Próxima viagem'}</h2>${its.length && F.carga ? '<button class="btn sec sg-b" data-tr-todos>Marcar todos</button>' : ''}</div>
-${its.map(linha).join('') || '<div class="vazio">Nenhum produto na lista ainda.</div>'}
+${its.map(linha).join('') || '<div class="vazio">Nenhum produto na lista ainda.</div>'}<div id="tr-pe">${pesoLn(F.carga ? marc : its)}</div>
 ${its.length ? `<div class="acoes" style="justify-content:flex-end;margin-top:14px">${F.carga ? `<button class="btn sec" data-tr-volta>Voltar</button><button class="btn" data-tr-fim ${marc.length ? '' : 'disabled'}>${ic('check', 18)} Finalizar carga (${marc.length})</button>` : `<button class="btn sec" data-tr-lista>${ic('chat', 18)} Lista para carregar</button><button class="btn sol" data-tr-carga>Carregar o carro</button>`}</div>` : ''}</div>
 ${!F.carga && semOrix.length ? `<div class="aviso laranja" style="margin-top:16px">${ic('info')}<div><b>${semOrix.length === 1 ? '1 carga falta' : semOrix.length + ' cargas faltam'} lançar no Órix.</b> Sem isso, o estoque de lá fica com diferença.</div></div>` : ''}
 ${!F.carga && cargas.length ? `<h2 style="font-size:22px;margin:20px 0 10px">Cargas enviadas</h2>${cargas.map((c) => `<details class="card pad tr-carga" data-tr-c="${c.id}"><summary><div class="tr-n"><b>${trHora(c.saiu_em)}</b><small>${c.itens.length} produto${c.itens.length > 1 ? 's' : ''} · ${trND(c) ? 'sem motorista ainda' : `motorista ${esc(c.motorista)}`}</small></div><span class="chip ${falt(c) ? 'al' : c.recebido_por ? 'ok' : 'sol'}">${falt(c) ? `Faltou ${falt(c)}` : c.recebido_por ? 'Recebida ✓' : trND(c) ? 'Esperando motorista' : 'A caminho'}</span>${c.lancado_por ? '' : '<span class="chip al">Falta lançar no Órix</span>'}</summary>
-${trQuem(c)}<div class="pc-lst">${c.itens.map((x) => `<div><span>${esc(x.nome)}<small class="tr-cod">${x.codigo ? 'Cód. ' + esc(x.codigo) : 'fora do cadastro'}</small></span>${c.recebido_por && !x.chegou ? '<span class="chip al">Não chegou</span>' : ''}<b>${esc(x.qtd || '')}</b></div>`).join('')}</div>${trND(c) && !c.recebido_por ? `<button type="button" class="btn sol tr-larg" data-tr-mot>🚚 Definir quem vai levar</button>` : ''}${c.recebido_por ? '' : `<button class="btn${trND(c) ? ' sec' : ''} tr-larg" data-tr-rec>${ic('check', 18)} Conferir chegada</button>`}
+${trQuem(c)}<div class="pc-lst">${c.itens.map((x) => `<div><span>${esc(x.nome)}<small class="tr-cod">${x.codigo ? 'Cód. ' + esc(x.codigo) : 'fora do cadastro'}</small></span>${c.recebido_por && !x.chegou ? '<span class="chip al">Não chegou</span>' : ''}<b>${esc(x.qtd || '')}</b></div>`).join('')}</div>${pesoLn(c.itens)}${trND(c) && !c.recebido_por ? `<button type="button" class="btn sol tr-larg" data-tr-mot>🚚 Definir quem vai levar</button>` : ''}${c.recebido_por ? '' : `<button class="btn${trND(c) ? ' sec' : ''} tr-larg" data-tr-rec>${ic('check', 18)} Conferir chegada</button>`}
 <button type="button" class="btn sec tr-larg" data-tr-img>${ic('chat', 18)} Enviar lista no WhatsApp</button>
 ${c.lancado_por ? `<div class="tr-orix"><span>✓ Lançada no Órix por <b>${esc(c.lancado_por)}</b>, ${trHora(c.lancado_em)}</span><button type="button" class="lnk" data-tr-ox>ver lista</button></div>` : '<button class="btn sec tr-larg" data-tr-ox>Lançar no Órix</button>'}</details>`).join('')}` : ''}`);
   const cada = (s, f) => $app.querySelectorAll(s).forEach(f), idDe = (e) => Number(e.closest('[data-tr-id]').dataset.trId);
   const faz = (s, f) => cada(s, (b) => (b.onclick = async () => { b.disabled = true; try { if ((await f(b)) !== false) return render(); } catch (e) { erro(e); } b.disabled = false; }));
   cada('[data-tr-o]', (b) => (b.onclick = () => { S._tr = { o: b.dataset.trO, carga: false, rec: 0, prod: null }; render(); }));
-  cada('[data-tr-q]', (e) => (e.onchange = async () => { const x = its.find((y) => y.id === idDe(e)); try { await q(sb.rpc('transf_quantidade', { p_id: x.id, p_qtd: e.value.trim() || null })); x.qtd = e.value.trim(); } catch (er) { erro(er); e.value = x.qtd || ''; } }));
+  cada('[data-tr-q]', (e) => (e.onchange = async () => { const x = its.find((y) => y.id === idDe(e)); try { await q(sb.rpc('transf_quantidade', { p_id: x.id, p_qtd: e.value.trim() || null })); x.qtd = e.value.trim(); document.getElementById('tr-pe').innerHTML = pesoLn(F.carga ? marc : its); } catch (er) { erro(er); e.value = x.qtd || ''; } }));
   cada('[data-tr-ok]', (e) => (e.onchange = async () => { try { await q(sb.rpc('transf_marcar', { p_ids: [idDe(e)], p_ok: e.checked })); render(); } catch (er) { erro(er); e.checked = !e.checked; } }));
   faz('[data-tr-x]', (b) => { const x = its.find((y) => y.id === idDe(b)); return confirm(`Tirar ${x.nome} da lista?`) ? q(sb.rpc('transf_tirar', { p_id: x.id })) : false; });
   faz('[data-tr-carga]', () => { F.carga = true; }); faz('[data-tr-volta]', () => { F.carga = false; }); faz('[data-tr-todos]', () => q(sb.rpc('transf_marcar', { p_ids: its.map((x) => x.id), p_ok: true })));
@@ -892,7 +893,7 @@ async function trImagem(c, obs) {
     let y = 442; T('Código', X, y, '600 24px Barlow', '#6B6358'); T('Produto', M + CP, y, '600 24px Barlow', '#6B6358'); T('Quantidade', L - M, y, '600 24px Barlow', '#6B6358', 'right'); y += 18; risco(y); y += 46;
     its.forEach((i) => { if (c.lista) { x.strokeStyle = '#3B2A12'; x.lineWidth = 3; x.strokeRect(M + 2, y - 27, 32, 32); } T(i.cod, X, y, FN, '#0E6B34'); i.qtd.forEach((l, k) => T(l, L - M, y + k * 36, FQ, i.sem ? '#B3401F' : '#0B3D22', 'right'));
       let z = y; i.nome.forEach((l) => { T(l, M + CP, z, FN, '#3B2A12'); z += 36; }); i.obs.forEach((l) => { T(l, M + CP, z, FT, '#6B6358'); z += 32; }); y = Math.max(z, y + i.qtd.length * 36) - 14; risco(y); y += 46; });
-    y += 4; T(`${its.length} produto${its.length > 1 ? 's' : ''} ${c.lista ? 'para carregar' : 'nesta carga'}`, M, y, '600 30px Barlow', '#0B3D22'); y += 46;
+    y += 4; T(`${its.length} produto${its.length > 1 ? 's' : ''} ${c.lista ? 'para carregar' : 'nesta carga'}`, M, y, '600 30px Barlow', '#0B3D22'); y += 46; const pes = pesoTx(c.itens); if (pes) { T(`Peso total: ${pes}`, M, y, '600 30px Barlow', '#0E6B34'); y += 46; }
     if (!c.lista && trND(c)) { y += 6; T('Motorista:', M, y, FT, '#3B2A12'); x.fillStyle = '#8A8172'; x.fillRect(M + 140, y + 4, 580, 2); y += 44; }
     [['Motorista', trND(c) ? '' : c.motorista], ['Quem carregou', c.carregou]].forEach(([l, v]) => { if (v) { quebra(`${l}: ${v}`, FT, L - 2 * M).forEach((t) => { T(t, M, y, FT, '#3B2A12'); y += 36; }); } });
     if (c.lista) ['Motorista', 'Quem carregou'].forEach((l) => { y += 14; T(l + ':', M, y, FT, '#3B2A12'); x.fillStyle = '#8A8172'; x.fillRect(M + 200, y + 4, 520, 2); y += 40; });
@@ -934,7 +935,7 @@ function imprimeLista(c, obs) { // folha própria para o papel: a tabela continu
   f.innerHTML = `<header><img src="logo.png" alt=""><div><h1>Lista para carregar</h1><p>Transferência entre lojas · ${trHora(c.saiu_em)}</p></div></header>
 <p class="tf-rota">Sai de <b>${esc(curtoUnid(c.origem))}</b> &nbsp;➜&nbsp; vai para <b>${esc(curtoUnid(c.origem === 'ita' ? 'pa' : 'ita'))}</b></p>
 <table><thead><tr><th></th><th>Código</th><th>Produto</th><th>Quantidade</th></tr></thead><tbody>${c.itens.map((i) => `<tr><td><i></i></td><td>${esc(i.codigo || '—')}</td><td><b>${esc(i.nome)}</b>${i.obs ? `<small>Obs.: ${esc(i.obs)}</small>` : ''}</td><td><b>${esc(i.qtd || '________')}</b></td></tr>`).join('')}</tbody></table>
-<div class="tf-fim"><p>${c.itens.length} produto${c.itens.length > 1 ? 's' : ''} para carregar</p><p class="tf-ass"><span>Motorista:</span><span>Quem carregou:</span></p><div class="tf-obs"><small>Observação</small>${esc(obs || '').replace(/\n/g, '<br>')}</div></div>`;
+<div class="tf-fim"><p>${c.itens.length} produto${c.itens.length > 1 ? 's' : ''} para carregar${pesoTx(c.itens) ? ` · <b>peso total ${pesoTx(c.itens)}</b>` : ''}</p><p class="tf-ass"><span>Motorista:</span><span>Quem carregou:</span></p><div class="tf-obs"><small>Observação</small>${esc(obs || '').replace(/\n/g, '<br>')}</div></div>`;
   soltaFolha(f);
 }
 function soltaFolha(f) {
@@ -993,7 +994,7 @@ async function vPedidos() {
   const dt = (em) => new Date(em).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' });
   const chip = (at, v, l, on) => `<button type="button" role="tab" class="chip-btn ${on ? 'on' : ''}" ${at}="${v}">${l}</button>`;
   const item = (x) => { const [sl, sc] = PC_ST[x.status] || PC_ST.novo;
-    return `<div class="pc-it" data-pc="${x.id}"><div class="pc-cab"><div class="pc-nome"><b>${esc(x.nome)}</b><small>${[x.codigo ? 'Cód. ' + esc(x.codigo) : '', esc(curtoUnid(x.unidade)), x.qtd ? 'pediu <b>' + esc(x.qtd) + '</b>' : ''].filter(Boolean).join(' · ')}</small></div>
+    return `<div class="pc-it" data-pc="${x.id}"><div class="pc-cab"><div class="pc-nome"><b>${esc(x.nome)}</b><small>${[x.codigo ? 'Cód. ' + esc(x.codigo) : '', esc(curtoUnid(x.unidade)), x.qtd ? 'pediu <b>' + esc(x.qtd) + '</b>' : '', pesoTx([x])].filter(Boolean).join(' · ')}</small></div>
 <div class="pc-chips">${x.urgente && x.status === 'novo' ? '<span class="chip al">Urgente</span>' : ''}${x.tipo === 'novidade' ? '<span class="chip pc-nov">Produto novo</span>' : ''}<span class="chip ${sc}">${sl}</span></div></div>
 ${x.obs ? `<div class="pc-obs">${esc(x.obs).replace(/\n/g, '<br>')}</div>` : ''}
 ${gere && x.estoque != null ? `<div class="pc-est">${ic('box', 15)} No Órix: <b>${nq(x.estoque, 1)}</b> em estoque${Number(x.a_receber) > 0 ? ` · <b>${nq(x.a_receber, 1)}</b> já a caminho` : ' · nada a caminho'}</div>` : ''}
@@ -1007,7 +1008,7 @@ ${x.meu && x.status === 'novo' && !x.resp_nome ? '<button class="btn sec sg-b" d
   shell('pedidos', `${topo('Pedidos de compra', 'Faltou produto ou o cliente procurou algo que não temos? Avise aqui.', `<button class="btn sec" id="pc-varios">${ic('plus', 18)} Pedir vários</button> <button class="btn" id="pc-novo">${ic('plus', 18)} Pedir produto</button>`, false)}${P.copias ? abasPc(F, P.chegando) : gere ? cgAbas(F, 0) : ''}
 <div class="card pad pc-fil"><div>${PC_FIL.map(([k, l]) => chip('data-pc-f', k, `${l} (${base.filter((x) => noFil(x, k)).length})`, F.st === k)).join('')}</div>
 <div>${[['', 'Todos'], ['trabalha', 'Já trabalhamos'], ['novidade', 'Produtos novos']].map(([k, l]) => chip('data-pc-t', k, l, F.tipo === k)).join('')}<i></i>${[['', 'As duas lojas'], ...S.unidades.map((u) => [u.id, curtoUnid(u.id)])].map(([k, l]) => chip('data-pc-u', k, esc(l), F.u === k)).join('')}</div></div>
-<div class="card pad">${vis.map(item).join('') || `<div class="vazio">${F.st === 'novo' ? 'Nenhum pedido esperando.' : 'Nada por aqui.'}</div>`}</div>`);
+<div class="card pad">${vis.map(item).join('') || `<div class="vazio">${F.st === 'novo' ? 'Nenhum pedido esperando.' : 'Nada por aqui.'}</div>`}${pesoLn(vis)}</div>`);
   const liga = (a, k) => $app.querySelectorAll(`[${a}]`).forEach((b) => (b.onclick = () => { F[k] = b.getAttribute(a); render(); }));
   ligaAbasPc(F); liga('data-pc-f', 'st'); liga('data-pc-t', 'tipo'); liga('data-pc-u', 'u');
   const nv = document.getElementById('pc-novo'); if (nv) nv.onclick = () => abrirPedido(); document.getElementById('pc-varios').onclick = () => abrirVarios(); cgLigaAbas(F);
@@ -1023,10 +1024,23 @@ ${x.meu && x.status === 'novo' && !x.resp_nome ? '<button class="btn sec sg-b" d
 /* ---- cargas: o comprador junta os pedidos das duas lojas por fornecedor e fecha o peso do caminhão ---- */
 const cgKg = (v) => Number(v || 0).toLocaleString('pt-BR', { maximumFractionDigits: 1 }) + ' kg';
 const cgN = (v) => { const x = orNum(v); return x || null; };
-function cgPesoNome(p) { // peso escrito no nome do produto; remédio "até 40KG" não vale
-  const t = String(p.nome || '').toUpperCase(); if (/\bGRANEL\b/.test(t)) return p.un === 'KGS' ? 1 : null; if (/\d\s*(MG|ML)\b|COMP\b|\d\s*(A|ATE|ATÉ|-)\s*\d+\s*KG/.test(t)) return null;
-  const m = t.match(/(\d+(?:[.,]\d+)?)\s*(KG|KGS|GR|G|GRS)\b/); if (!m) return null; const v = parseFloat(m[1].replace(',', '.')); return /^K/.test(m[2]) ? v : v / 1000;
+/* peso escrito no nome do produto, somado embaixo de pedidos, notas e entregas.
+   Não conta o que só cita kg: balança, comedouro, concha, remédio por peso do animal. */
+const PESO_UN = {};
+function cgPesoNome(p) {
+  const t = String(p.nome || '').toUpperCase(), gra = p.un === 'KGS' ? 1 : p.un === 'GRS' ? 0.001 : null; if (/GRANEL/.test(t)) return gra;
+  if (/^(BALAN|COMED|BEBED|CONCHA|GUIA|FORMA |REGULADOR|BOMBA|COLEIRA|DOSADOR|DESSORADOR|PRENSADOR|CATETER|CAIXA DE ISOPOR|SACO (PARA |SILAGEM))/.test(t) || /\d\s*(MG|ML)\b|\bCOMP(\b|RIMIDO)|CAPSULA|\d\s*(A|ATE|ATÉ|-)\s*\d+([.,]\d+)?\s*KG|\s(ATE|ATÉ|ACIMA)\s|KG\/H/.test(t)) return null;
+  const m = t.match(/(\d+(?:[.,]\d+)?)\s*KGS?(?![A-Z])/), g = !m && t.match(/(\d+(?:[.,]\d+)?)(?:\s*GRS?|G)(?![A-Z])/), v = m || g; return v ? parseFloat(v[1].replace(',', '.')) * (m ? 1 : 0.001) : gra;
 }
+function pesoItem(i) {
+  const nome = i.nome || i.n, un = i.un || i.u || PESO_UN[i.codigo || i.c], q0 = i.qtd ?? i.q, p = cgPesoNome({ nome, un }); if (p == null) return null; if (typeof q0 === 'number') return p * q0;
+  const t = String(q0 || ''), k = t.match(/(\d+(?:[.,]\d+)?)\s*(kgs?|quilos?)\b/i); if (k) return orNum(k[1]);
+  if (/fardo|\bfds?\b|pal+et|caixa|\bcxs?\b/i.test(t) || (/\bsa?c/i.test(t) && /GRANEL/i.test(nome))) return null; const n = t.match(/\d[\d.,]*/); return n && orNum(n[0]) ? p * orNum(n[0]) : null;
+}
+function pesoTx(l) { // vazio quando nada tem peso no nome
+  let kg = 0, sem = 0; (l || []).forEach((i) => { const p = pesoItem(i); if (p == null) sem++; else kg += p; }); if (kg < 0.05) return ''; return cgKg(kg) + (sem ? ` (${sem} produto${sem > 1 ? 's' : ''} sem peso informado)` : '');
+}
+const pesoLn = (l) => { const t = pesoTx(l); return t ? `<div class="pes"><span>Peso total</span><b>${t.replace(' (', '</b> <small>(')}${t.includes(' (') ? '</small>' : '</b>'}</div>` : ''; };
 const cgCada = (i) => (i.p == null ? null : i.un === 'fardo' ? (i.fd ? i.p * i.fd : null) : i.p);
 const cgTot = (i) => (i.ita || 0) + (i.pa || 0);
 function cgSoma(l) { const s = { kg: 0, ita: 0, pa: 0, sem: 0, n: 0 }; l.forEach((i) => { const t = cgTot(i); if (!t) return; s.n++; const k = cgCada(i); if (k == null) { s.sem++; return; } s.kg += k * t; s.ita += k * (i.ita || 0); s.pa += k * (i.pa || 0); }); return s; }
@@ -1098,10 +1112,10 @@ ${campo(k, 'p', i.p, i.un === 'fardo' ? 'kg do pacote' : 'kg de cada')}</label>$
 }
 /* escolher vários de uma vez: a equipe digita a quantidade; na carga, só marca */
 async function escolheVarios({ titulo, fab, fora, marca, topoHTML = '', botao, feito }) {
-  const w = enModal(`<h2 style="font-size:24px">${titulo}</h2>${topoHTML}<div class="pc-dois" style="margin:10px 0"><label class="campo">Fornecedor ou marca<select class="inp" data-f></select></label><label class="campo">Procurar<input class="inp" type="search" data-b placeholder="Nome ou código" autocomplete="off"></label></div><div class="cg-v"><div class="vazio">Carregando…</div></div><div class="acoes" style="justify-content:flex-end;margin-top:12px"><button type="button" class="btn sec" data-x>Cancelar</button><button type="button" class="btn" data-ok disabled></button></div>`, 'pc-larga');
+  const w = enModal(`<h2 style="font-size:24px">${titulo}</h2>${topoHTML}<div class="pc-dois" style="margin:10px 0"><label class="campo">Fornecedor ou marca<select class="inp" data-f></select></label><label class="campo">Procurar<input class="inp" type="search" data-b placeholder="Nome ou código" autocomplete="off"></label></div><div class="cg-v"><div class="vazio">Carregando…</div></div><div data-pe></div><div class="acoes" style="justify-content:flex-end;margin-top:12px"><button type="button" class="btn sec" data-x>Cancelar</button><button type="button" class="btn" data-ok disabled></button></div>`, 'pc-larga');
   let L; try { L = await pcProdutos(); } catch (e) { erro(e); w.remove(); return; } const Q = new Map(), sf = w.querySelector('[data-f]'), bu = w.querySelector('[data-b]'), cx = w.querySelector('.cg-v'), ok = w.querySelector('[data-ok]');
   const fs = {}; L.forEach((p) => { if (p.fabricante) fs[p.fabricante] = (fs[p.fabricante] || 0) + 1; }); sf.innerHTML = '<option value="">Todos</option>' + Object.keys(fs).sort((a, b) => a.localeCompare(b, 'pt-BR')).map((f) => `<option value="${esc(f)}" ${f === fab ? 'selected' : ''}>${esc(tituloCase(f))} (${fs[f]})</option>`).join('');
-  const conta = () => { ok.disabled = !Q.size; ok.textContent = `${botao || 'Adicionar'}${Q.size ? ` (${Q.size})` : ''}`; };
+  const conta = () => { ok.disabled = !Q.size; ok.textContent = `${botao || 'Adicionar'}${Q.size ? ` (${Q.size})` : ''}`; if (!marca) w.querySelector('[data-pe]').innerHTML = pesoLn([...Q.values()].map((x) => ({ nome: x.p.nome, un: x.p.un, qtd: x.q }))); };
   const pinta = () => { const t = semAcento(bu.value).replace(/[^a-z0-9]+/g, ' ').split(' ').filter(Boolean); if (!sf.value && t.join('').length < 2) { cx.innerHTML = `<div class="vazio">${Q.size ? `${Q.size} escolhido${Q.size > 1 ? 's' : ''}. ` : ''}Escolha o fornecedor ou procure pelo nome.</div>`; return; }
     const l = L.filter((p) => (!sf.value || p.fabricante === sf.value) && !(fora && fora.has(p.codigo)) && t.every((k) => p._k.includes(' ' + k))).slice(0, 150);
     cx.innerHTML = l.map((p, i) => `<label><span><b>${esc(p.nome)}</b><small>Cód. ${esc(p.codigo)}</small></span>${marca ? `<input type="checkbox" data-i="${i}" ${Q.has(p.codigo) ? 'checked' : ''}>` : `<input class="inp" data-i="${i}" maxlength="40" placeholder="Qtd." value="${esc(Q.has(p.codigo) ? Q.get(p.codigo).q : '')}" aria-label="Quantidade de ${esc(p.nome)}">`}</label>`).join('') || '<div class="vazio">Nada encontrado.</div>';
@@ -1282,7 +1296,7 @@ const orDesc = (base, d, t) => Math.min(base, orR(t === 'r' ? orNum(d) : (base *
 function orConta(o) {
   let bruto = 0, liq = 0; const it = o.itens.map((i) => { const b = orR(orNum(i.qtd) * orNum(i.preco)), d = orDesc(b, i.desc, i.dt); bruto += b; liq += b - d; return { b, d, t: orR(b - d) }; });
   bruto = orR(bruto); liq = orR(liq); const dg = orDesc(liq, o.desc, o.dt), fr = orR(orNum(o.frete)), desc = orR(bruto - liq + dg);
-  return { it, bruto, desc, frete: fr, total: orR(liq - dg + fr), pc: bruto ? (desc / bruto) * 100 : 0 };
+  return { it, peso: o.itens, bruto, desc, frete: fr, total: orR(liq - dg + fr), pc: bruto ? (desc / bruto) * 100 : 0 };
 }
 const orDia = (d) => (d ? `${d.slice(8, 10)}/${d.slice(5, 7)}/${d.slice(0, 4)}` : '');
 const orCel = (c) => { let x = String(c || '').replace(/\D/g, ''); if (/^55\d{10,11}$/.test(x)) x = x.slice(2); return /^\d{10,11}$/.test(x) ? x : ''; };
@@ -1309,7 +1323,7 @@ function orAnalise(o) {
   const comCusto = it.filter((r) => r.cu != null), vc = comCusto.reduce((s, r) => s + r.v, 0), custo = o.itens.reduce((s, i, n) => s + (it[n].cu != null ? it[n].cu * orNum(i.qtd) : 0), 0);
   return { it, custo, lucro: vc - custo, mg: vc ? ((vc - custo) / vc) * 100 : null, sem: it.length - comCusto.length, com: orR(it.reduce((s, r) => s + r.com, 0)) };
 }
-const orResumo = (c) => `<div><span>Produtos</span><span>${brl(c.bruto)}</span></div>${c.desc ? `<div class="or-des"><span>Desconto (${nq(c.pc, c.pc < 1 ? 2 : 1)}%)</span><span>− ${brl(c.desc)}</span></div>` : ''}${c.frete ? `<div><span>Frete</span><span>${brl(c.frete)}</span></div>` : ''}<div class="or-tt"><span>Total</span><b>${brl(c.total)}</b></div>`;
+const orResumo = (c) => `<div><span>Produtos</span><span>${brl(c.bruto)}</span></div>${c.desc ? `<div class="or-des"><span>Desconto (${nq(c.pc, c.pc < 1 ? 2 : 1)}%)</span><span>− ${brl(c.desc)}</span></div>` : ''}${c.frete ? `<div><span>Frete</span><span>${brl(c.frete)}</span></div>` : ''}<div class="or-tt"><span>Total</span><b>${brl(c.total)}</b></div>${pesoLn(c.peso)}`;
 
 async function vOrcamentos() {
   const [P] = await Promise.all([q(sb.rpc('orcamentos_painel')), D.unidades()]); const F = S._or && S._or.de === S.me.id ? S._or : (S._or = { de: S.me.id, st: P.lista.some((o) => o.decide && o.status === 'pendente') ? 'pendente' : 'anda', busca: '' }); S._orAp = P.direto;
@@ -1418,7 +1432,7 @@ const orQt = (i) => { const n = Number(i.qtd), u = OR_UN[i.un]; return `${nq(n, 
 function orTexto(o) {
   const c = orConta(o), nome = nomeSaudacao(o.cliente);
   return [`Olá, *${nome}*! Tudo bem?`, `Segue o seu orçamento da *Rede do Campo - Trato Bom* (nº ${o.id}):`, '', ...o.itens.map((i, k) => `▪️ *${i.nome}*\n${orQt(i)} x ${brl(i.preco)}${c.it[k].d ? ` (desconto ${brl(c.it[k].d)})` : ''} = *${brl(c.it[k].t)}*`), '',
-    c.desc ? `Produtos: ${brl(c.bruto)}\nDesconto: ${brl(c.desc)}` : null, c.frete ? `Frete: ${brl(c.frete)}` : null, `*TOTAL: ${brl(c.total)}*`, '', `Pagamento: ${o.pagamento}`, `Válido até ${orDia(o.validade)}`, o.endereco ? `Endereço: ${o.endereco}` : null, o.obs ? `Obs.: ${o.obs}` : null, '', 'Posso separar para você?', `${o.autor_nome} · Loja ${curtoUnid(o.unidade)}`].filter((x) => x !== null).join('\n');
+    c.desc ? `Produtos: ${brl(c.bruto)}\nDesconto: ${brl(c.desc)}` : null, c.frete ? `Frete: ${brl(c.frete)}` : null, `*TOTAL: ${brl(c.total)}*`, pesoTx(o.itens) ? `Peso total: ${pesoTx(o.itens)}` : null, '', `Pagamento: ${o.pagamento}`, `Válido até ${orDia(o.validade)}`, o.endereco ? `Endereço: ${o.endereco}` : null, o.obs ? `Obs.: ${o.obs}` : null, '', 'Posso separar para você?', `${o.autor_nome} · Loja ${curtoUnid(o.unidade)}`].filter((x) => x !== null).join('\n');
 }
 /* imagem do orçamento, desenhada aqui mesmo (nada sai do aparelho até a pessoa enviar) */
 async function orImagem(o) {
@@ -1437,6 +1451,7 @@ async function orImagem(o) {
     y += 8; const lt = (a, b, cor) => { T(a, M, y, '400 28px Barlow', cor); T(b, L - M, y, '600 28px Barlow', cor, 'right'); y += 42; };
     if (c.desc || c.frete) lt('Produtos', brl(c.bruto), '#3B2A12'); if (c.desc) lt('Desconto', '− ' + brl(c.desc), '#0E6B34'); if (c.frete) lt('Frete', brl(c.frete), '#3B2A12');
     x.fillStyle = '#0B3D22'; x.beginPath(); if (x.roundRect) x.roundRect(M, y - 14, L - 2 * M, 96, 18); else x.rect(M, y - 14, L - 2 * M, 96); x.fill(); T('TOTAL', M + 30, y + 48, `700 42px ${BC}`, '#fff'); T(brl(c.total), L - M - 30, y + 52, `700 54px ${BC}`, '#F1D016', 'right'); y += 136;
+    if (pesoTx(o.itens)) { T(`Peso total: ${pesoTx(o.itens)}`, M, y, '600 28px Barlow', '#0E6B34'); y += 42; }
     T(`Pagamento: ${o.pagamento}`, M, y, '600 28px Barlow', '#3B2A12'); y += 42; ob.forEach((l) => { T(l, M, y, FT, '#3B2A12'); y += 36; }); y += 10; T(`${o.autor_nome} · Loja ${curtoUnid(o.unidade)}`, M, y, FT, '#6B6358'); return y + 50;
   };
   cv.width = L; cv.height = 10; cv.height = desenha(); desenha();
@@ -4468,7 +4483,7 @@ const ccVenc = (p) => `${p.parc ? `Parcela ${p.parc} · ` : ''}${p.atraso ? 'ven
 const ccTit = (n) => `${n.nf ? 'Nota' : 'Título'} ${n.nota}${n.emissao && n.emissao > '2015' ? ` · compra em ${dataBR(n.emissao)}` : ''}`;
 function ccTexto(cliente, unidade, c) {
   return [`Olá, *${nomeSaudacao(cliente)}*! Tudo bem?`, `Segue a sua conta na *Rede do Campo - Trato Bom* (${curtoUnid(unidade)}):`, '',
-    ...c.ns.flatMap((n) => [`🧾 *${ccTit(n)}*`, ...n.itens.map((i) => `▪️ ${ccQt(i)} ${i.n} · ${brl(i.v)}`), n.itens.length > 1 ? `Total da nota: ${brl(n.total)}` : null, ...n.ps.map((p) => `➡️ ${ccVenc(p)}: *${brl(p.v)}*`), '']),
+    ...c.ns.flatMap((n) => [`🧾 *${ccTit(n)}*`, ...n.itens.map((i) => `▪️ ${ccQt(i)} ${i.n} · ${brl(i.v)}`), n.itens.length > 1 ? `Total da nota: ${brl(n.total)}` : null, pesoTx(n.itens) ? `Peso: ${pesoTx(n.itens)}` : null, ...n.ps.map((p) => `➡️ ${ccVenc(p)}: *${brl(p.v)}*`), '']),
     c.vencido > 0.004 && c.vencido < c.total - 0.004 ? `Vencido: ${brl(c.vencido)}\nA vencer: ${brl(c.total - c.vencido)}` : null, `*${c.rot.toUpperCase()}: ${brl(c.total)}*`, c.juros ? '_Valores vencidos já com juros._' : null, '', 'Se já fez o pagamento, por favor desconsidere. Qualquer dúvida, estamos à disposição. 🙏', '🌱 Rede do Campo - Trato Bom'].filter((x) => x !== null).join('\n');
 }
 /* desenhada aqui mesmo, nada sai do aparelho até a pessoa enviar. Conta comprida vira mais de uma imagem. */
@@ -4482,6 +4497,7 @@ async function ccImagens(cliente, unidade, c) {
     B.push({ h: 66, nota: 1, f: (x, y, T) => { x.fillStyle = '#EAF3E6'; x.fillRect(M, y, L - 2 * M, 50); T(ccTit(n), M + 16, y + 34, FN, '#0B3D22'); } });
     n.itens.forEach((i) => { const nm = quebra(i.n, FN, L - 2 * M - 220); B.push({ h: nm.length * 34 + 48, f: (x, y, T) => { T(brl(i.v), L - M, y + 26, FN, '#3B2A12', 'right'); nm.forEach((l, k) => T(l, M, y + 26 + k * 34, FN, '#3B2A12')); T(`${ccQt(i)}${Number(i.q) !== 1 && Number(i.q) > 0 ? ` x ${brl(i.v / i.q)}` : ''}`, M, y + 24 + nm.length * 34, FT, '#6B6358'); } }); });
     if (n.itens.length > 1) B.push({ h: 44, f: (x, y, T) => { T('Total da nota', M, y + 26, FT, '#6B6358'); T(brl(n.total), L - M, y + 26, FT, '#6B6358', 'right'); } });
+    if (pesoTx(n.itens)) B.push({ h: 44, f: (x, y, T) => T(`Peso: ${pesoTx(n.itens)}`, M, y + 26, FT, '#6B6358') });
     n.ps.forEach((p, k) => B.push({ h: k === n.ps.length - 1 ? 74 : 44, f: (x, y, T) => { const cor = p.atraso ? '#B3261E' : '#0E6B34', t = ccVenc(p); T(t[0].toUpperCase() + t.slice(1), M, y + 26, FN, cor); T(brl(p.v), L - M, y + 26, '600 32px Barlow', cor, 'right'); } })); });
   const cl = quebra(cliente, FC, L - 2 * M), CAB = 330 + cl.length * 50, PE = 300, MAX = 5200, pgs = [[]]; let h = CAB + PE;
   const inteira = (k) => { let s = B[k].h, j = k + 1; while (B[j] && !B[j].nota) s += B[j++].h; return s <= MAX - CAB - PE ? s : B[k].h + (B[k + 1] ? B[k + 1].h : 0); }; // a nota só é partida se não couber sozinha
@@ -4511,7 +4527,7 @@ async function abreContaCliente(g, ts, cel, soVenc, marca, itens) {
     const c = ccMonta(qual === 'v' ? vencidos : ts, IT), nome = tituloCase(g.cliente), texto = ccTexto(g.cliente, g.unidade, c), eu = ++vez, longo = encodeURIComponent(texto).length > 6000;
     cx.innerHTML = `${temOs2 ? `<div class="pc-chips" style="margin-bottom:10px"><button type="button" class="chip-btn ${qual === 'v' ? 'on' : ''}" data-q="v">Só o vencido</button><button type="button" class="chip-btn ${qual === 't' ? 'on' : ''}" data-q="t">Tudo em aberto</button></div>` : ''}
 ${c.sem ? `<div class="aviso laranja" style="margin:0 0 10px">${ic('info')}<div>${c.sem > 1 ? `${c.sem} notas vão` : '1 nota vai'} sem os produtos, porque o Órix não informou.</div></div>` : ''}
-<div class="cc-lista">${c.ns.map((n) => `<div class="cc-n"><b>${esc(ccTit(n))}</b>${n.itens.map((i) => `<div><span>${esc(ccQt(i))} · ${esc(i.n)}</span><span>${brl(i.v)}</span></div>`).join('')}${n.ps.map((p) => `<div class="${p.atraso ? 'cc-at' : 'cc-ok'}"><span>${esc(ccVenc(p))}</span><b>${brl(p.v)}</b></div>`).join('')}</div>`).join('')}</div>
+<div class="cc-lista">${c.ns.map((n) => `<div class="cc-n"><b>${esc(ccTit(n))}</b>${n.itens.map((i) => `<div><span>${esc(ccQt(i))} · ${esc(i.n)}</span><span>${brl(i.v)}</span></div>`).join('')}${pesoTx(n.itens) ? `<div><span>Peso: ${pesoTx(n.itens)}</span></div>` : ''}${n.ps.map((p) => `<div class="${p.atraso ? 'cc-at' : 'cc-ok'}"><span>${esc(ccVenc(p))}</span><b>${brl(p.v)}</b></div>`).join('')}</div>`).join('')}</div>
 <div class="cc-tot"><span>${c.rot}</span><b>${brl(c.total)}</b></div>
 <div class="or-env" style="display:flex;flex-direction:column;gap:8px"><button type="button" class="btn or-zap" id="cc-img" disabled>${ic('chat', 20)} <span>Preparando a imagem…</span></button><small id="cc-dica"></small><button type="button" class="btn sec" id="cc-tx">${ic('chat', 20)} Enviar em texto no WhatsApp</button><button type="button" class="btn sec" id="cc-cp">Copiar texto</button><small>${cel ? 'O texto abre direto na conversa do cliente.' : 'Cliente sem celular salvo: você escolhe o contato.'}</small></div>`;
     cx.querySelectorAll('[data-q]').forEach((b) => (b.onclick = () => { qual = b.dataset.q; pinta(); }));
