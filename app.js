@@ -499,6 +499,7 @@ const enQt = (v) => Number(v || 0).toLocaleString('pt-BR', { maximumFractionDigi
 const enSemRede = (e) => !navigator.onLine || /failed to fetch|load failed|network|fetch/i.test((e && e.message) || String(e));
 const enDia = (d) => { const h = hojeISO(); if (d === h) return 'Hoje'; const x = new Date(d + 'T12:00:00'), a = new Date(h + 'T12:00:00'), n = Math.round((x - a) / 864e5); return n === 1 ? 'Amanhã' : `${['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'][x.getDay()]}, ${dataBR(d).slice(0, 5)}`; };
 const enPag = (e) => (e.pag === 'pago' ? '<span class="chip ok">Já pago</span>' : e.pag === 'prazo' ? '<span class="chip cinza">A prazo</span>' : `<span class="chip sol">Receber ${brl(e.receber)} · ${EN_FORMA[e.forma] || ''}</span>`);
+const enRota = (e) => 'https://www.google.com/maps/dir/?api=1&travelmode=driving&dir_action=navigate&destination=' + encodeURIComponent(e.replace(/\s+/g, ' ').trim() + (/\b(MG|SP|RJ)\b/i.test(e) ? '' : ', MG')); // abre já na rota
 /* fila do celular */
 function enFila(modo, f) {
   return new Promise((ok, no) => { const r = indexedDB.open('silo-entregas', 1); r.onupgradeneeded = () => r.result.createObjectStore('fila', { keyPath: 'uid' }); r.onerror = () => no(r.error);
@@ -546,7 +547,7 @@ async function vEntregas() {
 <div class="en-ch">${enPag(x)}${x.troco ? `<span class="chip cinza">Levar troco para ${brl(x.troco)}</span>` : ''}${x.sem_venda && x.status !== 'cancelada' ? '<span class="chip al">Venda cancelada no Órix</span>' : ''}</div>
 ${x.obs ? `<p class="en-obs">${esc(x.obs)}</p>` : ''}
 ${f && f.erro ? `<div class="aviso laranja" style="margin:10px 0 0">${ic('info')}<div>${esc(f.erro)}<br><button type="button" class="lnk" data-en-re>Tentar de novo</button> · <button type="button" class="lnk" data-en-desc>Descartar registro</button></div></div>` : ''}
-${['aguardando', 'rota', 'voltou'].includes(x.status) ? `<div class="en-lk"><a class="btn sec sg-b" target="_blank" rel="noopener" href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(x.endereco)}">${ic('pin', 16)} Mapa</a>${fone.length >= 10 ? `<a class="btn sec sg-b" href="tel:${fone}">Ligar</a><a class="btn sec sg-b" target="_blank" rel="noopener" href="https://wa.me/55${fone.replace(/^55(?=\d{10,11}$)/, '')}">WhatsApp</a>` : ''}</div>` : ''}
+${['aguardando', 'rota', 'voltou'].includes(x.status) ? `<div class="en-lk"><a class="btn sg-b en-ir" target="_blank" rel="noopener" href="${enRota(x.endereco)}">${ic('pin', 16)} Ir</a>${fone.length >= 10 ? `<a class="btn sec sg-b" href="tel:${fone}">Ligar</a><a class="btn sec sg-b" target="_blank" rel="noopener" href="https://wa.me/55${fone.replace(/^55(?=\d{10,11}$)/, '')}">WhatsApp</a>` : ''}</div>` : ''}
 <details data-en-d ${F.ab.has(x.id) ? 'open' : ''}><summary class="lnk">Produtos e histórico</summary>
 ${its || x.produtos ? `<div class="pc-lst">${its}${x.produtos ? `<div><span>${esc(x.produtos)}</span></div>` : ''}</div>` : '<p class="en-obs">Os produtos desta nota ainda não chegaram do Órix.</p>'}
 <div class="en-h">${x.eventos.map((v) => `<div><span><b>${EN_EV[v.t] || ''}</b> ${trHora(v.feito || v.em)} · ${esc(v.quem || '')}${v.obs ? `<small>${esc(v.obs)}</small>` : ''}</span>${v.foto ? `<button type="button" class="btn sec sg-b" data-en-foto="${esc(v.foto)}">Ver foto</button>` : ''}</div>`).join('')}</div>
