@@ -563,7 +563,7 @@ ${x.minha && x.status === 'rota' && !f ? `<div class="en-ac"><button type="butto
     return (['aguardando', 'voltou'].includes(F.aba) ? porDia(l) : l.map(cartao).join('')) || `<div class="card pad vazio">${t ? 'Nada encontrado nesta aba. Veja também as outras.' : { aguardando: 'Nenhuma entrega esperando.', rota: 'Nenhuma entrega na rua agora.', voltou: 'Nenhuma entrega voltou.', entregue: 'Nenhuma entrega nos últimos 30 dias.' }[F.aba] || 'Tudo conferido.'}</div>`; };
   shell('entregas', `${topo('Entregas', so ? 'Escolha o que vai levar e registre cada chegada.' : 'Monte a entrega e acompanhe até chegar no cliente.', so || !(P.lojas.length || me.is_vendedor) || (me.soLeitura && !me.unidade) ? '' : `<button type="button" class="btn" id="en-nova">${ic('plus', 18)} Nova entrega</button>`, false)}
 ${velho ? `<div class="aviso laranja" style="margin-bottom:14px">${ic('info')}<div><b>Sem internet.</b> Estas são as entregas que já estavam com você. Pode registrar normalmente: sobe quando o sinal voltar. Não feche o SILO.</div></div>` : ''}
-<div class="cor-abas" role="tablist">${abas.map(([k, l]) => `<button role="tab" data-en-aba="${k}" class="${F.aba === k ? 'on' : ''}">${l} (${L[k].length})</button>`).join('')}</div>
+${so ? '' : `<button type="button" class="btn sec" id="en-rel" style="margin-bottom:14px">${ic('print', 18)} Relatório</button>`}<div class="cor-abas" role="tablist">${abas.map(([k, l]) => `<button role="tab" data-en-aba="${k}" class="${F.aba === k ? 'on' : ''}">${l} (${L[k].length})</button>`).join('')}</div>
 <form class="nf-f" id="en-bf">${so ? '' : `<select class="inp" id="en-t" aria-label="Quem leva"><option value="">Todas</option>${[['ita', 'Loja Itanhandu'], ['pa', 'Loja Pouso Alto'], ['fabrica', 'Fábrica']].map(([v, l]) => `<option value="${v}" ${F.tipo === v ? 'selected' : ''}>${l}</option>`).join('')}</select>`}<input class="inp" type="search" id="en-b" value="${esc(F.busca)}" placeholder="Cliente, endereço ou nota" aria-label="Buscar entrega"><button class="btn sec" type="submit">Buscar</button></form>
 <div id="en-l">${lista()}</div>
 ${F.aba === 'levar' ? `<div class="en-sai" id="en-sai" ${F.sel.size ? '' : 'hidden'}><button type="button" class="btn">Sair com ${F.sel.size}</button></div>` : ''}`);
@@ -573,7 +573,7 @@ ${F.aba === 'levar' ? `<div class="en-sai" id="en-sai" ${F.sel.size ? '' : 'hidd
   document.getElementById('en-bf').onsubmit = (e) => { e.preventDefault(); F.busca = document.getElementById('en-b').value.trim(); render(); };
   document.getElementById('en-b').onsearch = (e) => { if (!e.target.value && F.busca) { F.busca = ''; render(); } };
   const tp = document.getElementById('en-t'); if (tp) tp.onchange = () => { F.tipo = tp.value; render(); };
-  const nv = document.getElementById('en-nova'); if (nv) nv.onclick = () => enEscolheVenda(P, quem);
+  const rl = document.getElementById('en-rel'); if (rl) rl.onclick = enRelatorio; const nv = document.getElementById('en-nova'); if (nv) nv.onclick = () => enEscolheVenda(P, quem);
   cada('[data-en-d]', (d) => (d.ontoggle = () => { const id = de(d).id; d.open ? F.ab.add(id) : F.ab.delete(id); }));
   cada('[data-en-ed]', (b) => (b.onclick = () => enForm(P, quem, de(b), null)));
   cada('[data-en-foto]', (b) => (b.onclick = () => { const x = de(b); enVerFoto(x, x.eventos.find((v) => v.foto === b.dataset.enFoto)); }));
@@ -593,6 +593,79 @@ async function enVerFoto(x, v) {
   const w = enModal(`<h2 style="font-size:24px">${esc(x.cliente)}</h2><p style="color:var(--suave)">${EN_EV[v.t]} · ${trHora(v.feito || v.em)} · ${esc(v.quem || '')}<br>Chegou no sistema em ${trHora(v.em)}</p><div class="en-ft">Carregando a foto…</div>
 <div class="acoes" style="justify-content:flex-end;margin-top:12px">${v.lat != null ? `<a class="btn sec" target="_blank" rel="noopener" href="https://www.google.com/maps/search/?api=1&query=${Number(v.lat)},${Number(v.lon)}">Onde foi tirada</a>` : '<small style="color:var(--suave)">Foto sem localização</small>'}<button type="button" class="btn" data-x>Fechar</button></div>`);
   try { const { data, error } = await sb.storage.from('entregas').createSignedUrl(v.foto, 3600); if (error) throw error; const i = new Image(); i.alt = 'Foto da entrega'; i.src = data.signedUrl; w.querySelector('.en-ft').replaceChildren(i); } catch (e) { w.querySelector('.en-ft').textContent = 'Não consegui abrir a foto. Tente de novo.'; }
+}
+/* ---- relatório das entregas: imprimir e mandar no WhatsApp ---- */
+const EN_SIT = { aguardando: 'Aguardando', rota: 'Na rua', entregue: 'Entregue', voltou: 'Não entregue', cancelada: 'Cancelada' };
+const enSit = (x) => (x.status === 'voltou' && x.motivo ? x.motivo : EN_SIT[x.status]);
+const enLeva = (x) => x.entregador || (x.tipo === 'fabrica' ? 'Fábrica' : 'Carro da loja');
+function enRelMonta(l) {
+  const c = (f) => l.filter(f).length, rec = l.filter((x) => x.status === 'entregue' && Number(x.recebido) > 0), soma = (a) => a.reduce((s, x) => s + Number(x.recebido), 0), P = {};
+  l.filter((x) => x.entregador && ['entregue', 'voltou'].includes(x.status)).forEach((x) => { const p = (P[x.entregador] = P[x.entregador] || { ok: 0, nao: 0, v: 0 }); if (x.status === 'entregue') { p.ok++; p.v += Number(x.recebido || 0); } else p.nao++; });
+  return { l, n: l.length, sit: Object.keys(EN_SIT).map((k) => [EN_SIT[k], c((x) => x.status === k)]).filter((a) => a[1]), formas: Object.keys(EN_FORMA).map((k) => [EN_FORMA[k], soma(rec.filter((x) => x.recebido_forma === k))]).filter((a) => a[1] > 0),
+    total: soma(rec), falta: soma(rec.filter((x) => !x.conferido)), quem: Object.entries(P).sort((a, b) => b[1].ok - a[1].ok) };
+}
+const enQuem = ([k, p]) => `${k}: ${p.ok} entregue${p.ok === 1 ? '' : 's'}${p.nao ? `, ${p.nao} não entregue${p.nao === 1 ? '' : 's'}` : ''}${p.v ? `, recebeu ${brl(p.v)}` : ''}`;
+function enRelTexto(r, per, filtro) {
+  return ['🚚 *Relatório de entregas*', per, filtro || null, '', `*${r.n} entrega${r.n === 1 ? '' : 's'}*`, ...r.sit.map(([k, n]) => `▪️ ${k}: ${n}`), ...(r.quem.length ? ['', '*Por entregador*', ...r.quem.map((q1) => '▪️ ' + enQuem(q1))] : []),
+    ...(r.total ? ['', `*Recebido na entrega: ${brl(r.total)}*`, ...r.formas.map(([k, v]) => `▪️ ${k}: ${brl(v)}`), r.falta ? `⚠️ Falta conferir: ${brl(r.falta)}` : '✅ Tudo conferido'] : []), '', '*Entregas*',
+    ...r.l.map((x) => `${x.status === 'entregue' ? '✅' : x.status === 'voltou' ? '❌' : '🕒'} ${dataBR(x.data).slice(0, 5)} · ${x.cliente}${x.nota ? ' · nota ' + x.nota : ''} · ${enSit(x)} · ${enLeva(x)}${Number(x.recebido) > 0 ? ' · ' + brl(x.recebido) : ''}`), '', '🌱 Rede do Campo - Trato Bom'].filter((x) => x !== null).join('\n');
+}
+function enRelImprime(r, per, filtro) {
+  document.querySelectorAll('.tr-folha').forEach((e) => e.remove()); const f = document.createElement('div'); f.className = 'tr-folha tf-cor tf-ent';
+  f.innerHTML = `<header><img src="logo.png" alt=""><div><h1>Relatório de entregas</h1><p>${esc(per)}${filtro ? ' · ' + esc(filtro) : ''}</p><p>Impresso em ${trHora(new Date())}</p></div></header>
+<p class="tf-qt"><b>${r.n} entrega${r.n === 1 ? '' : 's'}</b> · ${r.sit.map(([k, n]) => `${k}: ${n}`).join(' · ')}</p>
+<table><thead><tr><th></th><th>Dia</th><th>Cliente</th><th>Quem leva</th><th>Situação</th><th>Recebido</th></tr></thead><tbody>${r.l.map((x, i) => `<tr><td>${i + 1}</td><td>${dataBR(x.data).slice(0, 5)}</td><td><b>${esc(x.cliente)}</b><small>${esc(x.endereco)}</small><small>${x.nota ? `Nota ${esc(x.nota)} · ` : ''}${esc(curtoUnid(x.unidade))}${x.autor ? ` · lançada por ${esc(x.autor)}` : ''}</small></td><td>${esc(enLeva(x))}</td><td>${esc(enSit(x))}${x.status === 'entregue' && x.recebeu ? `<small>Recebeu: ${esc(x.recebeu)}</small>` : ''}${x.status !== 'voltou' && Number(x.tentativas) ? `<small>${x.tentativas} tentativa${x.tentativas > 1 ? 's' : ''} antes</small>` : ''}</td><td>${Number(x.recebido) > 0 ? `<b>${brl(x.recebido)}</b><small>${EN_FORMA[x.recebido_forma] || ''}${x.conferido ? '' : ' · falta conferir'}</small>` : x.pag === 'pago' ? 'já pago' : x.pag === 'prazo' ? 'a prazo' : `<small>a receber ${brl(x.receber)}</small>`}</td></tr>`).join('')}</tbody></table>
+<div class="tf-fim">${r.quem.map((k) => `<p>${esc(enQuem(k))}</p>`).join('')}${r.total ? `<p><b>Recebido na entrega: ${brl(r.total)}</b> (${r.formas.map(([k, v]) => `${k} ${brl(v)}`).join(' · ')})${r.falta ? ` · falta conferir ${brl(r.falta)}` : ' · tudo conferido'}</p>` : ''}</div>`;
+  soltaFolha(f);
+}
+async function enRelImagens(r, per, filtro) { // desenhada no aparelho; lista comprida vira mais de uma imagem
+  const L = 1080, M = 56, BC = '"Barlow Condensed"', N = '600 28px Barlow', T0 = '400 25px Barlow', CZ = '#6B6358', VD = '#0E6B34', PR = '#3B2A12';
+  try { await Promise.all([`700 40px ${BC}`, T0, N].map((f) => document.fonts.load(f))); } catch (e) {}
+  const logo = await new Promise((ok) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => ok(null); i.src = 'logo.png'; });
+  const res = [...r.sit.map(([k, n]) => [k, String(n)]), ...r.formas.map(([k, v]) => ['Recebido em ' + k, brl(v)]), ...(r.falta ? [['Falta conferir', brl(r.falta)]] : [])], POR = 22, pgs = []; for (let i = 0; i < r.l.length; i += POR) pgs.push(r.l.slice(i, i + POR));
+  const out = []; for (let p = 0; p < pgs.length; p++) {
+    const cv = document.createElement('canvas'), x = cv.getContext('2d'), rs = p ? [] : res, qm = p ? [] : r.quem; cv.width = L; cv.height = 270 + (p ? 0 : 74 + rs.length * 40 + qm.length * 38 + 20) + pgs[p].length * 104 + 50;
+    const T = (t, px, py, f, cor, al, w) => { x.font = f; x.fillStyle = cor; x.textAlign = al || 'left'; let s = String(t); if (w && x.measureText(s).width > w) { while (s.length > 1 && x.measureText(s + '…').width > w) s = s.slice(0, -1); s += '…'; } x.fillText(s, px, py); };
+    x.fillStyle = '#fff'; x.fillRect(0, 0, L, cv.height); if (logo) x.drawImage(logo, M, 36, 330, (330 * logo.height) / logo.width);
+    T('ENTREGAS', L - M, 90, `700 58px ${BC}`, '#0B3D22', 'right'); T(per, L - M, 132, N, PR, 'right', 600); T([filtro, pgs.length > 1 ? `página ${p + 1} de ${pgs.length}` : ''].filter(Boolean).join(' · '), L - M, 170, T0, CZ, 'right', 600); x.fillStyle = VD; x.fillRect(0, 212, L, 8);
+    let y = 270; if (!p) { T(`${r.n} entrega${r.n === 1 ? '' : 's'}${r.total ? ` · ${brl(r.total)} recebidos` : ''}`, M, y + 10, `700 44px ${BC}`, '#0B3D22', 'left', L - 2 * M); y += 58; rs.forEach(([k, v]) => { T(k, M, y, T0, PR); T(v, L - M, y, N, PR, 'right'); y += 40; }); qm.forEach((k) => { T(enQuem(k), M, y, T0, CZ, 'left', L - 2 * M); y += 38; }); y += 36; }
+    pgs[p].forEach((e) => { const cor = e.status === 'entregue' ? VD : e.status === 'voltou' ? '#B3261E' : '#8A5A00', st = enSit(e); x.fillStyle = '#E7E2D6'; x.fillRect(M, y - 30, L - 2 * M, 2); x.font = N; const w = Math.min(x.measureText(st).width, 380); T(st, L - M, y + 10, N, cor, 'right', 380); T(e.cliente, M, y + 10, N, PR, 'left', L - 2 * M - w - 30);
+      const v = Number(e.recebido) > 0 ? brl(e.recebido) : ''; if (v) T(v, L - M, y + 48, N, PR, 'right'); T(`${dataBR(e.data).slice(0, 5)} · ${enLeva(e)}${e.nota ? ' · nota ' + e.nota : ''} · ${curtoUnid(e.unidade)}`, M, y + 48, T0, CZ, 'left', L - 2 * M - (v ? 200 : 0)); y += 104; });
+    out.push(await new Promise((ok, no) => cv.toBlob((b) => (b ? ok(b) : no(new Error('Não consegui montar a imagem.'))), 'image/png')));
+  } return out;
+}
+function enRelatorio() {
+  const h = hojeISO(), mais = (d, n) => { const x = new Date(d + 'T12:00:00'); x.setDate(x.getDate() + n); return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`; }, ds = new Date(h + 'T12:00:00').getDay();
+  const PER = { hoje: ['Hoje', h, h], ontem: ['Ontem', mais(h, -1), mais(h, -1)], semana: ['Esta semana', mais(h, -((ds + 6) % 7)), mais(h, 6 - ((ds + 6) % 7))], mes: ['Este mês', h.slice(0, 8) + '01', mais(mais(h.slice(0, 8) + '01', 31).slice(0, 8) + '01', -1)] };
+  const F = { ini: h, fim: h, un: '', quem: '', sit: '' }; let D0 = [], vez = 0, vi = 0;
+  const w = enModal(`<h2 style="font-size:24px">Relatório de entregas</h2><div class="pc-chips" style="margin:10px 0">${Object.entries(PER).map(([k, a]) => `<button type="button" class="chip-btn" data-p="${k}">${a[0]}</button>`).join('')}</div>
+<div class="pc-dois"><label class="campo">De<input class="inp" type="date" data-c="ini" value="${h}"></label><label class="campo">Até<input class="inp" type="date" data-c="fim" value="${h}"></label></div>
+<div class="er-f"><label class="campo">Loja<select class="inp" data-c="un"><option value="">Todas</option><option value="ita">Itanhandu</option><option value="pa">Pouso Alto</option></select></label><label class="campo">Quem leva<select class="inp" data-c="quem"></select></label><label class="campo">Situação<select class="inp" data-c="sit"><option value="">Todas, menos canceladas</option><option value="entregue">Entregues</option><option value="voltou">Não entregues</option><option value="abertas">Por entregar</option><option value="cancelada">Canceladas</option></select></label></div>
+<div class="er-r" aria-live="polite"></div><button type="button" class="btn sec tr-larg" data-x>Fechar</button>`, 'pc-form'), cx = w.querySelector('.er-r'), C = (k) => w.querySelector(`[data-c="${k}"]`), sai = () => { w.remove(); window.removeEventListener('hashchange', sai); }; window.addEventListener('hashchange', sai);
+  const pinta = () => {
+    const r = enRelMonta(D0.filter((x) => (!F.un || x.unidade === F.un) && (!F.quem || enLeva(x) === F.quem) && (F.sit === '' ? x.status !== 'cancelada' : F.sit === 'abertas' ? ['aguardando', 'rota'].includes(x.status) : x.status === F.sit))), eu = ++vi;
+    const per = F.ini === F.fim ? dataBR(F.ini) : `${dataBR(F.ini)} a ${dataBR(F.fim)}`, filtro = [F.un && curtoUnid(F.un), F.quem, F.sit && C('sit').selectedOptions[0].textContent].filter(Boolean).join(' · ');
+    if (!r.n) { cx.innerHTML = '<div class="vazio" style="padding:18px 0">Nenhuma entrega neste período.</div>'; return; }
+    cx.innerHTML = `<div class="cc-tot"><span>${r.n} entrega${r.n === 1 ? '' : 's'}</span>${r.total ? `<b>${brl(r.total)}</b>` : ''}</div><div class="en-ch">${r.sit.map(([k, n]) => `<span class="chip cinza">${k}: ${n}</span>`).join('')}${r.formas.map(([k, v]) => `<span class="chip ok">${k} ${brl(v)}</span>`).join('')}${r.falta ? `<span class="chip al">Falta conferir ${brl(r.falta)}</span>` : ''}</div>
+<div class="cc-lista" style="margin:12px 0">${r.l.map((x) => `<div class="cc-n"><b>${esc(x.cliente)}</b><div><span>${dataBR(x.data).slice(0, 5)} · ${esc(enLeva(x))}${x.nota ? ' · nota ' + esc(x.nota) : ''}</span><span>${Number(x.recebido) > 0 ? brl(x.recebido) : ''}</span></div><div class="${x.status === 'voltou' ? 'cc-at' : x.status === 'entregue' ? 'cc-ok' : ''}"><span>${esc(enSit(x))}</span></div></div>`).join('')}</div>
+<div class="er-b"><button type="button" class="btn or-zap" data-img disabled>${ic('chat', 20)} <span>Preparando a imagem…</span></button><button type="button" class="btn sec" data-tx>${ic('chat', 20)} Enviar em texto no WhatsApp</button><button type="button" class="btn sec" data-imp>${ic('print', 18)} Imprimir</button><small data-dica></small></div>`;
+    const texto = enRelTexto(r, per, filtro), im = cx.querySelector('[data-img]'), dica = cx.querySelector('[data-dica]');
+    cx.querySelector('[data-imp]').onclick = () => enRelImprime(r, per, filtro);
+    cx.querySelector('[data-tx]').onclick = async () => { if (encodeURIComponent(texto).length <= 6000) { window.open('https://wa.me/?text=' + encodeURIComponent(texto), '_blank', 'noopener'); return; }
+      try { await navigator.clipboard.writeText(texto); toast('O relatório é comprido, então copiei o texto. Abra a conversa no WhatsApp e cole.', 5000); } catch (e) { window.prompt('Copie o texto:', texto); } };
+    enRelImagens(r, per, filtro).then((bl) => { if (eu !== vi || !im.isConnected) return; const ar = bl.map((b, k) => new File([b], `entregas-${F.ini}${F.fim !== F.ini ? '-a-' + F.fim : ''}${bl.length > 1 ? '-' + (k + 1) : ''}.png`, { type: 'image/png' })), fone = matchMedia('(pointer: coarse)').matches, varias = ar.length > 1;
+      const envia = fone && !!(navigator.canShare && navigator.canShare({ files: ar })), copia = !fone && !varias && !!(navigator.clipboard && window.ClipboardItem); im.disabled = false; im.querySelector('span').textContent = envia || copia ? `Enviar ${varias ? ar.length + ' imagens' : 'imagem'} no WhatsApp` : varias ? `Baixar as ${ar.length} imagens` : 'Baixar a imagem';
+      dica.textContent = envia ? 'Toque, escolha o WhatsApp e depois o contato ou grupo.' : copia ? 'A imagem é copiada e o WhatsApp abre. Escolha a conversa e cole (Ctrl + V).' : 'Baixe e anexe na conversa.';
+      const baixa = () => ar.forEach((f, k) => setTimeout(() => { const l = document.createElement('a'); l.href = URL.createObjectURL(f); l.download = f.name; l.click(); setTimeout(() => URL.revokeObjectURL(l.href), 5000); }, k * 400));
+      im.onclick = async () => { if (envia) { try { await navigator.share({ files: ar }); } catch (e) { if (e.name !== 'AbortError') { baixa(); toast('Não consegui abrir o WhatsApp. Baixei a imagem para você anexar.', 4500); } } return; }
+        if (copia) { try { await navigator.clipboard.write([new ClipboardItem({ 'image/png': ar[0] })]); toast('Imagem copiada. Escolha a conversa e cole com Ctrl + V.', 5000); window.open('https://web.whatsapp.com/', '_blank', 'noopener'); return; } catch (e) {} } baixa(); };
+    }).catch(() => { if (eu === vi && im.isConnected) { im.hidden = true; dica.textContent = 'Não consegui montar a imagem. Envie em texto.'; } });
+  };
+  const busca = async () => { const eu = ++vez; vi++; w.querySelectorAll('[data-p]').forEach((b) => b.classList.toggle('on', PER[b.dataset.p][1] === F.ini && PER[b.dataset.p][2] === F.fim)); if (!F.ini || !F.fim || F.fim < F.ini) { cx.innerHTML = '<div class="vazio" style="padding:18px 0">Confira as datas.</div>'; return; }
+    cx.innerHTML = '<div class="vazio" style="padding:18px 0">Carregando…</div>'; try { const d = await q(sb.rpc('entregas_relatorio', { p_ini: F.ini, p_fim: F.fim })); if (eu !== vez || !w.isConnected) return; D0 = d;
+      const qs = [...new Set(D0.map(enLeva))].sort(); if (!qs.includes(F.quem)) F.quem = ''; C('quem').innerHTML = '<option value="">Todos</option>' + qs.map((k) => `<option ${k === F.quem ? 'selected' : ''}>${esc(k)}</option>`).join(''); pinta(); } catch (e) { if (eu === vez) cx.innerHTML = `<div class="vazio">${esc(e.message || e)}</div>`; } };
+  w.querySelectorAll('[data-p]').forEach((b) => (b.onclick = () => { F.ini = C('ini').value = PER[b.dataset.p][1]; F.fim = C('fim').value = PER[b.dataset.p][2]; busca(); }));
+  w.querySelectorAll('[data-c]').forEach((i) => (i.onchange = () => { F[i.dataset.c] = i.value; ['ini', 'fim'].includes(i.dataset.c) ? busca() : pinta(); })); busca();
 }
 function enEscolheVenda(P, quem) {
   const w = enModal(`<h2 style="font-size:24px">Qual é a venda?</h2><input class="inp" type="search" placeholder="Número da nota ou cliente" aria-label="Buscar venda" style="margin:10px 0"><div class="en-vs"><div class="vazio">Carregando…</div></div><p class="en-obs">A venda leva até 15 minutos para chegar do Órix.</p>
