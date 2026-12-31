@@ -61,6 +61,7 @@ const I = {
   bell: '<path d="M6 16V11a6 6 0 0112 0v5l2 2H4l2-2z"/><path d="M10 20a2 2 0 004 0"/>', down: '<path d="m6 9 6 6 6-6"/>', pin: '<path d="M9 3h6l-1 6 4 4H6l4-4-1-6z"/><path d="M12 13v8"/>',
   chat: '<path d="M4 5h16v11H9l-5 4V5z"/><path d="M8 9h8M8 12h5"/>',
   clip: '<path d="M20 11.5l-8.2 8.2a5 5 0 01-7.1-7.1l8.5-8.5a3.3 3.3 0 014.7 4.7l-8.5 8.5a1.7 1.7 0 01-2.4-2.4l7.8-7.8"/>', doc: '<path d="M6 3h8l4 4v14H6V3z"/><path d="M14 3v4h4M9 13h6M9 17h6"/>',
+  truck: '<path d="M2 6h12v10H2zM14 10h4l4 3v3h-8z"/><circle cx="7" cy="17.5" r="1.8"/><circle cx="17.5" cy="17.5" r="1.8"/>',
   more: '<circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/>', back: '<path d="M15 6l-6 6 6 6"/>',
 };
 const ic = (n, s = 20) => `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${I[n] || ''}</svg>`;
@@ -487,6 +488,182 @@ function imprimeNf(x) { // folha para etiquetar: sem custo, com o preço de hoje
 <p class="tf-qt"><b>${esc(x.fornecedor || 'Fornecedor não informado')}</b> · Nota ${esc(String(x.nota).replace(/^0+(?=.)/, ''))} · entrada ${dataBR(x.entrada)} · ${x.itens.length} produto${x.itens.length > 1 ? 's' : ''}</p>
 <table><thead><tr><th></th><th>Código</th><th>Produto</th><th>Qtd.</th><th>Preço</th></tr></thead><tbody>${x.itens.map((i) => `<tr><td><i></i></td><td>${esc(i.codigo)}</td><td><b>${esc(i.nome)}</b></td><td>${qt(i.qtd)} ${esc(i.un || '')}</td><td>${p(i) > 0.05 ? `<b>${brl(p(i))}</b>` : '<small>sem preço</small>'}${i.antes != null && p(i) > 0.05 && Number(i.antes) > 0.05 && Number(i.antes) !== p(i) ? `<small>mudou, era ${brl(i.antes)}</small>` : ''}</td></tr>`).join('')}</tbody></table>`;
   soltaFolha(f);
+}
+/* Entregas: o vendedor monta, o entregador leva com tudo na mão e registra a chegada com foto.
+   Sem sinal, o registro fica guardado no celular (IndexedDB) e sobe sozinho quando a internet volta. */
+const EN_FORMA = { dinheiro: 'dinheiro', cartao: 'cartão', pix: 'Pix' };
+const EN_EV = { criada: 'Entrega criada', alterada: 'Dados alterados', remarcada: 'Remarcada', saiu: 'Saiu para entregar', largou: 'Voltou para a lista', entregue: 'Entregue', ninguem: 'Ninguém em casa', problema: 'Não deu para entregar', cancelada: 'Cancelada', caixa: 'Recebimento conferido' };
+const enNum = (t) => { let s = String(t == null ? '' : t).replace(/[^\d,.]/g, ''); if (s.includes(',')) s = s.replace(/\./g, '').replace(',', '.'); const n = parseFloat(s); return Number.isNaN(n) ? null : Math.round(n * 100) / 100; };
+const enVal = (n) => (n == null ? '' : Number(n).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }));
+const enQt = (v) => Number(v || 0).toLocaleString('pt-BR', { maximumFractionDigits: 3 });
+const enSemRede = (e) => !navigator.onLine || /failed to fetch|load failed|network|fetch/i.test((e && e.message) || String(e));
+const enDia = (d) => { const h = hojeISO(); if (d === h) return 'Hoje'; const x = new Date(d + 'T12:00:00'), a = new Date(h + 'T12:00:00'), n = Math.round((x - a) / 864e5); return n === 1 ? 'Amanhã' : `${['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'][x.getDay()]}, ${dataBR(d).slice(0, 5)}`; };
+const enPag = (e) => (e.pag === 'pago' ? '<span class="chip ok">Já pago</span>' : e.pag === 'prazo' ? '<span class="chip cinza">A prazo</span>' : `<span class="chip sol">Receber ${brl(e.receber)} · ${EN_FORMA[e.forma] || ''}</span>`);
+/* fila do celular */
+function enFila(modo, f) {
+  return new Promise((ok, no) => { const r = indexedDB.open('silo-entregas', 1); r.onupgradeneeded = () => r.result.createObjectStore('fila', { keyPath: 'uid' }); r.onerror = () => no(r.error);
+    r.onsuccess = () => { const t = r.result.transaction('fila', modo), p = f(t.objectStore('fila')); t.oncomplete = () => { r.result.close(); ok(p && p.result); }; t.onerror = t.onabort = () => { r.result.close(); no(t.error); }; }; });
+}
+const enEspera = (p, ms, v) => Promise.race([p, new Promise((r) => setTimeout(() => r(v), ms))]); // internet fraca nunca prende a tela
+const enNaFila = async () => { try { return (await enEspera(enFila('readonly', (s) => s.getAll()), 4000, [])).filter((x) => x.pessoa === S.me.id); } catch (e) { return []; } };
+let enEnviando = null;
+function enviaFila() { // manda o que ficou guardado; devolve quantos foram
+  if (enEnviando) return enEnviando;
+  enEnviando = (async () => { let n = 0;
+    for (const x of S.me && !S.me._sim ? await enNaFila() : []) {
+      try {
+        if (x.foto && !x.fotoOk) { const { error } = await sb.storage.from('entregas').upload(x.dados.foto, x.foto, { contentType: 'image/jpeg', upsert: false });
+          if (error && !/exist|duplicate/i.test(error.message || '')) throw error; x.fotoOk = true; await enFila('readwrite', (s) => s.put(x)); }
+        await q(sb.rpc('entrega_concluir', { p_id: x.entrega, p_uid: x.uid, p_tipo: x.tipo, p: x.dados })); await enFila('readwrite', (s) => s.delete(x.uid)); n++;
+      } catch (e) { if (enSemRede(e)) break; x.erro = e.message || String(e); await enFila('readwrite', (s) => s.put(x)).catch(() => {}); }
+    } return n; })().finally(() => { enEnviando = null; });
+  return enEnviando;
+}
+const enTenta = async () => { if (!S.me || !S.session) return; const n = await enviaFila().catch(() => 0); if (n) { toast(n > 1 ? `${n} entregas enviadas.` : 'Registro da entrega enviado.', 3500); if (location.hash.startsWith('#/entregas') && !document.querySelector('.modal-fundo')) render(); } };
+window.addEventListener('online', enTenta); setInterval(async () => { if (S.me && S.me._ent && S.me._ent.leva && navigator.onLine && (await enNaFila()).some((x) => !x.erro)) enTenta(); }, 60000);
+
+async function vEntregas() {
+  const me = S.me, leva = me._ent && me._ent.leva, so = me._ent && me._ent.so;
+  const F = S._ent || (S._ent = { aba: leva ? 'levar' : 'aguardando', tipo: '', busca: '', cod: '', sel: new Set(), ab: new Set() });
+  let P, velho = false; const ck = 'ent-rota-' + me.id;
+  try { P = await q(sb.rpc('entregas_painel', { p_busca: F.busca || null })); if (leva && !F.busca) try { localStorage.setItem(ck, JSON.stringify({ ...P, entregas: P.entregas.filter((x) => x.minha && x.status === 'rota') })); } catch (e) {} }
+  catch (e) { let g = null; try { g = JSON.parse(localStorage.getItem(ck)); } catch (x) {} if (!g || !enSemRede(e)) throw e; P = g; velho = true; }
+  const fila = leva ? await enNaFila() : [], naFila = (id) => fila.find((x) => x.entrega === id);
+  const T = P.entregas.filter((x) => !F.tipo || (F.tipo === 'fabrica' ? x.tipo === 'fabrica' : x.tipo === 'loja' && x.unidade === F.tipo));
+  const comigo = T.filter((x) => x.minha && x.status === 'rota'), paraLevar = T.filter((x) => x.levo && x.status === 'aguardando');
+  const conf = P.entregas.filter((x) => x.status === 'entregue' && Number(x.recebido) > 0 && !x.caixa_em && (P.confere || []).includes(x.unidade));
+  const L = { levar: [...comigo, ...paraLevar], aguardando: T.filter((x) => x.status === 'aguardando'), rota: T.filter((x) => x.status === 'rota'), voltou: T.filter((x) => x.status === 'voltou'),
+    entregue: T.filter((x) => x.status === 'entregue' || x.status === 'cancelada').sort((a, b) => ((a.fim_em || a.criado_em) < (b.fim_em || b.criado_em) ? 1 : -1)), conferir: conf };
+  const abas = [...(leva ? [['levar', 'Para levar']] : []), ...(so ? [] : [['aguardando', 'Aguardando'], ['rota', 'Na rua']]), ['voltou', 'Voltaram'], ['entregue', 'Entregues'], ...(conf.length ? [['conferir', 'Conferir dinheiro']] : [])];
+  if (!abas.some((a) => a[0] === F.aba)) F.aba = abas[0][0];
+  [...F.sel].forEach((id) => { if (!paraLevar.some((x) => x.id === id)) F.sel.delete(id); });
+  const quem = (t, u) => (P.levam || []).filter((g) => g.tipo === t && (t === 'fabrica' || g.unidade === u)).map((g) => g.nome);
+  const situ = (x) => ({ aguardando: x.dia < hojeISO() ? ['al', 'Atrasada'] : ['cinza', 'Aguardando'], rota: ['sol', 'Na rua'], entregue: ['ok', 'Entregue ✓'], voltou: ['al', x.motivo === 'Ninguém em casa' ? x.motivo : 'Não entregue'], cancelada: ['cinza', 'Cancelada'] })[x.status];
+  const cartao = (x) => { const f = naFila(x.id), s = f ? (f.erro ? ['al', 'Não enviado'] : ['sol', 'Guardado, esperando internet']) : situ(x), fone = String(x.celular || '').replace(/\D/g, ''), marca = F.aba === 'levar' && x.status === 'aguardando' && !f;
+    const its = (x.itens || []).map((i) => `<div><span>${esc(i.n)}<small class="tr-cod">Cód. ${esc(i.c)}</small></span><b>${enQt(i.q)}</b></div>`).join('');
+    return `<div class="card pad en-c" data-en="${x.id}"><div class="en-cab">${marca ? `<input type="checkbox" data-en-sel ${F.sel.has(x.id) ? 'checked' : ''} aria-label="Levar a entrega de ${esc(x.cliente)}">` : ''}<div class="tr-n"><b>${esc(x.cliente)}</b><small>${enDia(x.dia)}${x.horario ? ' · ' + esc(x.horario) : ''} · ${x.tipo === 'fabrica' ? 'caminhão da fábrica' : 'carro da loja'} · ${esc(curtoUnid(x.unidade))}${x.nota ? ' · nota ' + esc(x.nota) : ''}</small></div><span class="chip ${s[0]}">${s[1]}</span></div>
+<div class="en-end">${ic('pin', 18)}<div>${esc(x.endereco)}${x.referencia ? `<small>Referência: ${esc(x.referencia)}</small>` : ''}</div></div>
+<div class="en-ch">${enPag(x)}${x.troco ? `<span class="chip cinza">Levar troco para ${brl(x.troco)}</span>` : ''}${x.sem_venda && x.status !== 'cancelada' ? '<span class="chip al">Venda cancelada no Órix</span>' : ''}</div>
+${x.obs ? `<p class="en-obs">${esc(x.obs)}</p>` : ''}
+${f && f.erro ? `<div class="aviso laranja" style="margin:10px 0 0">${ic('info')}<div>${esc(f.erro)}<br><button type="button" class="lnk" data-en-re>Tentar de novo</button> · <button type="button" class="lnk" data-en-desc>Descartar registro</button></div></div>` : ''}
+${['aguardando', 'rota', 'voltou'].includes(x.status) ? `<div class="en-lk"><a class="btn sec sg-b" target="_blank" rel="noopener" href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(x.endereco)}">${ic('pin', 16)} Mapa</a>${fone.length >= 10 ? `<a class="btn sec sg-b" href="tel:${fone}">Ligar</a><a class="btn sec sg-b" target="_blank" rel="noopener" href="https://wa.me/55${fone.replace(/^55(?=\d{10,11}$)/, '')}">WhatsApp</a>` : ''}</div>` : ''}
+<details data-en-d ${F.ab.has(x.id) ? 'open' : ''}><summary class="lnk">Produtos e histórico</summary>
+${its || x.produtos ? `<div class="pc-lst">${its}${x.produtos ? `<div><span>${esc(x.produtos)}</span></div>` : ''}</div>` : '<p class="en-obs">Os produtos desta nota ainda não chegaram do Órix.</p>'}
+<div class="en-h">${x.eventos.map((v) => `<div><span><b>${EN_EV[v.t] || ''}</b> ${trHora(v.feito || v.em)} · ${esc(v.quem || '')}${v.obs ? `<small>${esc(v.obs)}</small>` : ''}</span>${v.foto ? `<button type="button" class="btn sec sg-b" data-en-foto="${esc(v.foto)}">Ver foto</button>` : ''}</div>`).join('')}</div>
+${x.mexe && !me._ent.so && (x.status === 'aguardando' || x.status === 'voltou') ? `<div class="acoes" style="margin-top:12px">${x.status === 'aguardando' ? '<button type="button" class="btn sec sg-b" data-en-ed>Alterar</button>' : ''}<button type="button" class="lnk" data-en-x>Cancelar entrega</button></div>` : ''}</details>
+${x.status === 'entregue' ? `<p class="en-obs">Recebeu: <b>${esc(x.recebeu || '—')}</b>${Number(x.recebido) > 0 ? ` · pagou <b>${brl(x.recebido)}</b> (${EN_FORMA[x.recebido_forma] || '—'})${x.caixa_em ? ` · conferido por ${esc(x.caixa_por || '')}` : ' · <b>falta conferir</b>'}` : ''}${x.pag === 'receber' && Number(x.recebido || 0) !== Number(x.receber) ? `<br><span class="chip al">Era para receber ${brl(x.receber)}</span>` : ''}</p>` : ''}
+${x.status === 'voltou' || x.status === 'cancelada' ? `<p class="en-obs"><b>${esc(x.motivo || '')}</b>${x.entregador ? ' · ' + esc(x.entregador) : ''}</p>` : ''}${x.status === 'rota' && !x.minha ? `<p class="en-obs">Com <b>${esc(x.entregador || '')}</b> desde ${trHora(x.saiu_em)}</p>` : ''}
+${x.status === 'voltou' && x.mexe ? '<button type="button" class="btn tr-larg" data-en-ed>Remarcar entrega</button>' : ''}
+${F.aba === 'conferir' ? `<button type="button" class="btn tr-larg" data-en-cx>${ic('check', 18)} Recebi ${brl(x.recebido)}</button>` : ''}
+${x.minha && x.status === 'rota' && !f ? `<div class="en-ac"><button type="button" class="btn" data-en-f="entregue">${ic('check', 18)} Entregue</button><button type="button" class="btn sol" data-en-f="ninguem">Ninguém em casa</button><button type="button" class="btn sec" data-en-f="problema">Não deu para entregar</button></div><button type="button" class="lnk en-lg" data-en-largar>Não vou levar agora</button>` : ''}</div>`; };
+  const porDia = (l) => { let d = ''; return l.map((x) => { const t = x.dia < hojeISO() ? 'Atrasadas' : enDia(x.dia), c = t !== d ? `<h2 class="en-d">${t}</h2>` : ''; d = t; return c + cartao(x); }).join(''); };
+  const lista = () => { const t = semAcento(F.busca).trim(); let l = L[F.aba];
+    if (F.aba === 'levar') return `${comigo.length ? `<h2 class="en-d">Comigo agora (${comigo.length})</h2>${comigo.map(cartao).join('')}` : ''}${porDia(paraLevar)}` || '<div class="card pad vazio">Nenhuma entrega para levar agora.</div>';
+    return (['aguardando', 'voltou'].includes(F.aba) ? porDia(l) : l.map(cartao).join('')) || `<div class="card pad vazio">${t ? 'Nada encontrado nesta aba. Veja também as outras.' : { aguardando: 'Nenhuma entrega esperando.', rota: 'Nenhuma entrega na rua agora.', voltou: 'Nenhuma entrega voltou.', entregue: 'Nenhuma entrega nos últimos 30 dias.' }[F.aba] || 'Tudo conferido.'}</div>`; };
+  shell('entregas', `${topo('Entregas', so ? 'Escolha o que vai levar e registre cada chegada.' : 'Monte a entrega e acompanhe até chegar no cliente.', so || !(P.lojas.length || me.is_vendedor) || (me.soLeitura && !me.unidade) ? '' : `<button type="button" class="btn" id="en-nova">${ic('plus', 18)} Nova entrega</button>`, false)}
+${velho ? `<div class="aviso laranja" style="margin-bottom:14px">${ic('info')}<div><b>Sem internet.</b> Estas são as entregas que já estavam com você. Pode registrar normalmente: sobe quando o sinal voltar. Não feche o SILO.</div></div>` : ''}
+<div class="cor-abas" role="tablist">${abas.map(([k, l]) => `<button role="tab" data-en-aba="${k}" class="${F.aba === k ? 'on' : ''}">${l} (${L[k].length})</button>`).join('')}</div>
+<form class="nf-f" id="en-bf">${so ? '' : `<select class="inp" id="en-t" aria-label="Quem leva"><option value="">Todas</option>${[['ita', 'Loja Itanhandu'], ['pa', 'Loja Pouso Alto'], ['fabrica', 'Fábrica']].map(([v, l]) => `<option value="${v}" ${F.tipo === v ? 'selected' : ''}>${l}</option>`).join('')}</select>`}<input class="inp" type="search" id="en-b" value="${esc(F.busca)}" placeholder="Cliente, endereço ou nota" aria-label="Buscar entrega"><button class="btn sec" type="submit">Buscar</button></form>
+<div id="en-l">${lista()}</div>
+${F.aba === 'levar' ? `<div class="en-sai" id="en-sai" ${F.sel.size ? '' : 'hidden'}><button type="button" class="btn">Sair com ${F.sel.size}</button></div>` : ''}`);
+  const cada = (s, f) => $app.querySelectorAll(s).forEach(f), de = (b) => P.entregas.find((x) => x.id === Number(b.closest('[data-en]').dataset.en));
+  const faz = (s, f) => cada(s, (b) => (b.onclick = async () => { b.disabled = true; try { if ((await f(b)) !== false) return render(); } catch (e) { erro(e); } b.disabled = false; }));
+  cada('[data-en-aba]', (b) => (b.onclick = () => { F.aba = b.dataset.enAba; render(); }));
+  document.getElementById('en-bf').onsubmit = (e) => { e.preventDefault(); F.busca = document.getElementById('en-b').value.trim(); render(); };
+  document.getElementById('en-b').onsearch = (e) => { if (!e.target.value && F.busca) { F.busca = ''; render(); } };
+  const tp = document.getElementById('en-t'); if (tp) tp.onchange = () => { F.tipo = tp.value; render(); };
+  const nv = document.getElementById('en-nova'); if (nv) nv.onclick = () => enEscolheVenda(P, quem);
+  cada('[data-en-d]', (d) => (d.ontoggle = () => { const id = de(d).id; d.open ? F.ab.add(id) : F.ab.delete(id); }));
+  cada('[data-en-ed]', (b) => (b.onclick = () => enForm(P, quem, de(b), null)));
+  cada('[data-en-foto]', (b) => (b.onclick = () => { const x = de(b); enVerFoto(x, x.eventos.find((v) => v.foto === b.dataset.enFoto)); }));
+  cada('[data-en-f]', (b) => (b.onclick = () => enConcluir(de(b), b.dataset.enF)));
+  faz('[data-en-largar]', (b) => (confirm(`A entrega de ${de(b).cliente} volta para a lista. Confirma?`) ? q(sb.rpc('entrega_sair', { p_ids: [de(b).id], p_ok: false })) : false));
+  faz('[data-en-x]', async (b) => { const m = prompt(`Cancelar a entrega de ${de(b).cliente}. Qual o motivo?`); if (!m || m.trim().length < 3) return false; await q(sb.rpc('entrega_cancelar', { p_id: de(b).id, p_motivo: m.trim() })); toast('Entrega cancelada.'); });
+  faz('[data-en-cx]', async (b) => { const x = de(b); if (!confirm(`${x.entregador} entregou ${brl(x.recebido)} (${EN_FORMA[x.recebido_forma] || ''}) da entrega de ${x.cliente}?`)) return false; await q(sb.rpc('entrega_caixa', { p_id: x.id })); toast('Recebimento conferido.'); });
+  faz('[data-en-re]', async (b) => { const f = naFila(de(b).id); f.erro = null; await enFila('readwrite', (s) => s.put(f)); await enviaFila(); });
+  faz('[data-en-desc]', async (b) => { const f = naFila(de(b).id); if (!confirm('Descartar este registro? A foto que não foi enviada será perdida.')) return false; await enFila('readwrite', (s) => s.delete(f.uid)); });
+  if (fila.some((x) => !x.erro) && navigator.onLine) enTenta();
+  const bar = document.getElementById('en-sai');
+  cada('[data-en-sel]', (c) => (c.onchange = () => { const id = de(c).id; c.checked ? F.sel.add(id) : F.sel.delete(id); bar.hidden = !F.sel.size; bar.querySelector('button').textContent = `Sair com ${F.sel.size}`; }));
+  if (bar) bar.querySelector('button').onclick = async (e) => { const b = e.target; b.disabled = true; try { const n = await q(sb.rpc('entrega_sair', { p_ids: [...F.sel], p_ok: true })); F.sel.clear(); toast(`Boa viagem! ${n} entrega${n > 1 ? 's' : ''} com você. 🚚`, 3500); render(); } catch (er) { erro(er); b.disabled = false; } };
+}
+function enModal(html, cls = '') { const w = document.createElement('div'); w.className = 'modal-fundo'; w.innerHTML = `<div class="modal ${cls}" role="dialog" aria-modal="true">${html}</div>`; document.body.appendChild(w); w.onclick = (e) => { if (e.target.closest('[data-x]')) w.remove(); }; return w; }
+async function enVerFoto(x, v) {
+  const w = enModal(`<h2 style="font-size:24px">${esc(x.cliente)}</h2><p style="color:var(--suave)">${EN_EV[v.t]} · ${trHora(v.feito || v.em)} · ${esc(v.quem || '')}<br>Chegou no sistema em ${trHora(v.em)}</p><div class="en-ft">Carregando a foto…</div>
+<div class="acoes" style="justify-content:flex-end;margin-top:12px">${v.lat != null ? `<a class="btn sec" target="_blank" rel="noopener" href="https://www.google.com/maps/search/?api=1&query=${Number(v.lat)},${Number(v.lon)}">Onde foi tirada</a>` : '<small style="color:var(--suave)">Foto sem localização</small>'}<button type="button" class="btn" data-x>Fechar</button></div>`);
+  try { const { data, error } = await sb.storage.from('entregas').createSignedUrl(v.foto, 3600); if (error) throw error; const i = new Image(); i.alt = 'Foto da entrega'; i.src = data.signedUrl; w.querySelector('.en-ft').replaceChildren(i); } catch (e) { w.querySelector('.en-ft').textContent = 'Não consegui abrir a foto. Tente de novo.'; }
+}
+function enEscolheVenda(P, quem) {
+  const w = enModal(`<h2 style="font-size:24px">Qual é a venda?</h2><input class="inp" type="search" placeholder="Número da nota ou cliente" aria-label="Buscar venda" style="margin:10px 0"><div class="en-vs"><div class="vazio">Carregando…</div></div><p class="en-obs">A venda leva até 15 minutos para chegar do Órix.</p>
+<div class="acoes" style="justify-content:space-between;margin-top:12px"><button type="button" class="btn sec" data-x>Cancelar</button><button type="button" class="btn sec" data-mao>Preencher sem escolher a venda</button></div>`);
+  const cx = w.querySelector('.en-vs'), inp = w.querySelector('input'); let vez = 0, tm = 0;
+  const busca = async () => { const eu = ++vez; try { const l = await q(sb.rpc('entrega_vendas', { p_busca: inp.value.trim() || null })); if (eu !== vez) return;
+    cx.innerHTML = l.map((v, i) => `<button type="button" data-v="${i}" ${v.entrega ? 'disabled' : ''}><span><b>${esc(v.cliente)}</b><small>Nota ${esc(v.nota)} · ${dataBR(v.data).slice(0, 5)} · ${esc(v.forma || '')}${v.vendedor ? ' · ' + esc(v.vendedor) : ''}${v.itens && v.itens[0] ? '<br>' + esc(v.itens[0].n) + (v.itens.length > 1 ? ` e mais ${v.itens.length - 1}` : '') : ''}</small></span><span>${brl(v.valor)}${v.entrega ? '<small>já tem entrega</small>' : ''}</span></button>`).join('') || `<div class="vazio">${inp.value.trim() ? 'Nenhuma venda encontrada nos últimos 20 dias.' : 'Busque pelo número da nota ou pelo cliente.'}</div>`;
+    cx.querySelectorAll('[data-v]').forEach((b) => (b.onclick = () => { w.remove(); enForm(P, quem, null, l[+b.dataset.v]); })); } catch (e) { if (eu === vez) cx.innerHTML = `<div class="vazio">${esc(e.message || e)}</div>`; } };
+  inp.oninput = () => { clearTimeout(tm); tm = setTimeout(busca, 350); }; w.querySelector('[data-mao]').onclick = () => { w.remove(); enForm(P, quem, null, null); }; busca();
+}
+function enForm(P, quem, e, v) { // e = entrega que já existe; v = venda escolhida
+  const me = S.me, gen = v && /^(ENTREGAS?|CONSUMIDOR FINAL)\b/i.test(v.cliente), un = e ? e.unidade : v ? v.unidade : P.lojas.includes(me.unidade) ? me.unidade : P.lojas[0] || me.unidade || 'ita';
+  const x = e || { cliente: v && !gen ? v.cliente : '', nota: v ? v.nota : '', valor: v ? v.valor : null, dia: hojeISO(), pag: v && v.forma === 'A prazo' ? 'prazo' : '', receber: v ? v.valor : null };
+  const dia = x.dia < hojeISO() ? hojeISO() : x.dia, op = (l, s) => l.map(([k, t]) => `<option value="${k}" ${k === (s || '') ? 'selected' : ''}>${t}</option>`).join(''), its = (e ? e.itens : v && v.itens) || [];
+  const leg = (t, u) => { const n = quem(t, u); return n.length ? ` (${n.map(esc).join(', ')})` : ''; };
+  const w = enModal(`<form class="pc-form" autocomplete="off"><h2 style="font-size:24px">${e ? (e.status === 'voltou' ? 'Remarcar entrega' : 'Alterar entrega') : 'Nova entrega'}</h2>
+${x.nota ? `<p class="en-obs" style="margin:0">Nota <b>${esc(x.nota)}</b>${x.valor ? ' · ' + brl(x.valor) : ''}${its.length ? '<br>' + its.map((i) => `${enQt(i.q)} × ${esc(i.n)}`).join('<br>') : ''}</p>` : ''}
+${!e && !v && P.lojas.length > 1 ? `<label class="campo">Loja<select class="inp" name="unidade">${op([['ita', 'Itanhandu'], ['pa', 'Pouso Alto']], un)}</select></label>` : ''}
+${!v && !(e && e.itens) ? `<label class="campo">Número da nota, se já tiver<input class="inp" name="nota" inputmode="numeric" maxlength="15" value="${esc(x.nota || '')}"></label><label class="campo">Produtos<textarea class="inp" name="produtos" maxlength="600" placeholder="Ex.: 40 sacos de soja">${esc(x.produtos || '')}</textarea></label>` : ''}
+<div class="en-cl"><label class="campo">Cliente<input class="inp" name="cliente" required minlength="3" maxlength="120" value="${esc(x.cliente)}" placeholder="Nome de quem vai receber"></label><div class="pc-res"></div></div>
+<label class="campo">Celular<input class="inp" name="celular" type="tel" maxlength="30" value="${esc(x.celular || '')}" placeholder="(35) 9…"></label>
+<label class="campo">Endereço<textarea class="inp" name="endereco" required minlength="3" maxlength="300" placeholder="Rua, número, bairro e cidade, ou nome do sítio">${esc(x.endereco || '')}</textarea></label>
+<label class="campo">Referência<input class="inp" name="referencia" maxlength="300" value="${esc(x.referencia || '')}" placeholder="Ex.: portão verde, depois da ponte"></label>
+<div class="pc-dois"><label class="campo">Dia<input class="inp" name="dia" type="date" required min="${hojeISO()}" value="${dia}"></label><label class="campo">Horário<input class="inp" name="horario" list="en-hs" maxlength="60" value="${esc(x.horario || '')}" placeholder="Ex.: até as 11h"></label></div><datalist id="en-hs"><option>De manhã</option><option>À tarde</option><option>Qualquer horário</option></datalist>
+<label class="campo">Quem leva<select class="inp" name="tipo" required>${op([['', 'Escolha'], ['loja', 'Carro da loja' + leg('loja', un)], ['fabrica', 'Caminhão da fábrica' + leg('fabrica', un)]], x.tipo)}</select></label>
+<label class="campo">Pagamento<select class="inp" name="pag" required>${op([['', 'Escolha'], ['pago', 'Já está pago'], ['prazo', 'A prazo (na conta)'], ['receber', 'Receber na entrega']], x.pag)}</select></label>
+<div class="en-rc" hidden><div class="pc-dois"><label class="campo">Valor a receber<input class="inp" name="receber" inputmode="decimal" maxlength="14" value="${enVal(x.receber)}"></label><label class="campo">Forma<select class="inp" name="forma">${op([['', 'Escolha'], ['dinheiro', 'Dinheiro'], ['cartao', 'Cartão'], ['pix', 'Pix']], x.forma)}</select></label></div><label class="campo" data-tr>Levar troco para, se precisar<input class="inp" name="troco" inputmode="decimal" maxlength="14" value="${enVal(x.troco)}"></label></div>
+<label class="campo">Observação<textarea class="inp" name="obs" maxlength="400" placeholder="O que o entregador precisa saber">${esc(x.obs || '')}</textarea></label>
+<div class="acoes" style="justify-content:flex-end"><button type="button" class="btn sec" data-x>Cancelar</button><button class="btn" type="submit">${ic('check', 18)} ${e && e.status === 'voltou' ? 'Remarcar' : 'Salvar entrega'}</button></div></form>`);
+  const f = w.querySelector('form'), C = f.elements, res = w.querySelector('.pc-res'); let cod = x.cliente_cod || '', vez = 0, tm = 0;
+  const pg = () => { w.querySelector('.en-rc').hidden = C.pag.value !== 'receber'; w.querySelector('[data-tr]').hidden = C.forma.value !== 'dinheiro'; }; C.pag.onchange = C.forma.onchange = pg; pg();
+  if (C.unidade) C.unidade.onchange = () => { C.tipo.options[1].textContent = 'Carro da loja' + (quem('loja', C.unidade.value).length ? ` (${quem('loja', C.unidade.value).join(', ')})` : ''); };
+  const poe = (c, troca) => { cod = c.codigo || ''; const en = c.endereco ? c.endereco + (c.cidade && !semAcento(c.endereco).includes(semAcento(c.cidade)) ? ', ' + c.cidade : '') : ''; if (troca) C.cliente.value = c.nome; if (troca || !C.celular.value) C.celular.value = c.celular || ''; if (troca || !C.endereco.value) C.endereco.value = en; if (troca || !C.referencia.value) C.referencia.value = c.referencia || ''; res.innerHTML = ''; };
+  const acha = async (auto) => { const t = C.cliente.value.trim(), eu = ++vez; if (t.length < 3) { res.innerHTML = ''; return; } try { const l = await q(sb.rpc('entrega_clientes', { p_busca: t })); if (eu !== vez || !w.isConnected) return;
+    if (auto) { const m = l.filter((c) => semAcento(c.nome).trim() === semAcento(t)); if (m.length && (m[0].o === 1 || m.length === 1)) poe(m[0], false); return; }
+    res.innerHTML = l.map((c, i) => `<button type="button" data-c="${i}"><b>${esc(c.nome)}</b><small>${c.o === 1 ? 'última entrega: ' : ''}${esc([c.endereco, c.cidade].filter(Boolean).join(', ') || 'sem endereço no cadastro')}</small></button>`).join(''); res.querySelectorAll('[data-c]').forEach((b) => (b.onclick = () => poe(l[+b.dataset.c], true))); } catch (er) { res.innerHTML = ''; } };
+  C.cliente.oninput = () => { cod = ''; clearTimeout(tm); tm = setTimeout(() => acha(false), 350); }; if (!e && x.cliente) acha(true);
+  f.onsubmit = async (ev) => { ev.preventDefault(); const bt = f.querySelector('[type=submit]'), g = (n) => (C[n] ? C[n].value.trim() : ''); const rec = g('pag') === 'receber';
+    if (rec && !(enNum(g('receber')) > 0 && g('forma'))) { toast('Informe quanto receber e a forma.', 4000); return; }
+    if (C.produtos && !g('nota') && g('produtos').length < 3) { toast('Escreva os produtos ou o número da nota.', 4000); return; }
+    bt.disabled = true;
+    try { await q(sb.rpc('entrega_salvar', { p: { id: e ? e.id : null, unidade: C.unidade ? C.unidade.value : un, nota: C.nota ? g('nota') : x.nota || '', produtos: C.produtos ? g('produtos') : x.produtos || '', valor: x.valor == null ? '' : String(x.valor), cliente: g('cliente'), cliente_cod: cod, celular: g('celular'), endereco: g('endereco'), referencia: g('referencia'), dia: g('dia'), horario: g('horario'), tipo: g('tipo'), pag: g('pag'), receber: rec ? String(enNum(g('receber'))) : '', forma: rec ? g('forma') : '', troco: rec && g('forma') === 'dinheiro' && enNum(g('troco')) ? String(enNum(g('troco'))) : '', obs: g('obs') } }));
+      w.remove(); toast(e ? 'Entrega atualizada.' : 'Entrega criada. O entregador já vê na lista dele.', 3500); if (!me._ent.leva) S._ent.aba = 'aguardando'; render(); } catch (er) { erro(er); bt.disabled = false; } };
+}
+async function enFotoPronta(arq, linhas) { // reduz e escreve data, hora e cliente na própria foto
+  const u = URL.createObjectURL(arq), i = new Image(); await new Promise((ok, no) => { i.onload = ok; i.onerror = () => no(new Error('Não consegui abrir a foto. Tire outra.')); i.src = u; });
+  const k = Math.min(1, 1280 / Math.max(i.naturalWidth, i.naturalHeight)), c = document.createElement('canvas'); c.width = Math.round(i.naturalWidth * k); c.height = Math.round(i.naturalHeight * k);
+  const g = c.getContext('2d'); g.drawImage(i, 0, 0, c.width, c.height); URL.revokeObjectURL(u); const t = Math.max(16, Math.round(c.width / 36)), h = linhas.length * t * 1.35 + t * 0.8;
+  g.fillStyle = 'rgba(0,0,0,.6)'; g.fillRect(0, c.height - h, c.width, h); g.fillStyle = '#fff'; g.font = `600 ${t}px sans-serif`; linhas.forEach((l, n) => g.fillText(l, t * 0.7, c.height - h + t * 1.3 + n * t * 1.35, c.width - t * 1.4));
+  return new Promise((ok, no) => c.toBlob((b) => (b ? ok(b) : no(new Error('Não consegui guardar a foto. Tire outra.'))), 'image/jpeg', 0.72));
+}
+function enConcluir(x, tipo) {
+  const T = { entregue: ['Entregue', 'Foto da entrega (se quiser)'], ninguem: ['Ninguém em casa', 'Tire uma foto do local, com a casa ou o portão aparecendo'], problema: ['Não deu para entregar', 'Foto (se ajudar)'] }[tipo], rec = tipo === 'entregue' && x.pag === 'receber';
+  const w = enModal(`<form class="pc-form"><h2 style="font-size:24px">${T[0]}</h2><p style="color:var(--suave);margin:0"><b>${esc(x.cliente)}</b><br>${esc(x.endereco)}</p>
+<label class="en-fo"><input type="file" name="foto" accept="image/*" capture="environment" ${tipo === 'ninguem' ? 'required' : ''}><span>📷 ${T[1]}</span><img hidden alt="Foto tirada"></label>
+${tipo === 'entregue' ? '<label class="campo">Quem recebeu<input class="inp" name="recebeu" required minlength="2" maxlength="80" autocomplete="off" placeholder="Nome da pessoa"></label>' : ''}
+${rec ? `<div class="pc-dois"><label class="campo">Valor recebido<input class="inp" name="recebido" inputmode="decimal" required maxlength="14" value="${enVal(x.receber)}"></label><label class="campo">Como pagou<select class="inp" name="rf">${Object.entries({ dinheiro: 'Dinheiro', cartao: 'Cartão', pix: 'Pix' }).map(([k, l]) => `<option value="${k}" ${x.forma === k ? 'selected' : ''}>${l}</option>`).join('')}</select></label></div>` : ''}
+<label class="campo">${tipo === 'problema' ? 'O que aconteceu' : 'Observação'}<textarea class="inp" name="obs" maxlength="300" ${tipo === 'problema' ? 'required minlength="3"' : ''}></textarea></label>
+<small style="color:var(--suave)">A localização é registrada só junto com a foto. Se o celular pedir, toque em permitir.</small>
+<div class="acoes" style="justify-content:flex-end"><button type="button" class="btn sec" data-x>Voltar</button><button class="btn" type="submit">${ic('check', 18)} Registrar</button></div></form>`);
+  const f = w.querySelector('form'), C = f.elements, im = w.querySelector('.en-fo img'); let pos = null, quando = null;
+  C.foto.onchange = () => { const a = C.foto.files[0]; if (!a) return; quando = new Date(); im.src = URL.createObjectURL(a); im.hidden = false; w.querySelector('.en-fo span').textContent = '📷 Tirar outra';
+    if (navigator.geolocation) pos = new Promise((ok) => { navigator.geolocation.getCurrentPosition((p) => ok({ lat: p.coords.latitude, lon: p.coords.longitude, precisao: Math.round(p.coords.accuracy) }), () => ok(null), { enableHighAccuracy: true, timeout: 12000, maximumAge: 60000 }); }); };
+  f.onsubmit = async (ev) => { ev.preventDefault(); const a = C.foto.files[0], v = rec ? enNum(C.recebido.value) : null; if (rec && v == null) { toast('Informe quanto recebeu.'); return; }
+    if (rec && v !== Number(x.receber) && !confirm(`Era para receber ${brl(x.receber)} e você anotou ${brl(v)}. Está certo?`)) return;
+    const bt = f.querySelector('[type=submit]'); bt.disabled = true;
+    try { const uid = crypto.randomUUID ? crypto.randomUUID() : Date.now() + '-' + Math.random().toString(36).slice(2, 12), agora = quando || new Date(); let foto = null, l = null;
+      if (a) { toast('Guardando a foto…', 3000); foto = await enFotoPronta(a, [`${T[0]} · ${dataBR(hojeISO())} ${agora.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}`, `${x.cliente}${x.nota ? ' · nota ' + x.nota : ''}`]); l = await pos; }
+      const reg = { uid, pessoa: S.me.id, entrega: x.id, tipo, foto, dados: { feito_em: agora.toISOString(), obs: C.obs.value.trim(), recebeu: C.recebeu ? C.recebeu.value.trim() : '', recebido: v == null ? '' : String(v), recebido_forma: rec ? C.rf.value : '', foto: foto ? `${x.id}/${uid}.jpg` : '', ...(l || {}) } };
+      await enFila('readwrite', (s) => s.put(reg)); await enEspera(enviaFila(), 25000); const fi = (await enNaFila()).find((y) => y.uid === uid); w.remove();
+      toast(!fi ? 'Registrado! ✓' : fi.erro ? 'Não foi enviado: ' + fi.erro : 'Sem internet: ficou guardado no celular e sobe sozinho. Não feche o SILO.', fi ? 6000 : 3000); render();
+    } catch (er) { erro(er); bt.disabled = false; } };
 }
 /* Correções: o sistema acha, a equipe acerta no Órix e o item sai sozinho da lista. */
 const COR_T = { preco: ['Preço diferente', 'As duas lojas precisam ter o mesmo preço no Órix.'], sem_preco: ['Sem preço', 'Produto ativo, com estoque ou venda, e sem preço no Órix.'], custo: ['Abaixo do custo', 'O preço está menor que o custo. Confira também se o custo está certo. Só a gestão vê esta lista.'], estoque: ['Estoque negativo', 'Confira se falta lançar no Órix uma entrada, transferência ou ajuste. Esta lista é conferida toda noite: o que for acertado sai na manhã seguinte.'], barras: ['Código de barras repetido', 'O mesmo código de barras está em mais de um produto. Ao passar no leitor, pode sair o produto errado. A lista é conferida às 6:30 e às 12:30.'], outro: ['Outros', 'Outros pontos para conferir.'] };
@@ -1589,6 +1766,8 @@ function menu() {
   if (!me.is_admin && (me.is_vendedor || Number(me.pct_geral) > 0)) it.push(['meu', 'coin', 'Meu painel', 'Meu painel']);
   if (!me.is_admin && me.is_vendedor) it.push(['minhasvendas', 'trend', 'Minhas vendas', 'Vendas']);
   if (me.ativo) it.push(['orcamentos', 'edit', 'Orçamentos', 'Orçamentos'], ['precos', 'tag', 'Consulta de preços', 'Preços'], ['pedidos', 'plus', 'Pedidos de compra', 'Pedir'], ['transf', 'shop', 'Transferência entre lojas', 'Transferir'], ['tarefas', 'check', 'Tarefas do dia', 'Tarefas'], ['uso', 'target', 'Ranking de uso', 'Ranking'], ['sugestoes', 'bulb', NOME_SUG, 'Espantalho'], ['chat', 'chat', 'Mensagens', 'Mensagens']); // todo mundo
+  if (me._ent && me._ent.so && !me._sim) return [['entregas', 'truck', 'Entregas', 'Entregas']]; // motorista da fábrica: só as entregas
+  if (me.ativo && me._ent && !me._sim) it.push(['entregas', 'truck', 'Entregas', 'Entregas']);
   if (me._cta && !me._sim) it.push(['conta', 'coin', 'Conta do cliente', 'Conta']);
   if (me._cor && !me._sim) it.push(['correcoes', 'edit', 'Correções', 'Correções']);
   if (me._nf && !me._sim) it.push(['nfs', 'tag', 'NFs para precificar', 'NFs']);
@@ -1597,7 +1776,7 @@ function menu() {
 }
 /* Áreas do sistema: cada tela pertence a uma. Área nova = uma linha em GRUPOS + as telas em GRUPO_DA. */
 const GRUPOS = [['ini', 'home', 'Início'], ['com', 'coin', 'Comissões'], ['ven', 'trend', 'Vendas'], ['fin', 'cal', 'Financeiro'], ['est', 'box', 'Estoque'], ['eqp', 'target', 'Equipe'], ['msg', 'chat', 'Mensagens'], ['adm', 'users', 'Administração']];
-const GRUPO_DA = { inicio: 'ini', painel: 'com', lancar: 'com', fechamento: 'com', metas: 'com', tabela: 'com', geral: 'com', pagar: 'com', meu: 'com', minhasvendas: 'ven', orcamentos: 'ven', conta: 'ven', vendas: 'ven', importar: 'ven', faturamento: 'ven', liquidado: 'ven', formas: 'ven', receber: 'fin', contas: 'fin', estoque: 'est', projecao: 'est', pedidos: 'est', transf: 'est', nfs: 'est', correcoes: 'est', precos: 'est', tarefas: 'eqp', uso: 'eqp', sugestoes: 'eqp', recados: 'eqp', chat: 'msg', pessoas: 'adm', avisos: 'adm', historico: 'adm', backup: 'adm' };
+const GRUPO_DA = { inicio: 'ini', painel: 'com', lancar: 'com', fechamento: 'com', metas: 'com', tabela: 'com', geral: 'com', pagar: 'com', meu: 'com', minhasvendas: 'ven', orcamentos: 'ven', entregas: 'ven', conta: 'ven', vendas: 'ven', importar: 'ven', faturamento: 'ven', liquidado: 'ven', formas: 'ven', receber: 'fin', contas: 'fin', estoque: 'est', projecao: 'est', pedidos: 'est', transf: 'est', nfs: 'est', correcoes: 'est', precos: 'est', tarefas: 'eqp', uso: 'eqp', sugestoes: 'eqp', recados: 'eqp', chat: 'msg', pessoas: 'adm', avisos: 'adm', historico: 'adm', backup: 'adm' };
 const gruposMenu = (it) => GRUPOS.map(([id, i, l]) => ({ id, i, l, itens: it.filter((x) => (GRUPO_DA[x[0]] || 'com') === id) })).filter((g) => g.itens.length);
 function gruposAbertos() { try { return new Set(JSON.parse(localStorage.getItem('menu-aberto') || '[]')); } catch (e) { return new Set(); } }
 function salvaAbertos(s) { try { localStorage.setItem('menu-aberto', JSON.stringify([...s])); } catch (e) {} }
@@ -1636,14 +1815,14 @@ function shell(rota, html) {
 <header class="mtop"><a href="#/" class="mlogo"><img src="logo.png" alt="Rede do Campo · Trato Bom"></a>${marcaSilo()}<div style="display:flex;align-items:center;gap:6px">${sim ? '' : `<button class="icon-btn sino" data-sino aria-label="Notificações">${ic('bell', 22)}<i class="sino-n" hidden></i></button>`}<span class="avatar" title="${esc(me.nome)}">${ini}</span><button class="icon-btn" data-sair aria-label="Sair">${ic('logout')}</button></div></header>
 <aside class="side"><div class="logo"><img src="logo.png" alt="Rede do Campo · Trato Bom"></div>${marcaSilo()}${sim ? '' : `<button type="button" class="sino sino-d" data-sino>${ic('bell')}<span>Notificações</span><i class="sino-n" hidden></i></button>`}<nav${agrupar ? ' class="agrupado"' : ''}>${side}</nav>
 <div class="eu"><span class="avatar">${ini}</span><div class="nm">${esc(me.nome)}<small>${papel}</small></div><button class="icon-btn" data-sair aria-label="Sair" style="color:#B8D4B9">${ic('logout', 18)}</button></div></aside>
-<main class="main">${sim ? `<div class="sim-faixa nao-print">${ic('eye', 18)}<span>Você está vendo o sistema como <b>${esc(me.nome)}</b> (${esc(papel)}). Nada pode ser alterado aqui.</span><button type="button" id="sim-sair">Voltar para mim</button></div>` : ''}<div class="wrap">${me.soLeitura && !sim && !['tarefas', 'semfin', 'chat', 'pedidos', 'transf', 'orcamentos', 'conta', 'correcoes', 'nfs'].includes(rota) ? `<div class="aviso nao-print" style="margin-bottom:14px">${ic('eye')}<div><b>Modo somente leitura.</b> Você vê tudo, mas não consegue alterar nada.</div></div>` : ''}${faixaAniversario()}<div id="tf-aviso"></div>${!sim && !['meu', 'painel', 'inicio', 'ver', 'chat'].includes(rota) && localStorage.getItem('esp-ola-' + me.id) !== hojeISO() ? saudacaoEsp(me, { fechar: true }) : ''}${html}</div></main>
-${it.length > 1 ? `<nav class="mnav" aria-label="Menu">${mob}</nav>` : ''}${sim || rota === 'chat' || !me.ativo ? '' : `<a href="#/chat" class="ch-fab nao-print" aria-label="Mensagens" title="Mensagens">${ic('chat', 28)}</a>`}</div>`;
+<main class="main">${sim ? `<div class="sim-faixa nao-print">${ic('eye', 18)}<span>Você está vendo o sistema como <b>${esc(me.nome)}</b> (${esc(papel)}). Nada pode ser alterado aqui.</span><button type="button" id="sim-sair">Voltar para mim</button></div>` : ''}<div class="wrap">${me.soLeitura && !sim && !['tarefas', 'semfin', 'chat', 'pedidos', 'transf', 'orcamentos', 'conta', 'correcoes', 'nfs', 'entregas'].includes(rota) ? `<div class="aviso nao-print" style="margin-bottom:14px">${ic('eye')}<div><b>Modo somente leitura.</b> Você vê tudo, mas não consegue alterar nada.</div></div>` : ''}${faixaAniversario()}<div id="tf-aviso"></div>${!sim && !['meu', 'painel', 'inicio', 'ver', 'chat'].includes(rota) && localStorage.getItem('esp-ola-' + me.id) !== hojeISO() ? saudacaoEsp(me, { fechar: true }) : ''}${html}</div></main>
+${it.length > 1 ? `<nav class="mnav" aria-label="Menu">${mob}</nav>` : ''}${sim || rota === 'chat' || !me.ativo || (me._ent && me._ent.so) ? '' : `<a href="#/chat" class="ch-fab nao-print" aria-label="Mensagens" title="Mensagens">${ic('chat', 28)}</a>`}</div>`;
   $app.querySelectorAll('[data-sair]').forEach((b) => (b.onclick = async () => { if (S.eu) return sairVerComo(); try { await Promise.race([sb.rpc('presenca_online', { p_sair: true }), new Promise((r) => setTimeout(r, 1500))]); } catch (e) {} await sb.auth.signOut(); }));
   const ss = document.getElementById('sim-sair'); if (ss) ss.onclick = sairVerComo;
   if (!sim) ligaSino(); sinalOnline();
   avisoTarefas(rota); avisoChat();
   const ex = $app.querySelector('[data-esp-x]'); if (ex) ex.onclick = () => { localStorage.setItem('esp-ola-' + me.id, hojeISO()); ex.closest('.esp-ola').remove(); };
-  if (me.soLeitura && (sim || !['tarefas', 'semfin', 'chat', 'pedidos', 'transf', 'orcamentos', 'conta', 'correcoes', 'nfs'].includes(rota))) travaLeitura();
+  if (me.soLeitura && (sim || !['tarefas', 'semfin', 'chat', 'pedidos', 'transf', 'orcamentos', 'conta', 'correcoes', 'nfs', 'entregas'].includes(rota))) travaLeitura();
   const fx = $app.querySelector('[data-aniv-x]'); if (fx) fx.onclick = () => { const f = fx.closest('[data-aniv]'); try { localStorage.setItem('aniv-visto', f.dataset.aniv); } catch (e) {} f.remove(); };
   $app.querySelectorAll('[data-grp]').forEach((b) => (b.onclick = () => {
     const box = b.parentElement; if (box.classList.contains('ativo')) return; // a área da tela atual não fecha
@@ -4309,7 +4488,7 @@ ${muito ? `<br><b>Atenção: muitos títulos sumiram (${sim.recebidos} de ${sim.
   document.getElementById('rci-u').onchange = go;
   document.getElementById('rci-arq').onchange = () => { const f = document.getElementById('rci-arq').files[0], l = f && lojaPeloNome(f.name); if (l) document.getElementById('rci-u').value = l; go(); };
 }
-const ROTAS = { historico: vHistorico, recados: vRecados, orcamentos: vOrcamentos, conta: vContaCliente, receber: vReceber, contas: vContasPagar, estoque: () => vEstoque(false), precos: vPrecos, uso: vUso, tarefas: vTarefas, sugestoes: vSugestoes, projecao: () => vEstoque(true), pedidos: vPedidos, transf: vTransf, nfs: vNfs, correcoes: vCorrecoes, painel: vPainel, lancar: vLancar, fechamento: vFechamento, metas: vMetas, avisos: vAvisos, vendas: () => { location.hash = '#/faturamento'; }, faturamento: () => { S._vt = 'faturado'; return vVendas(); }, liquidado: () => { S._vt = 'liquidado'; return vVendas(); }, formas: () => vFormas(), semfin: vSemFin, chat: vChat, inicio: vInicio, importar: vImportar, tabela: vTabela, geral: vGeral, pagar: vPagar, pessoas: vPessoas, backup: vBackup, minhasvendas: vMinhasVendas, meu: () => vMeu(S.me._sim ? S.me : undefined), ver: vVer };
+const ROTAS = { historico: vHistorico, recados: vRecados, orcamentos: vOrcamentos, conta: vContaCliente, receber: vReceber, contas: vContasPagar, estoque: () => vEstoque(false), precos: vPrecos, uso: vUso, tarefas: vTarefas, sugestoes: vSugestoes, projecao: () => vEstoque(true), pedidos: vPedidos, transf: vTransf, nfs: vNfs, entregas: vEntregas, correcoes: vCorrecoes, painel: vPainel, lancar: vLancar, fechamento: vFechamento, metas: vMetas, avisos: vAvisos, vendas: () => { location.hash = '#/faturamento'; }, faturamento: () => { S._vt = 'faturado'; return vVendas(); }, liquidado: () => { S._vt = 'liquidado'; return vVendas(); }, formas: () => vFormas(), semfin: vSemFin, chat: vChat, inicio: vInicio, importar: vImportar, tabela: vTabela, geral: vGeral, pagar: vPagar, pessoas: vPessoas, backup: vBackup, minhasvendas: vMinhasVendas, meu: () => vMeu(S.me._sim ? S.me : undefined), ver: vVer };
 /* Uso para o ranking: uma vez por tela por dia, e cada busca de preço diferente. Só a quantidade; o texto pesquisado não sai daqui.
    Administrador e "ver como" não contam. Nunca atrapalha a tela se falhar. */
 const USO = { feito: new Set(), tm: 0 };
@@ -4338,7 +4517,7 @@ async function carregarMe() {
   if (error) { erro(error); return; }
   if (!data || !data.ativo) { S.me = { id: S.session.user.id, nome: '', ativo: false }; } else S.me = data;
   if (S.me.is_leitura && !S.me.is_admin) { S.me.is_admin = true; S.me.soLeitura = true; }
-  if (S.me.ativo) [S.me._cta, S.me._cor, S.me._nf] = await Promise.all([q(sb.rpc('conta_pode')).catch(() => false), q(sb.rpc('correcoes_pode')).catch(() => false), q(sb.rpc('nf_papel')).catch(() => null)]); // telas Correções e NFs para precificar
+  if (S.me.ativo) [S.me._ent, S.me._cta, S.me._cor, S.me._nf] = await Promise.all([q(sb.rpc('entrega_papel')).catch(() => null), q(sb.rpc('conta_pode')).catch(() => false), q(sb.rpc('correcoes_pode')).catch(() => false), q(sb.rpc('nf_papel')).catch(() => null)]); // telas Correções e NFs para precificar
   if (S.me.ativo) sb.rpc('registrar_acesso').then(() => {}, () => {}); // histórico: entrou no sistema
   S.aniv = S.me.ativo ? await q(sb.rpc('aniversariantes', { p_dias: 7 })).catch(() => []) : [];
 }
